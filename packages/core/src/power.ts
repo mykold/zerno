@@ -9,7 +9,6 @@ import {
   hexToUint8Array,
   uint8ArrayToHex,
 } from "@automerge/automerge-repo-keyhive/dist/utilities.js";
-import { TtlCache } from "./cache.js";
 
 export function sanitazeIdentifier(
   identifier: Identifier | string,
@@ -18,21 +17,22 @@ export function sanitazeIdentifier(
   return new Identifier(hexToUint8Array(identifier));
 }
 
-const POWER_TTL = 60_000; /* ms */
-
 function cacheKey(id: AutomergeUrl, member: Identifier): string {
   return `${id}:${uint8ArrayToHex(member.toBytes())}`;
 }
 
 export class PowerService {
-  private readonly powerCache = new TtlCache<string, Power | undefined>(
-    POWER_TTL,
-  );
-  private readonly membersCache = new TtlCache<AutomergeUrl, DocMember[]>(
-    POWER_TTL,
-  );
+  private readonly powerCache = new Map<string, Power | undefined>();
+  private readonly membersCache = new Map<AutomergeUrl, DocMember[]>();
 
-  constructor(private readonly hive: AutomergeRepoKeyhive) {}
+  constructor(private readonly hive: AutomergeRepoKeyhive) {
+    const clear = () => {
+      this.powerCache.clear();
+      this.membersCache.clear();
+    };
+    hive.emitter.on("update", clear);
+    hive.networkAdapter.on("ingest-remote", clear);
+  }
 
   /** Grants a contact card power over a document */
   async grant(args: {
