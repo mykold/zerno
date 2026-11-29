@@ -10,8 +10,9 @@ import {
 } from "react"
 import { useDocHandle, useDocuments } from "zerno-react"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
-import { MessageCircleIcon } from "lucide-react"
+import { LockIcon, MessageCircleIcon } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -57,6 +58,31 @@ function VirtuosoTopSpacer() {
 }
 
 const skeletonWidths = ["w-64", "w-96", "w-48", "w-80", "w-72", "w-56"]
+
+// MARK: EncryptedListsNotice
+
+function EncryptedListsNotice({ count }: { count: number }) {
+  const visible = count > 0
+
+  return (
+    <div
+      aria-hidden={!visible}
+      className={cn(
+        "pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center transition-all duration-300 ease-out",
+        visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+      )}
+    >
+      <Badge
+        variant="outline"
+        className="gap-1.5 bg-background px-3 py-1 text-xs font-normal shadow-xs"
+      >
+        <LockIcon className="size-3 text-muted-foreground" />
+        {count === 1 ? "1 member's" : `${count} members'`} messages are still
+        encrypted. They arrive once their author comes online.
+      </Badge>
+    </div>
+  )
+}
 
 export function ChannelMessageListSkeleton() {
   return (
@@ -105,6 +131,9 @@ export function ChannelMessageList({
   )
 
   const messages = useMessages(messageLists)
+  const encryptedCount = messageListUrls.filter(
+    (url) => !messageLists.get(url)
+  ).length
 
   // TODO: Make this configurable
   useNewMessageSound(messages, myId, NEW_MESSAGE_SOUND_PATH)
@@ -155,26 +184,31 @@ export function ChannelMessageList({
   }, [editingId, entries])
 
   if (messages.length === 0) {
-    if (messageLists.size < messageListUrls.length) {
-      return <ChannelMessageListSkeleton />
-    }
     return (
-      <Empty className="flex-1">
-        <EmptyHeader className="max-w-md">
-          <EmptyMedia variant="icon" className="size-10">
-            <MessageCircleIcon className="size-5" />
-          </EmptyMedia>
-          <EmptyTitle className="text-lg">No messages yet</EmptyTitle>
-          <EmptyDescription className="text-sm">
-            Start the conversation by sending your first message.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <EncryptedListsNotice count={encryptedCount} />
+        {encryptedCount > 0 ? (
+          <ChannelMessageListSkeleton />
+        ) : (
+          <Empty className="flex-1">
+            <EmptyHeader className="max-w-md">
+              <EmptyMedia variant="icon" className="size-10">
+                <MessageCircleIcon className="size-5" />
+              </EmptyMedia>
+              <EmptyTitle className="text-lg">No messages yet</EmptyTitle>
+              <EmptyDescription className="text-sm">
+                Start the conversation by sending your first message.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <EncryptedListsNotice count={encryptedCount} />
       <Virtuoso
         ref={virtuosoRef}
         scrollerRef={scrollerRef}
@@ -230,6 +264,6 @@ export function ChannelMessageList({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   )
 }
