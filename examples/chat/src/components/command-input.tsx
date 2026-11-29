@@ -3,7 +3,7 @@ import { Box } from "ink";
 import TextInput from "ink-text-input";
 import clipboard from "clipboardy";
 import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
-import { Access, decodeContactCard, encodeContactCard } from "zerno-core";
+import { Power, decodeContactCard, encodeContactCard } from "zerno-core";
 import { useDocHandle } from "zerno-react";
 
 import { useToast } from "../hooks/use-toast.js";
@@ -117,15 +117,15 @@ function createCommands({
   async function grantChannel(args: ArgumentParser): Promise<void> {
     if (!selectedChannel) throw new Error("Channel is not selected");
 
-    const access = args.next(Access.fromString);
+    const power = args.next(Power.fromString);
     const contactCard = args.next(decodeContactCard);
 
     await service.workspaces.grantChannel({
       channel: selectedChannel,
       contactCard,
-      access,
+      power,
     });
-    sendToast("success", "Contact card added to phonebook and access granted");
+    sendToast("success", "Contact card added to phonebook and power granted");
   }
 
   async function sendMessage(args: ArgumentParser): Promise<void> {

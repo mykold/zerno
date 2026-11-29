@@ -137,8 +137,8 @@ function DeleteDataTooltip() {
         <DialogHeader>
           <DialogTitle>Delete all data?</DialogTitle>
           <DialogDescription>
-            Everything stored on this device is deleted for good and you lose
-            access to it.
+            Everything stored on this device is deleted for good and cannot be
+            recovered.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
