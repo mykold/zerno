@@ -5,7 +5,9 @@ import { useAppContext } from "@/app-context"
 
 const TYPING_IDLE_MS = 3000
 
-type TypingState = { id: string; typing: boolean }
+// Partial updates can reach a peer before the snapshot, so the identifier
+// travels in the only field there is
+type TypingState = { typing: string | null /* Identifier */ }
 
 /**
  * Broadcasts whether `draft` is being typed and returns who else is typing
@@ -28,7 +30,7 @@ export function useTyping(handle: DocHandle<unknown>, draft: string) {
   const [myId] = useState(() => service.zerno.identity.id("string"))
   const { peerStates, update } = usePresence<TypingState>({
     handle,
-    initialState: { id: myId, typing: false },
+    initialState: { typing: null },
   })
 
   // `update` broadcasts on every call, so only send changes
@@ -37,7 +39,7 @@ export function useTyping(handle: DocHandle<unknown>, draft: string) {
     const send = (typing: boolean) => {
       if (sentRef.current === typing) return
       sentRef.current = typing
-      update("typing", typing)
+      update("typing", typing ? myId : null)
     }
 
     send(draft !== "")
@@ -47,9 +49,11 @@ export function useTyping(handle: DocHandle<unknown>, draft: string) {
     return () => clearTimeout(idle)
   }, [draft, update])
 
+  // A heartbeat from a peer whose snapshot has not arrived yet adds it
+  // without any state, and older clients send `typing: true`
   const typers = peerStates.peers
-    .filter((peer) => peer.value.typing && peer.value.id !== myId)
-    .map((peer) => peer.value.id)
+    .map((peer) => peer.value?.typing)
+    .filter((id): id is string => typeof id === "string" && id !== myId)
 
   return [...new Set(typers)]
 }
