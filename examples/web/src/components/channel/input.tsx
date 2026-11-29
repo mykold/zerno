@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react"
+import React, { Fragment, useId, useState } from "react"
 import { SendHorizontalIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
@@ -11,7 +11,7 @@ import { useAppContext } from "@/app-context"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
-import { shrinkIdentifier } from "@/utilities"
+import { ContactLabel } from "@/components/identifier"
 import type { ZernoChannel } from "@/service"
 
 // MARK: ChannelInputSkeleton
@@ -93,7 +93,14 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
         className="h-5 truncate text-xs text-muted-foreground"
       >
         {typers.length > 0 &&
-          `${typers.map((id) => shrinkIdentifier(id)).join(", ")} ${typers.length > 1 ? "are" : "is"} typing...`}
+          typers.map((id, i) => (
+            <Fragment key={id}>
+              {i > 0 && ", "}
+              <ContactLabel id={id} />
+            </Fragment>
+          ))}
+        {typers.length > 0 &&
+          (typers.length > 1 ? " are typing..." : " is typing...")}
       </p>
       <form
         id={formId}

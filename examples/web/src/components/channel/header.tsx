@@ -1,5 +1,10 @@
 import { HashIcon, UsersIcon } from "lucide-react"
-import { useMembers } from "zerno-react"
+import {
+  useDocument,
+  useMembers,
+  type AutomergeUrl,
+  type Group,
+} from "zerno-react"
 
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
@@ -16,18 +21,26 @@ import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
 
 export interface ChannelHeaderProps {
+  url: AutomergeUrl
   channel: ZernoChannel
 }
 
-export function ChannelHeader({ channel }: ChannelHeaderProps) {
+export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
   const members = useMembers(channel.groupUrl)
+
+  // The owner is whoever added the channel to its group
+  const [group] = useDocument<Group>(channel.groupUrl, { suspense: true })
+  const owner = group.documents.find((doc) => doc.id === url)?.author
 
   const sortedMembers = useMemo(
     () =>
       [...members].sort(
-        (a, b) => b.access.level - a.access.level || a.id.localeCompare(b.id)
+        (a, b) =>
+          Number(b.id === owner) - Number(a.id === owner) ||
+          b.access.level - a.access.level ||
+          a.id.localeCompare(b.id)
       ),
-    [members]
+    [members, owner]
   )
 
   return (
@@ -71,6 +84,9 @@ export function ChannelHeader({ channel }: ChannelHeaderProps) {
                       <span className="text-muted-foreground"> (you)</span>
                     )}
                   </span>
+                  {member.id === owner && (
+                    <Badge variant="secondary">owner</Badge>
+                  )}
                   <Badge variant="outline">
                     {member.access.toString().toLowerCase()}
                   </Badge>

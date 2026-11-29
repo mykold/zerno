@@ -8,6 +8,13 @@ import type { PhonebookService } from "./phonebook.js"
 export interface ZernoWorkspace {
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
+  contacts?: Record<string /* Identifier */, ZernoContact> // Missing in old workspaces
+}
+
+// What you know about someone, only you see it
+export interface ZernoContact {
+  name?: string
+  note?: string
 }
 
 export class WorkspaceService {
@@ -29,9 +36,30 @@ export class WorkspaceService {
     args.workspace.change((d) => d.channels.push(args.channel.url))
   }
 
+  /** Empty fields are removed, and so is a contact left with none */
+  editContact(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    id: string
+    contact: ZernoContact
+  }): void {
+    const { name, note } = args.contact
+    args.workspace.change((d) => {
+      d.contacts ??= {}
+      if (!name && !note) {
+        delete d.contacts[args.id]
+        return
+      }
+      d.contacts[args.id] = {
+        ...(name && { name }),
+        ...(note && { note }),
+      }
+    })
+  }
+
   async create(): Promise<DocHandle<ZernoWorkspace>> {
     return await this.zerno.documents.create<ZernoWorkspace>({
       channels: [],
+      contacts: {},
     })
   }
 
