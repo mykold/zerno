@@ -36,29 +36,33 @@ export function encodeContactCard(card: ContactCard): string {
 
 /** Decodes a base64 contact card encoded by {@link encodeContactCard} */
 export function decodeContactCard(value: string): ContactCard {
-  const binary = atob(value);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  try {
+    const binary = atob(value);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
 
-  const metaLength = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(
-    0,
-  );
-  const meta: unknown = JSON.parse(
-    new TextDecoder().decode(bytes.subarray(4, 4 + metaLength)),
-  );
-  const raw = bytes.subarray(4 + metaLength);
+    const metaLength = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(
+      0,
+    );
+    const meta: unknown = JSON.parse(
+      new TextDecoder().decode(bytes.subarray(4, 4 + metaLength)),
+    );
+    const raw = bytes.subarray(4 + metaLength);
 
-  const decode = (value: unknown): unknown => {
-    if (Array.isArray(value) && value[0] === 1) {
-      return Array.from(raw.subarray(value[2], value[2] + value[1]));
-    }
-    if (value === null || typeof value !== "object") return value;
-    const record = value as Record<string, unknown>;
-    for (const key of Object.keys(record)) record[key] = decode(record[key]);
-    return record;
-  };
+    const decode = (value: unknown): unknown => {
+      if (Array.isArray(value) && value[0] === 1) {
+        return Array.from(raw.subarray(value[2], value[2] + value[1]));
+      }
+      if (value === null || typeof value !== "object") return value;
+      const record = value as Record<string, unknown>;
+      for (const key of Object.keys(record)) record[key] = decode(record[key]);
+      return record;
+    };
 
-  // TODO: Use `.fromBytes()` when available
-  return ContactCard.fromJson(JSON.stringify(decode(meta)));
+    // TODO: Use `.fromBytes()` when available
+    return ContactCard.fromJson(JSON.stringify(decode(meta)));
+  } catch (cause) {
+    throw new Error("Invalid contact card", { cause });
+  }
 }
 
 export class IdentityService {

@@ -63,10 +63,14 @@ export function GrantChannelSheet({
             toast.error("Select a power")
             break
           }
+          if (!contactCard.trim()) {
+            toast.error("Paste a contact card")
+            break
+          }
 
           await service.workspaces.grantChannel({
             channel,
-            contactCard: decodeContactCard(contactCard),
+            contactCard: decodeContactCard(contactCard.trim()),
             power: Power.fromString(power),
           })
         } catch (e) {
@@ -167,7 +171,9 @@ export function GrantChannelSheet({
                 {POWERS.filter(
                   (power) => myPower && myPower.level >= power.level
                 ).map((power) => (
-                  <SelectItem value={power.value}>{power.value}</SelectItem>
+                  <SelectItem key={power.value} value={power.value}>
+                    {power.value}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
