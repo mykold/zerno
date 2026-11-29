@@ -8,7 +8,7 @@ import {
   ShareIcon,
 } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocument } from "zerno-react"
+import { useDocument, useGroupReconcile } from "zerno-react"
 
 import {
   SidebarMenuItem,
@@ -52,6 +52,7 @@ export function Channel({
   onChannelClose,
 }: ChannelProps) {
   const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
+  useGroupReconcile(channel?.groupUrl)
 
   const [isChannelGranting, setIsChannelGranting] = useState(false)
   const [isChannelEditing, setIsChannelEditing] = useState(false)

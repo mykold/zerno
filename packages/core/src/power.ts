@@ -1,5 +1,9 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo";
-import { Access as Power, Identifier } from "@automerge/automerge-repo-keyhive";
+import {
+  Access as Power,
+  Identifier,
+  docIdFromAutomergeUrl,
+} from "@automerge/automerge-repo-keyhive";
 import type {
   AutomergeRepoKeyhive,
   ContactCard,
@@ -92,6 +96,26 @@ export class PowerService {
     const power = await this.hive.accessForDoc(member, args.id);
     this.powerCache.set(key, power);
     return power;
+  }
+
+  /** Returns true if `member` holds power over a document through a delegation signed by `issuer` */
+  async isGrantedBy(args: {
+    id: AutomergeUrl;
+    member: Identifier | string;
+    issuer: Identifier | string;
+  }): Promise<boolean> {
+    const member = uint8ArrayToHex(sanitazeIdentifier(args.member).toBytes());
+    const issuer = uint8ArrayToHex(sanitazeIdentifier(args.issuer).toBytes());
+    const doc = await this.hive.keyhive.getDocument(
+      docIdFromAutomergeUrl(args.id),
+    );
+    if (!doc) return false;
+
+    return (await doc.members()).some(
+      (capability) =>
+        uint8ArrayToHex(capability.who.id.toBytes()) === member &&
+        uint8ArrayToHex(capability.proof.verifyingKey) === issuer,
+    );
   }
 
   /** Returns true if the current user has at least the given power */

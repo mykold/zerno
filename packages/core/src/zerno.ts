@@ -26,7 +26,11 @@ export class Zerno {
     this.documents = new DocumentService(repo, hive);
     this.power = new PowerService(hive);
     this.identity = new IdentityService(hive);
-    this.groups = new GroupService(this.documents, this.power);
+    this.groups = new GroupService(
+      this.documents,
+      this.power,
+      this.identity,
+    );
   }
 
   // TODO: Why is this here? Maybe should be moved into `.grant()`? I don't really know.

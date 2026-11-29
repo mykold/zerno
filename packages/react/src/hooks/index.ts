@@ -10,5 +10,6 @@ export type {
 export { useDocHandles } from "./use-doc-handles.js";
 export type { DocHandleMap, UseDocHandlesParams } from "./use-doc-handles.js";
 export { useDocSelector } from "./use-doc-selector.js";
+export { useGroupReconcile } from "./use-group-reconcile.js";
 export { useMembers } from "./use-members.js";
 export { usePower } from "./use-power.js";

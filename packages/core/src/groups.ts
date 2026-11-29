@@ -10,6 +10,7 @@ import {
 } from "@automerge/automerge-repo-keyhive/dist/utilities.js";
 import type { PowerService } from "./power.js";
 import type { DocumentService } from "./document.js";
+import type { IdentityService } from "./identity.js";
 import { sanitazeIdentifier } from "./power.js";
 
 export interface GroupMember {
@@ -25,6 +26,8 @@ interface GroupMemberRecord {
 interface GroupDocumentRecord {
   id: AutomergeUrl;
   access: string; /* Power.toString() */
+  /* Identifier hex of the agent that added it, the only one whose grants give a derivable key */
+  author?: string;
 }
 
 export interface Group {
@@ -50,6 +53,7 @@ export class GroupService {
   constructor(
     private readonly documents: DocumentService,
     private readonly power: PowerService,
+    private readonly identity: IdentityService,
   ) {}
 
   async create(): Promise<DocHandle<Group>> {
@@ -64,7 +68,11 @@ export class GroupService {
     return await this.documents.find<Group>(url);
   }
 
-  /** Adds a member, granting them power over every document already in the group. */
+  /**
+   * Adds a member, granting them power over the group and over the documents
+   * this agent authored. Only an author's grant gives a derivable key, so the
+   * other documents are granted by their own authors through {@link reconcile}.
+   */
   async grant(args: {
     group: DocHandle<Group>;
     contactCard: ContactCard;
@@ -78,15 +86,7 @@ export class GroupService {
       power: args.power,
     });
 
-    for (const doc of args.group.doc().documents) {
-      const docPower = Power.fromString(doc.access);
-      await this.power.grant({
-        id: doc.id,
-        member: args.contactCard,
-        power: args.power.atLeast(docPower) ? docPower : args.power,
-      });
-    }
-
+    // Written first, so the other authors see the member even if a grant below fails
     const idHex = uint8ArrayToHex(args.contactCard.id.toBytes());
     args.group.change((d) => {
       d.members[idHex] = {
@@ -94,6 +94,52 @@ export class GroupService {
         access: args.power.toString(),
       };
     });
+
+    await this.grantAuthored(args.group, args.contactCard, args.power);
+  }
+
+  /**
+   * TEMPORARY, native groups do this themselves: grants every member the
+   * documents this agent authored that they do not have yet. Run it whenever
+   * the group or keyhive changes.
+   */
+  async reconcile(group: DocHandle<Group>): Promise<void> {
+    const me = this.identity.id("string");
+    for (const [idHex, member] of Object.entries(group.doc().members)) {
+      // Our own power comes from the document itself, not from a grant of ours
+      if (idHex === me) continue;
+      try {
+        await this.grantAuthored(
+          group,
+          ContactCard.fromJson(member.contactCardJson),
+          Power.fromString(member.access),
+        );
+      } catch (err) {
+        console.warn("[groups] reconcile failed for a member:", err);
+      }
+    }
+  }
+
+  private async grantAuthored(
+    group: DocHandle<Group>,
+    member: ContactCard,
+    memberPower: Power,
+  ): Promise<void> {
+    const me = this.identity.id("string");
+    for (const doc of group.doc().documents) {
+      if (doc.author !== me) continue;
+
+      const docPower = Power.fromString(doc.access);
+      const power = memberPower.atLeast(docPower) ? docPower : memberPower;
+      // Not `hasAtLeast`: a member granted by someone else has the power but
+      // no derivable key, so only a grant of our own counts
+      const granted = await this.power.isGrantedBy({
+        id: doc.id,
+        member: member.id,
+        issuer: me,
+      });
+      if (!granted) await this.power.grant({ id: doc.id, member, power });
+    }
   }
 
   /** Removes a member from the group (does not revoke past document grants). */
@@ -123,7 +169,11 @@ export class GroupService {
     }
     args.group.change((d) => {
       if (!d.documents.some((doc) => doc.id === args.id)) {
-        d.documents.push({ id: args.id, access: args.power.toString() });
+        d.documents.push({
+          id: args.id,
+          access: args.power.toString(),
+          author: this.identity.id("string"),
+        });
       }
     });
   }
