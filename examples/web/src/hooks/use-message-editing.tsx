@@ -7,10 +7,15 @@ import {
   useState,
 } from "react"
 
+import type { ZernoMessage } from "@/service"
+
 interface MessageEditingContextValue {
   editingId: string | null
   startEditing: (id: string) => void
   stopEditing: () => void
+  replyingTo: ZernoMessage | null
+  startReplying: (message: ZernoMessage) => void
+  stopReplying: () => void
   composerRef: React.RefObject<HTMLTextAreaElement | null>
   lastOwnMessageIdRef: React.RefObject<string | null>
 }
@@ -27,6 +32,7 @@ export function MessageEditingProvider({
   children,
 }: MessageEditingProviderProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [replyingTo, setReplyingTo] = useState<ZernoMessage | null>(null)
   const lastOwnMessageIdRef = useRef<string | null>(null)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -35,15 +41,25 @@ export function MessageEditingProvider({
     composerRef.current?.focus()
   }, [])
 
+  const startReplying = useCallback((message: ZernoMessage) => {
+    setReplyingTo(message)
+    composerRef.current?.focus()
+  }, [])
+
+  const stopReplying = useCallback(() => setReplyingTo(null), [])
+
   const value = useMemo(
     () => ({
       editingId,
       startEditing: setEditingId,
       stopEditing,
+      replyingTo,
+      startReplying,
+      stopReplying,
       composerRef,
       lastOwnMessageIdRef,
     }),
-    [editingId, stopEditing]
+    [editingId, stopEditing, replyingTo, startReplying, stopReplying]
   )
 
   return (

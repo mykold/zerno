@@ -1,0 +1,143 @@
+import { useRef, useState } from "react"
+import type { DocHandle } from "@automerge/automerge-repo/slim"
+import { useDocSelector, useMembers } from "zerno-react"
+
+import { IdentityAvatar } from "@/components/identity-avatar"
+import { useAppContext } from "@/app-context"
+import type { ZernoChannel } from "@/service"
+import { cn } from "cn"
+import { shrinkIdentifier } from "@/utilities"
+
+const MAX_SUGGESTIONS = 8
+
+// `@` at the start or after a space, up to the caret
+const QUERY_PATTERN = /(?:^|\s)@([^\s@]*)$/
+
+interface Suggestion {
+  id: string
+  label: string
+}
+
+/**
+ * Suggests channel members while an `@` is typed. The draft shows
+ * `@label`, {@link toMessage} turns the picked ones into `@<identifier>`
+ */
+export function useMentionPicker(
+  channel: DocHandle<ZernoChannel>,
+  content: string,
+  setContent: (content: string) => void,
+  textarea: React.RefObject<HTMLTextAreaElement | null>
+) {
+  const { workspace, service } = useAppContext()
+  const [myId] = useState(() => service.zerno.identity.id("string"))
+  const members = useMembers(channel.doc().groupUrl)
+  const contacts = useDocSelector(workspace, (d) => d.contacts)
+
+  const [caret, setCaret] = useState(0)
+  const [active, setActive] = useState(0)
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const picked = useRef(new Map<string /* label */, string /* Identifier */>())
+
+  const before = content.slice(0, caret)
+  const query = QUERY_PATTERN.exec(before)?.[1]
+
+  const suggestions: Suggestion[] =
+    query === undefined || before === dismissed
+      ? []
+      : members
+          .filter((member) => member.id !== myId)
+          .map((member) => ({
+            id: member.id,
+            label: contacts?.[member.id]?.name ?? shrinkIdentifier(member.id),
+          }))
+          .filter(
+            ({ id, label }) =>
+              label.toLowerCase().includes(query.toLowerCase()) ||
+              id.startsWith(query.toLowerCase())
+          )
+          .slice(0, MAX_SUGGESTIONS)
+
+  const pick = (suggestion: Suggestion) => {
+    const start = before.length - query!.length - 1
+    const inserted = `@${suggestion.label} `
+    picked.current.set(suggestion.label, suggestion.id)
+    setContent(content.slice(0, start) + inserted + content.slice(caret))
+
+    const next = start + inserted.length
+    setCaret(next)
+    setActive(0)
+    requestAnimationFrame(() => textarea.current?.setSelectionRange(next, next))
+  }
+
+  /** Handles the key when the picker is open, returns whether it did */
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestions.length === 0) return false
+    const index = Math.min(active, suggestions.length - 1)
+
+    switch (e.key) {
+      case "ArrowDown":
+        setActive((index + 1) % suggestions.length)
+        break
+      case "ArrowUp":
+        setActive((index - 1 + suggestions.length) % suggestions.length)
+        break
+      case "Enter":
+      case "Tab":
+        pick(suggestions[index])
+        break
+      case "Escape":
+        setDismissed(before)
+        break
+      default:
+        return false
+    }
+
+    e.preventDefault()
+    return true
+  }
+
+  /** The message to send: picked labels become `@<identifier>` */
+  const toMessage = (draft: string) => {
+    let message = draft
+    for (const [label, id] of picked.current) {
+      message = message.split(`@${label}`).join(`@${id}`)
+    }
+    return message
+  }
+
+  const clear = () => picked.current.clear()
+
+  const trackCaret = (e: React.SyntheticEvent<HTMLTextAreaElement>) =>
+    setCaret(e.currentTarget.selectionStart)
+
+  const list = suggestions.length > 0 && (
+    <ul
+      role="listbox"
+      aria-label="Mention"
+      className="grid gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
+    >
+      {suggestions.map((suggestion, i) => (
+        <li
+          key={suggestion.id}
+          role="option"
+          aria-selected={i === Math.min(active, suggestions.length - 1)}
+          // Keeps focus in the textarea
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => pick(suggestion)}
+          className={cn(
+            "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+            "aria-selected:bg-accent aria-selected:text-accent-foreground"
+          )}
+        >
+          <IdentityAvatar id={suggestion.id} className="size-5" />
+          <span className="truncate">{suggestion.label}</span>
+          <span className="ms-auto font-mono text-xs text-muted-foreground">
+            {shrinkIdentifier(suggestion.id)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  return { list, onKeyDown, toMessage, clear, trackCaret }
+}

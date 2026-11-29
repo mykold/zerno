@@ -8,7 +8,9 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
-import { useDocHandle, useDocuments } from "zerno-react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { Power, useDocHandle, useDocuments, usePower } from "zerno-react"
+import { toast } from "sonner"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import { LockIcon, MessageCircleIcon } from "lucide-react"
 
@@ -26,6 +28,7 @@ import {
 
 import { useAppContext } from "@/app-context"
 import { useMessages } from "@/hooks/use-messages"
+import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
 import { useMessageEditing } from "@/hooks/use-message-editing"
@@ -106,10 +109,12 @@ export function ChannelMessageListSkeleton() {
 }
 
 export interface ChannelMessageListProps {
+  selectedChannelUrl: AutomergeUrl
   selectedChannel: ZernoChannel
 }
 
 export function ChannelMessageList({
+  selectedChannelUrl,
   selectedChannel,
 }: ChannelMessageListProps) {
   const { service } = useAppContext()
@@ -131,6 +136,28 @@ export function ChannelMessageList({
   )
 
   const messages = useMessages(messageLists)
+  const reactions = useReactions(messageLists, selectedChannel.messages)
+  const messagesById = useMemo(
+    () => new Map(messages.map((message) => [message.id, message])),
+    [messages]
+  )
+
+  const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
+    suspense: true,
+  })
+  const canWrite = !!usePower(selectedChannelUrl)?.atLeast(Power.edit())
+
+  const toggleReaction = useCallback(
+    async (id: string, emoji: string) => {
+      try {
+        await service.channels.toggleReaction({ channel, id, emoji })
+      } catch (e) {
+        const message = (e as Error).message
+        toast.error("Could not react", { description: message })
+      }
+    },
+    [service, channel]
+  )
   const encryptedCount = messageListUrls.filter(
     (url) => !messageLists.get(url)
   ).length
@@ -144,8 +171,13 @@ export function ChannelMessageList({
     [messages, myId]
   )
 
-  const { editingId, startEditing, stopEditing, lastOwnMessageIdRef } =
-    useMessageEditing()
+  const {
+    editingId,
+    startEditing,
+    stopEditing,
+    startReplying,
+    lastOwnMessageIdRef,
+  } = useMessageEditing()
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const handleDelete = () => {
@@ -176,6 +208,25 @@ export function ChannelMessageList({
     })
     resizeObserverRef.current.observe(el)
   }, [])
+  const [jumpedId, setJumpedId] = useState<string | null>(null)
+  const jumpTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const jumpTo = useCallback(
+    (id: string) => {
+      const index = entries.findIndex((entry) => entry.message.id === id)
+      if (index < 0) return
+      virtuosoRef.current?.scrollToIndex({
+        index,
+        align: "center",
+        behavior: "smooth",
+      })
+      // Cleared first, so jumping to the same message blinks again
+      setJumpedId(null)
+      clearTimeout(jumpTimerRef.current)
+      requestAnimationFrame(() => setJumpedId(id))
+      jumpTimerRef.current = setTimeout(() => setJumpedId(null), 1500)
+    },
+    [entries]
+  )
   useEffect(() => {
     if (!editingId) return
     const index = entries.findIndex((entry) => entry.message.id === editingId)
@@ -233,8 +284,20 @@ export function ChannelMessageList({
           <ChatMessageEntry
             {...entry}
             messageList={myMessageList}
+            replyTo={
+              entry.message.replyTo
+                ? (messagesById.get(entry.message.replyTo) ?? null)
+                : undefined
+            }
+            reactions={reactions.get(entry.message.id)}
+            myId={myId}
+            canWrite={canWrite}
+            onReply={startReplying}
+            onReact={toggleReaction}
+            onJumpTo={jumpTo}
             isFresh={Date.now() - entry.message.createdAt < 1000}
             isEditing={editingId === entry.message.id}
+            isJumpedTo={jumpedId === entry.message.id}
             startEditing={startEditing}
             stopEditing={stopEditing}
             startDeleting={setDeletingId}

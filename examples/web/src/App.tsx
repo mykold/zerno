@@ -67,7 +67,10 @@ export function App() {
           <ChannelHeader url={selectedChannelUrl} channel={selectedChannel} />
           {/* Keyed so switching channels never leaves an editor open */}
           <MessageEditingProvider key={selectedChannelUrl}>
-            <ChannelMessageList selectedChannel={selectedChannel} />
+            <ChannelMessageList
+              selectedChannelUrl={selectedChannelUrl}
+              selectedChannel={selectedChannel}
+            />
             <Suspense fallback={<ChannelInputSkeleton />}>
               <ChannelInput selectedChannelUrl={selectedChannelUrl} />
             </Suspense>

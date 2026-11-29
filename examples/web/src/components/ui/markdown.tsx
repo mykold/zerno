@@ -28,14 +28,22 @@ const MARKDOWN_PATTERN =
 
 export interface MarkdownProps {
   children: string
+  /** Overrides the default components, keep it stable across renders */
+  components?: Components
 }
 
-export const Markdown = memo(function Markdown({ children }: MarkdownProps) {
+export const Markdown = memo(function Markdown({
+  children,
+  components: overrides,
+}: MarkdownProps) {
   if (!MARKDOWN_PATTERN.test(children)) return children
 
   return (
     <div className="markdown">
-      <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>
+      <ReactMarkdown
+        remarkPlugins={remarkPlugins}
+        components={overrides ? { ...components, ...overrides } : components}
+      >
         {children}
       </ReactMarkdown>
     </div>

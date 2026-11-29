@@ -7,7 +7,8 @@ import { useIsTouch } from "@/hooks/use-touch"
 import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
-import { Identifier } from "@/components/identifier"
+import { ContactLabel, Identifier } from "@/components/identifier"
+import { linkMentions, mentionComponents } from "@/components/mention"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -27,6 +28,8 @@ import {
   MessageActionButtons,
   MessageActionMenuItems,
 } from "./actions"
+import { ReactionPicker, Reactions } from "./reactions"
+import type { Reaction } from "@/hooks/use-reactions"
 
 // TODO: Make this configurable
 const MESSAGE_PREVIEW_LENGTH = 2000
@@ -62,13 +65,19 @@ function MessageExpandableContent({ content }: MessageExpandableContentProps) {
   const [isExpanded, setIsExpanded] = useState(false)
 
   if (isExpanded || content.length <= MESSAGE_PREVIEW_LENGTH) {
-    return <Markdown>{content}</Markdown>
+    return (
+      <Markdown components={mentionComponents}>
+        {linkMentions(content)}
+      </Markdown>
+    )
   }
 
   return (
     <>
       <div className="relative max-h-64 overflow-hidden">
-        <Markdown>{content.slice(0, MESSAGE_PREVIEW_LENGTH)}</Markdown>
+        <Markdown components={mentionComponents}>
+          {linkMentions(content.slice(0, MESSAGE_PREVIEW_LENGTH))}
+        </Markdown>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-bubble to-transparent" />
       </div>
       <Button
@@ -165,26 +174,71 @@ function MessageInlineEditor({
   )
 }
 
+// MARK: ReplyQuote
+
+interface ReplyQuoteProps {
+  /** `null` when the message was deleted or its list is still encrypted */
+  message: ZernoMessage | null
+  onJumpTo: (id: string) => void
+}
+
+// Discord style: a spine from the avatar up to the replied message
+function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
+  return (
+    <div className="relative mb-1 flex min-w-0 ps-10 text-xs">
+      <span className="absolute start-4 top-1/2 -bottom-1 w-5 rounded-tl-md border-s-2 border-t-2 border-muted-foreground/40" />
+      {message ? (
+        <button
+          type="button"
+          onClick={() => onJumpTo(message.id)}
+          className="group/quote flex min-w-0 max-w-[min(80%,40rem)] cursor-pointer items-center gap-1.5 text-start"
+        >
+          <IdentityAvatar id={message.author} className="size-4" />
+          <span
+            className="shrink-0 font-medium"
+            style={{ color: identifierColor(message.author, true) }}
+          >
+            <ContactLabel id={message.author} />
+          </span>
+          <span className="min-w-0 truncate text-muted-foreground group-hover/quote:text-foreground">
+            {message.content.val}
+          </span>
+        </button>
+      ) : (
+        <p className="text-muted-foreground italic">
+          Original message is unavailable
+        </p>
+      )}
+    </div>
+  )
+}
+
 // MARK: MessageBubble
 
 interface MessageBubbleProps {
   message: ZernoMessage
   canDelete: boolean
+  canWrite: boolean
   isOwn: boolean
   isAuthorLead: boolean
   isRunTail: boolean
   onEdit: () => void
   onDelete: () => void
+  onReply: () => void
+  onReact: (emoji: string) => void
 }
 
 function MessageBubble({
   message,
   canDelete,
+  canWrite,
   isOwn,
   isAuthorLead,
   isRunTail,
   onEdit,
   onDelete,
+  onReply,
+  onReact,
 }: MessageBubbleProps) {
   const handleCopy = async () => {
     await navigator.clipboard.writeText(message.content.val)
@@ -194,6 +248,8 @@ function MessageBubble({
   const actions = getMessageActions({
     isOwn,
     canDelete,
+    canReply: canWrite,
+    onReply,
     onCopy: handleCopy,
     onEdit,
     onDelete,
@@ -222,7 +278,9 @@ function MessageBubble({
               <span className="text-xs text-muted-foreground"> (edited)</span>
             )}
           </BubbleContent>
-          <MessageActionButtons actions={actions} />
+          <MessageActionButtons actions={actions}>
+            {canWrite && <ReactionPicker onReact={onReact} />}
+          </MessageActionButtons>
         </Bubble>
       </ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -236,8 +294,18 @@ function MessageBubble({
 
 export interface ChatMessageEntryProps extends ChatTimelineEntry {
   messageList: DocHandle<ZernoMessageList> | undefined
+  /** The replied message, `null` when it is unavailable */
+  replyTo: ZernoMessage | null | undefined
+  reactions: Reaction[] | undefined
+  myId: string
+  canWrite: boolean
+  onReply: (message: ZernoMessage) => void
+  onReact: (id: string, emoji: string) => void
+  onJumpTo: (id: string) => void
   isFresh: boolean
   isEditing: boolean
+  /** Blinks after a reply jumped to it */
+  isJumpedTo: boolean
   startEditing: (id: string) => void
   stopEditing: () => void
   startDeleting: (id: string) => void
@@ -246,13 +314,22 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
 export const ChatMessageEntry = memo(function ChatMessageEntry({
   message,
   messageList,
+  replyTo,
+  reactions,
+  myId,
+  canWrite,
+  onReply,
+  onReact,
+  onJumpTo,
   isOwn,
   isAuthorLead,
   dateLabel,
   bottomSpacing,
   isRunTail,
+  isMention,
   isFresh,
   isEditing,
+  isJumpedTo,
   startEditing,
   stopEditing,
   startDeleting,
@@ -263,14 +340,19 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
         "group/row transition-colors",
         bottomSpacingClass[bottomSpacing],
         isFresh && "animate-in duration-200 fade-in slide-in-from-bottom-2",
-        isEditing && "-mx-3 rounded-md bg-amber-500/10 px-3 md:-mx-6 md:px-6"
+        isMention &&
+          "-mx-3 bg-blue-500/10 px-3 shadow-[inset_2px_0_0] shadow-blue-500 md:-mx-6 md:px-6",
+        isEditing && "-mx-3 rounded-md bg-amber-500/10 px-3 md:-mx-6 md:px-6",
+        isJumpedTo &&
+          "-mx-3 animate-jump-flash rounded-md px-3 md:-mx-6 md:px-6"
       )}
     >
       {dateLabel && <DayDivider date={dateLabel} />}
+      {replyTo !== undefined && (
+        <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
+      )}
       <Message>
-        {isAuthorLead && (
-          <IdentityAvatar id={message.author} />
-        )}
+        {isAuthorLead && <IdentityAvatar id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
             <MessageHeader className="gap-2">
@@ -296,8 +378,19 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
               isOwn={isOwn}
               isAuthorLead={isAuthorLead}
               isRunTail={isRunTail}
+              canWrite={canWrite}
               onEdit={() => startEditing(message.id)}
               onDelete={() => startDeleting(message.id)}
+              onReply={() => onReply(message)}
+              onReact={(emoji) => onReact(message.id, emoji)}
+            />
+          )}
+          {reactions && reactions.length > 0 && (
+            <Reactions
+              reactions={reactions}
+              myId={myId}
+              canWrite={canWrite}
+              onReact={(emoji) => onReact(message.id, emoji)}
             />
           )}
         </MessageContent>
