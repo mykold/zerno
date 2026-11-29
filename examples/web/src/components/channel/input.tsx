@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
+import { useTyping } from "@/hooks/use-typing"
+import { shrinkIdentifier } from "@/utilities"
 import type { ZernoChannel } from "@/service"
 
 // MARK: ChannelInputSkeleton
@@ -41,6 +43,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
     suspense: true,
   })
+  const typers = useTyping(channel, content.trim())
 
   if (!myPower?.atLeast(Power.edit())) return null
 
@@ -85,6 +88,13 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
 
   return (
     <footer className="shrink-0 bg-background px-3 pt-1 pb-2 md:px-6">
+      <p
+        aria-live="polite"
+        className="h-5 truncate text-xs text-muted-foreground"
+      >
+        {typers.length > 0 &&
+          `${typers.map((id) => shrinkIdentifier(id)).join(", ")} ${typers.length > 1 ? "are" : "is"} typing...`}
+      </p>
       <form
         id={formId}
         onSubmit={handleSendMessage}
