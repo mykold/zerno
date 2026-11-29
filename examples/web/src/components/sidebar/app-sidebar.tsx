@@ -6,7 +6,6 @@ import {
   Link2Icon,
   SunIcon,
   MoonIcon,
-  Trash2Icon,
 } from "lucide-react"
 import { encodeContactCard } from "zerno-core"
 import { useDocSelector } from "zerno-react"
@@ -30,16 +29,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { useAppContext } from "@/app-context"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -47,10 +36,10 @@ import { Channels } from "@/components/sidebar/channels"
 import { Identifier } from "@/components/identifier"
 import { identifierColor } from "@/utilities"
 import { useTheme } from "@/components/theme-provider"
-import { requestStorageDeletion } from "@/storage"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
+import { SettingsDialog } from "./settings-dialog"
 
 // MARK: ThemeTooltip
 
@@ -111,49 +100,6 @@ function CopyContactCardTooltip({ contactCard }: { contactCard: ContactCard }) {
   )
 }
 
-// MARK: DeleteDataTooltip
-
-function DeleteDataTooltip() {
-  return (
-    <Dialog>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
-              aria-label="Delete all data"
-            >
-              <Trash2Icon className="size-4" />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="text-xs">
-          Delete all data
-        </TooltipContent>
-      </Tooltip>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Delete all data?</DialogTitle>
-          <DialogDescription>
-            Everything stored on this device is deleted for good and cannot be
-            recovered.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button variant="destructive" onClick={requestStorageDeletion}>
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 // MARK: AppSidebarFooter
 
 function AppSidebarFooter() {
@@ -181,7 +127,7 @@ function AppSidebarFooter() {
         <div className="ml-auto flex items-center gap-1 group-data-[collapsible=icon]:hidden">
           <ThemeTooltip />
           <CopyContactCardTooltip contactCard={contactCard} />
-          <DeleteDataTooltip />
+          <SettingsDialog />
         </div>
       </div>
     </SidebarFooter>

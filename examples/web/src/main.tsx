@@ -4,12 +4,15 @@ import { createRoot } from "react-dom/client"
 import "@automerge/automerge-subduction"
 import { RepoContext } from "@automerge/react/slim"
 import { Repo, type AutomergeUrl } from "@automerge/automerge-repo"
-import { initializeAutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive"
+import {
+  initializeAutomergeRepoKeyhive,
+  setKeyhiveLogLevel,
+} from "@automerge/automerge-repo-keyhive"
 import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-storage-indexeddb"
 import { Zerno } from "zerno-core"
 
 import "./index.css"
-import { SYNC_SERVER } from "./sync-server.ts"
+import { changeSettings, defaultSettings, settings } from "./settings.ts"
 import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider } from "@/app-context.tsx"
@@ -21,14 +24,15 @@ import {
   WorkspaceService,
 } from "./service"
 import { ZernoProvider } from "zerno-react"
-import { Loader2Icon } from "lucide-react"
+import { Loader2Icon, TriangleAlertIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
 
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
 
 async function createKeyhiveRepo() {
-  const { syncServer, subductionWebsocketEndpoints } = SYNC_SERVER
+  setKeyhiveLogLevel(settings.keyhiveLogs)
 
   const { hive, repo } = await initializeAutomergeRepoKeyhive({
     createRepo: (config) => new Repo(config),
@@ -36,10 +40,12 @@ async function createKeyhiveRepo() {
     peerIdSuffix: "zerno-web",
     automaticArchiveIngestion: true,
     cachingMode: "periodic",
-    syncServer,
+    syncServer: settings.relay,
     repo: {
       storage: new IndexedDBStorageAdapter(REPO_STORAGE_KEY),
-      subductionWebsocketEndpoints,
+      subductionWebsocketEndpoints: settings.relayUrl
+        ? [settings.relayUrl]
+        : [],
       enableRemoteHeadsGossiping: true,
     },
     shareConfigDebounceMs: 50,
@@ -93,6 +99,27 @@ function Fallback({ text }: { text: string }) {
   )
 }
 
+// A relay with a broken identity fails here on every start, so the way back
+// has to be offered before the app exists
+function StartupError({ error }: { error: unknown }) {
+  const resetRelay = () =>
+    changeSettings({
+      relayUrl: defaultSettings.relayUrl,
+      relay: defaultSettings.relay,
+    })
+
+  return (
+    <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center text-foreground">
+      <TriangleAlertIcon className="h-8 w-8 text-destructive" />
+      <p className="text-sm font-medium">Zerno could not start</p>
+      <p className="max-w-md text-sm break-words text-muted-foreground">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
+      <Button onClick={resetRelay}>Reset relay to default</Button>
+    </div>
+  )
+}
+
 async function main() {
   const root = createRoot(document.getElementById("root")!)
   root.render(
@@ -102,7 +129,18 @@ async function main() {
   )
 
   await deletePendingStorage(KEYHIVE_STORAGE_KEY, REPO_STORAGE_KEY)
-  const { hive, repo } = await createKeyhiveRepo()
+  let created: Awaited<ReturnType<typeof createKeyhiveRepo>>
+  try {
+    created = await createKeyhiveRepo()
+  } catch (e) {
+    root.render(
+      <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+        <StartupError error={e} />
+      </ThemeProvider>
+    )
+    throw e
+  }
+  const { hive, repo } = created
 
   const zerno = new Zerno({ repo, hive })
 
