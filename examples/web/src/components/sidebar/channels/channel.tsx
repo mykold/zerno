@@ -8,7 +8,7 @@ import {
   ShareIcon,
 } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocument, useGroupReconcile } from "zerno-react"
+import { Power, useDocument, useGroupReconcile, usePower } from "zerno-react"
 
 import {
   SidebarMenuItem,
@@ -53,6 +53,7 @@ export function Channel({
 }: ChannelProps) {
   const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
   useGroupReconcile(channel?.groupUrl)
+  const canGrant = usePower(url)?.atLeast(Power.edit()) ?? false
 
   const [isChannelGranting, setIsChannelGranting] = useState(false)
   const [isChannelEditing, setIsChannelEditing] = useState(false)
@@ -85,13 +86,15 @@ export function Channel({
               <CopyIcon />
               Copy URL
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => setIsChannelGranting(true)}
-              className="text-blue-600 dark:text-blue-400"
-            >
-              <ShareIcon className="text-blue-600 dark:text-blue-400" />
-              Grant power
-            </DropdownMenuItem>
+            {canGrant && (
+              <DropdownMenuItem
+                onClick={() => setIsChannelGranting(true)}
+                className="text-blue-600 dark:text-blue-400"
+              >
+                <ShareIcon className="text-blue-600 dark:text-blue-400" />
+                Grant power
+              </DropdownMenuItem>
+            )}
             <Separator className="mt-2 mb-2" />
             <DropdownMenuItem onClick={() => setIsChannelEditing(true)}>
               <EditIcon />
@@ -129,7 +132,8 @@ export function Channel({
             </DialogTitle>
             <DialogDescription>
               The channel leaves your sidebar, but you stay a member. Open it
-              again by its URL at any time, as long as you still have power over it.
+              again by its URL at any time, as long as you still have power over
+              it.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
