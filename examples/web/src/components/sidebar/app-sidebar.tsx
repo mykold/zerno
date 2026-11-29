@@ -30,11 +30,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAppContext } from "@/app-context"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { Button } from "@/components/ui/button"
 import { Channels } from "@/components/sidebar/channels"
 import { Identifier } from "@/components/identifier"
-import { identifierColor } from "@/utilities"
 import { useTheme } from "@/components/theme-provider"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { OpenChannelPopover } from "./open-channel-popover"
@@ -111,15 +110,7 @@ function AppSidebarFooter() {
   return (
     <SidebarFooter className="bg-sidebar-accent/50">
       <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-        <Avatar className="h-6 w-6">
-          <AvatarFallback
-            aria-hidden
-            className="text-xs font-medium text-white"
-            style={{ backgroundColor: identifierColor(id) }}
-          >
-            {id.substring(0, 2).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
+        <IdentityAvatar id={id} className="h-6 w-6" />
         <Identifier
           id={id}
           className="text-xs group-data-[collapsible=icon]:hidden"

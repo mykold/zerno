@@ -8,7 +8,7 @@ import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
 import { Identifier } from "@/components/identifier"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
@@ -269,15 +269,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
       {dateLabel && <DayDivider date={dateLabel} />}
       <Message>
         {isAuthorLead && (
-          <Avatar>
-            <AvatarFallback
-              aria-hidden
-              className="text-xs font-medium text-white"
-              style={{ backgroundColor: identifierColor(message.author) }}
-            >
-              {message.author.substring(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <IdentityAvatar id={message.author} />
         )}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (

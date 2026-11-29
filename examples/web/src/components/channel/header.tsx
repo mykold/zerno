@@ -1,7 +1,7 @@
 import { HashIcon, UsersIcon } from "lucide-react"
 import { useMembers } from "zerno-react"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,7 +12,6 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Identifier } from "@/components/identifier"
-import { identifierColor } from "@/utilities"
 import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
 
@@ -65,15 +64,7 @@ export function ChannelHeader({ channel }: ChannelHeaderProps) {
                   key={member.id}
                   className="flex items-center gap-2 px-2 py-1.5"
                 >
-                  <Avatar className="size-6">
-                    <AvatarFallback
-                      aria-hidden
-                      className="text-[10px] font-medium text-white"
-                      style={{ backgroundColor: identifierColor(member.id) }}
-                    >
-                      {member.id.substring(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
+                  <IdentityAvatar id={member.id} className="size-6" />
                   <span className="min-w-0 flex-1 truncate text-sm font-normal">
                     <Identifier id={member.id} />
                     {member.isSelf && (
