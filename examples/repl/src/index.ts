@@ -13,8 +13,9 @@ import {
   initializeAutomergeRepoKeyhive,
   uint8ArrayToHex,
 } from "@automerge/automerge-repo-keyhive";
-import type { SyncServerSelection } from "@automerge/automerge-repo-keyhive";
-import { decodeContactCard, Power, Zerno } from "zerno-core";
+import type { SyncServerIdentity } from "@automerge/automerge-repo-keyhive";
+import { ContactCard, Power, Zerno } from "zerno-core";
+import { hexToUint8Array } from "@automerge/automerge-repo-keyhive/dist/utilities.js";
 
 import { colorize, colors } from "./colorize.js";
 
@@ -59,9 +60,16 @@ async function getDocument(
 
 const { syncServer, subductionWebsocketEndpoints } = await (async () => {
   const content = await readFile(SYNC_SERVER_FILE, "utf-8");
-  return JSON.parse(content) as {
-    syncServer: SyncServerSelection;
+  const { syncServer, subductionWebsocketEndpoints } = JSON.parse(content) as {
+    syncServer: { peerId: PeerId; contactCard: string };
     subductionWebsocketEndpoints: string[];
+  };
+  return {
+    syncServer: {
+      peerId: syncServer.peerId,
+      contactCard: hexToUint8Array(syncServer.contactCard),
+    } satisfies SyncServerIdentity,
+    subductionWebsocketEndpoints,
   };
 })();
 
@@ -182,7 +190,6 @@ interface ZernoDocument {
                 colorize({
                   id: member.id,
                   power: member.access.toString(),
-                  isPublic: member.isPublic,
                   isSelf: member.isSelf,
                   isSyncServer: member.isSyncServer,
                 }),
@@ -234,7 +241,9 @@ interface ZernoDocument {
               console.log(colorize("ERROR: contact card is not provided"));
               break;
             }
-            const decodedContactCard = decodeContactCard(contactCard);
+            const decodedContactCard = ContactCard.fromBytes(
+              hexToUint8Array(contactCard),
+            );
 
             try {
               await zerno.power.grant({

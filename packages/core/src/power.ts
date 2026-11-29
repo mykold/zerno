@@ -1,5 +1,5 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo";
-import { Access as Power, Identifier } from "@automerge/automerge-repo-keyhive";
+import { Power, Identifier } from "@automerge/automerge-repo-keyhive";
 import type {
   AutomergeRepoKeyhive,
   ContactCard,

@@ -1,6 +1,6 @@
 import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
 import {
-  Access as Power,
+  Power,
   ContactCard,
   Identifier,
 } from "@automerge/automerge-repo-keyhive";
@@ -18,13 +18,13 @@ export interface GroupMember {
 }
 
 interface GroupMemberRecord {
-  contactCardJson: string;
-  access: string; /* Power.toString(): "relay" | "read" | "edit" | "admin" */
+  contactCard: Uint8Array; /* ContactCard.toBytes() */
+  power: string; /* Power.toString(): "relay" | "read" | "edit" | "admin" */
 }
 
 interface GroupDocumentRecord {
   id: AutomergeUrl;
-  access: string; /* Power.toString() */
+  power: string; /* Power.toString() */
 }
 
 export interface Group {
@@ -79,7 +79,7 @@ export class GroupService {
     });
 
     for (const doc of args.group.doc().documents) {
-      const docPower = Power.fromString(doc.access);
+      const docPower = Power.fromString(doc.power);
       await this.power.grant({
         id: doc.id,
         member: args.contactCard,
@@ -90,8 +90,8 @@ export class GroupService {
     const idHex = uint8ArrayToHex(args.contactCard.id.toBytes());
     args.group.change((d) => {
       d.members[idHex] = {
-        contactCardJson: args.contactCard.toJson(),
-        access: args.power.toString(),
+        contactCard: args.contactCard.toBytes(),
+        power: args.power.toString(),
       };
     });
   }
@@ -114,16 +114,16 @@ export class GroupService {
     power: Power;
   }): Promise<void> {
     for (const member of Object.values(args.group.doc().members)) {
-      const memberPower = Power.fromString(member.access);
+      const memberPower = Power.fromString(member.power);
       await this.power.grant({
         id: args.id,
-        member: ContactCard.fromJson(member.contactCardJson),
+        member: ContactCard.fromBytes(member.contactCard),
         power: memberPower.atLeast(args.power) ? args.power : memberPower,
       });
     }
     args.group.change((d) => {
       if (!d.documents.some((doc) => doc.id === args.id)) {
-        d.documents.push({ id: args.id, access: args.power.toString() });
+        d.documents.push({ id: args.id, power: args.power.toString() });
       }
     });
   }
@@ -132,7 +132,7 @@ export class GroupService {
   async members(group: DocHandle<Group>): Promise<GroupMember[]> {
     return Object.entries(group.doc().members).map(([idHex, member]) => ({
       id: new Identifier(hexToUint8Array(idHex)),
-      power: Power.fromString(member.access),
+      power: Power.fromString(member.power),
     }));
   }
 }

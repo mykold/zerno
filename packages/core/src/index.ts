@@ -7,8 +7,6 @@ export { GroupService } from "./groups.js";
 
 export {
   IdentityService,
-  encodeContactCard,
-  decodeContactCard,
 } from "./identity.js";
 
 export type { Group, GroupMember } from "./groups.js";
@@ -21,7 +19,7 @@ export type {
 } from "@automerge/automerge-repo";
 export {
   Identifier,
-  Access as Power,
+  Power,
   ContactCard,
 } from "@automerge/automerge-repo-keyhive";
 export type { DocMember } from "@automerge/automerge-repo-keyhive";

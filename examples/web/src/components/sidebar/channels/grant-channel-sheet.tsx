@@ -1,7 +1,8 @@
 import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
-import { Power, decodeContactCard, usePower, useDocHandle } from "zerno-react"
+import { ContactCard, Power, usePower, useDocHandle } from "zerno-react"
+import { hexToUint8Array } from "@automerge/automerge-repo-keyhive/dist/utilities.js"
 
 import {
   Sheet,
@@ -66,7 +67,7 @@ export function GrantChannelSheet({
 
           await service.workspaces.grantChannel({
             channel,
-            contactCard: decodeContactCard(contactCard),
+            contactCard: ContactCard.fromBytes(hexToUint8Array(contactCard)),
             power: Power.fromString(power),
           })
         } catch (e) {
