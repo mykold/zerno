@@ -55,6 +55,15 @@ function DayDivider({ date }: DayDividerProps) {
   )
 }
 
+function UnreadDivider() {
+  return (
+    <div className="flex items-center gap-2 py-1.5 text-xs font-medium text-red-500">
+      <span className="h-px flex-1 bg-red-500/60" />
+      New messages
+    </div>
+  )
+}
+
 // MARK: MessageExpandableContent
 
 interface MessageExpandableContentProps {
@@ -327,6 +336,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   bottomSpacing,
   isRunTail,
   isMention,
+  isFirstUnread,
   isFresh,
   isEditing,
   isJumpedTo,
@@ -348,6 +358,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
       )}
     >
       {dateLabel && <DayDivider date={dateLabel} />}
+      {isFirstUnread && <UnreadDivider />}
       {replyTo !== undefined && (
         <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
       )}

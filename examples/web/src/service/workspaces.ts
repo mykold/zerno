@@ -9,6 +9,11 @@ export interface ZernoWorkspace {
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
   contacts?: Record<string /* Identifier */, ZernoContact> // Missing in old workspaces
+  /**
+   * Per channel, per author: `createdAt` of their newest message you read.
+   * Per author because only one author's timestamps share a clock
+   */
+  readUntil?: Record<AutomergeUrl, Record<string /* Identifier */, number>> // Missing in old workspaces
 }
 
 // What you know about someone, only you see it
@@ -56,10 +61,31 @@ export class WorkspaceService {
     })
   }
 
+  /** Never moves back, so an older tab cannot unread what another read */
+  markRead(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    channelUrl: AutomergeUrl
+    until: Record<string /* Identifier */, number>
+  }): void {
+    const read = args.workspace.doc().readUntil?.[args.channelUrl] ?? {}
+    const newer = Object.entries(args.until).filter(
+      ([author, until]) => until > (read[author] ?? 0)
+    )
+    if (newer.length === 0) return
+
+    args.workspace.change((d) => {
+      d.readUntil ??= {}
+      d.readUntil[args.channelUrl] ??= {}
+      const channel = d.readUntil[args.channelUrl]
+      for (const [author, until] of newer) channel[author] = until
+    })
+  }
+
   async create(): Promise<DocHandle<ZernoWorkspace>> {
     return await this.zerno.documents.create<ZernoWorkspace>({
       channels: [],
       contacts: {},
+      readUntil: {},
     })
   }
 

@@ -22,6 +22,19 @@ export interface ChatTimelineEntry {
   isRunTail: boolean
   /** Someone else's message that mentions you */
   isMention: boolean
+  /** Oldest unread message from someone else: gets the divider */
+  isFirstUnread: boolean
+}
+
+export function isUnread(
+  message: ZernoMessage,
+  myId: string,
+  readUntil: Record<string /* Identifier */, number>
+): boolean {
+  return (
+    message.author !== myId &&
+    message.createdAt > (readUntil[message.author] ?? 0)
+  )
 }
 
 function dayKey(timestamp: number): number {
@@ -32,10 +45,14 @@ function dayKey(timestamp: number): number {
 
 export function buildTimelineEntries(
   messages: ZernoMessage[],
-  myId: string
+  myId: string,
+  readUntil: Record<string /* Identifier */, number>
 ): ChatTimelineEntry[] {
   const entries = new Array<ChatTimelineEntry>(messages.length)
   let previousDay = 0
+  const firstUnread = messages.find(
+    (message) => isUnread(message, myId, readUntil)
+  )
   let day = messages.length > 0 ? dayKey(messages[0].createdAt) : 0
 
   for (let index = 0; index < messages.length; index++) {
@@ -63,6 +80,7 @@ export function buildTimelineEntries(
         !next || endsRun || next.createdAt - message.createdAt > RUN_PAUSE_MS,
       isMention:
         message.author !== myId && mentions(message.content.val).includes(myId),
+      isFirstUnread: message === firstUnread,
     }
 
     previousDay = day
