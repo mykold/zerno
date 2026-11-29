@@ -1,7 +1,14 @@
 import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { CheckIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Power, decodeContactCard, usePower, useDocHandle } from "zerno-react"
+import {
+  ContactCard,
+  Power,
+  decodeContactCard,
+  useDocHandle,
+  useMembers,
+} from "zerno-react"
 
 import {
   Sheet,
@@ -15,23 +22,14 @@ import {
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { useAppContext } from "@/app-context"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { ZernoChannel } from "@/service"
-
-const POWERS = [
-  { value: "relay", level: 0 },
-  { value: "read", level: 1 },
-  { value: "edit", level: 2 },
-  { value: "admin", level: 3 },
-]
+import { IdentityAvatar } from "@/components/identity-avatar"
+import { ContactLabel } from "@/components/identifier"
+import { useAddressBook } from "@/hooks/use-address-book"
+import { cn } from "cn"
+import { PowerSelect } from "@/components/power-select"
 
 export interface GrantChannelSheetProps {
   url: AutomergeUrl
@@ -52,43 +50,49 @@ export function GrantChannelSheet({
 
   const [power, setPower] = useState<string | undefined>()
   const [contactCard, setContactCard] = useState("")
+  const [contactId, setContactId] = useState<string | undefined>()
 
-  const myPower = usePower(url)
+  const addressBook = useAddressBook()
+  const members = useMembers(channel.doc().groupUrl)
+  const candidates = [...addressBook.keys()].filter(
+    (id) => !members.some((member) => member.id === id)
+  )
 
   const handleGrantChannel = async () => {
-    switch (tab) {
-      case "contact-card": {
-        try {
-          if (!power) {
-            toast.error("Select a power")
-            break
-          }
-          if (!contactCard.trim()) {
-            toast.error("Paste a contact card")
-            break
-          }
-
-          await service.workspaces.grantChannel({
-            channel,
-            contactCard: decodeContactCard(contactCard.trim()),
-            power: Power.fromString(power),
-          })
-        } catch (e) {
-          const message = (e as Error).message
-          toast.error("Could not grant power", { description: message })
-          break
-        }
-
-        toast.success("Channel successfully granted")
-        setOpen(false)
-        break
-      }
-
-      case "address-book": {
-        toast.warning("Not implemented yet")
-        break
-      }
+    if (!power) {
+      toast.error("Select a power")
+      return
     }
+
+    let card: ContactCard
+    try {
+      if (tab === "contact-card") {
+        if (!contactCard.trim()) {
+          toast.error("Paste a contact card")
+          return
+        }
+        card = decodeContactCard(contactCard.trim())
+      } else {
+        if (!contactId) {
+          toast.error("Select a contact")
+          return
+        }
+        card = ContactCard.fromJson(addressBook.get(contactId)!)
+      }
+
+      await service.workspaces.grantChannel({
+        channel,
+        contactCard: card,
+        power: Power.fromString(power),
+      })
+    } catch (e) {
+      const message = (e as Error).message
+      toast.error("Could not grant power", { description: message })
+      return
+    }
+
+    toast.success("Channel successfully granted")
+    setOpen(false)
   }
 
   return (
@@ -97,8 +101,8 @@ export function GrantChannelSheet({
         <SheetHeader>
           <SheetTitle>Grant channel power</SheetTitle>
           <SheetDescription>
-            Select a user and choose the power they should have over
-            this document.
+            Select a user and choose the power they should have over this
+            document.
           </SheetDescription>
         </SheetHeader>
 
@@ -106,8 +110,8 @@ export function GrantChannelSheet({
           <div className="grid gap-3">
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabType)}>
               <TabsList className="w-full">
-                <TabsTrigger value="contact-card">By contact card</TabsTrigger>
-                <TabsTrigger value="address-book">By address book</TabsTrigger>
+                <TabsTrigger value="contact-card">Contact card</TabsTrigger>
+                <TabsTrigger value="address-book">Contacts</TabsTrigger>
               </TabsList>
 
               <TabsContent value="contact-card" className="mt-3">
@@ -135,48 +139,42 @@ export function GrantChannelSheet({
                 value="address-book"
                 className="mt-3 flex flex-col gap-2"
               >
-                {/* TODO: Use `AddressBook` */}
-                <Label>Not implemented yet</Label>
-
-                {/* {([] as DocMember[]).map((member) => {
-                  const id = shrinkIdentifier(member.id)
-                  const color = identifierColor(member.id)
-
-                  return (
-                    <Button variant="outline" className="justify-start">
-                      <CircleIcon fill={color} stroke={color} />
-                      {id}
-                    </Button>
-                  )
-                })} */}
+                {candidates.length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    Everyone from your other channels is already here.
+                  </p>
+                )}
+                {candidates.map((id) => (
+                  <Button
+                    key={id}
+                    variant="outline"
+                    aria-pressed={id === contactId}
+                    onClick={() => setContactId(id)}
+                    className={cn(
+                      "justify-start",
+                      id === contactId &&
+                        "border-primary bg-primary/10 dark:border-primary dark:bg-primary/15"
+                    )}
+                  >
+                    <IdentityAvatar id={id} className="size-5" />
+                    <ContactLabel id={id} />
+                    {id === contactId && <CheckIcon className="ms-auto" />}
+                  </Button>
+                ))}
               </TabsContent>
             </Tabs>
           </div>
 
           <div className="grid gap-3">
             <div>
-              <Label htmlFor="channel-power">Power</Label>
+              <Label>Power</Label>
 
               <p className="text-sm text-muted-foreground">
                 Higher levels include all permissions from lower levels.
               </p>
             </div>
 
-            <Select value={power} onValueChange={setPower}>
-              <SelectTrigger className="w-full max-w-48">
-                <SelectValue placeholder="Select power" />
-              </SelectTrigger>
-
-              <SelectContent position="popper">
-                {POWERS.filter(
-                  (power) => myPower && myPower.level >= power.level
-                ).map((power) => (
-                  <SelectItem key={power.value} value={power.value}>
-                    {power.value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <PowerSelect url={url} value={power} onValueChange={setPower} />
           </div>
         </div>
 
