@@ -48,7 +48,7 @@ export function useMentionPicker(
           .filter((member) => member.id !== myId)
           .map((member) => ({
             id: member.id,
-            label: contacts?.[member.id]?.name ?? shrinkIdentifier(member.id),
+            label: contacts[member.id]?.name ?? shrinkIdentifier(member.id),
           }))
           .filter(
             ({ id, label }) =>

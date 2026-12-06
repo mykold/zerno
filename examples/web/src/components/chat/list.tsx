@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { Power, useDocHandle, useDocuments, usePower } from "zerno-react"
+import { Power, useDocHandle, usePower } from "zerno-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog"
 
 import { useAppContext } from "@/app-context"
-import { useMessages } from "@/hooks/use-messages"
+import { useMessagePages } from "@/hooks/use-message-pages"
 import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
@@ -43,11 +43,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
-import type { ZernoChannel, ZernoMessageList } from "@/service"
+import type { ZernoChannel } from "@/service"
 import { buildTimelineEntries } from "./timeline"
 import { ChatMessageEntry } from "./message"
 
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
+const FIRST_ITEM_INDEX = 1_000_000
 
 const VirtuosoList = forwardRef<
   HTMLDivElement,
@@ -123,26 +124,13 @@ export function ChannelMessageList({
 
   // Read once, so the divider stays put while the channel is open
   const [readUntil] = useState(
-    () => workspace.doc().lastRead?.[selectedChannelUrl] ?? {}
+    () => workspace.doc().lastRead[selectedChannelUrl] ?? {}
   )
   const [myId] = useState(() => service.zerno.identity.id("string"))
 
-  const messageListUrls = useMemo(() => {
-    if (!selectedChannel?.messages) return []
-    return Object.values(selectedChannel.messages)
-  }, [selectedChannel.messages])
-  const [messageLists] = useDocuments<ZernoMessageList>(messageListUrls, {
-    suspense: false,
-  })
-
-  // Editing and deleting only ever touch our own message list
-  const myMessageList = useDocHandle<ZernoMessageList>(
-    selectedChannel.messages[myId],
-    { suspense: false }
-  )
-
-  const messages = useMessages(messageLists)
-  const reactions = useReactions(messageLists, selectedChannel.messages)
+  const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =
+    useMessagePages(selectedChannel)
+  const reactions = useReactions(pages, selectedChannel.messages)
   const messagesById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages]
@@ -164,9 +152,6 @@ export function ChannelMessageList({
     },
     [service, channel]
   )
-  const encryptedCount = messageListUrls.filter(
-    (url) => !messageLists.get(url)
-  ).length
 
   // TODO: Make this configurable
   useNewMessageSound(messages, myId, NEW_MESSAGE_SOUND_PATH)
@@ -176,6 +161,15 @@ export function ChannelMessageList({
     () => buildTimelineEntries(messages, myId, readUntil),
     [messages, myId, readUntil]
   )
+
+  const firstId = entries[0]?.message.id
+  const [first, setFirst] = useState({ id: firstId, index: FIRST_ITEM_INDEX })
+  if (first.id !== firstId) {
+    const prepended = entries.findIndex(
+      (entry) => entry.message.id === first.id
+    )
+    setFirst({ id: firstId, index: first.index - Math.max(prepended, 0) })
+  }
 
   const firstUnreadIndex = entries.findIndex((entry) => entry.isFirstUnread)
 
@@ -188,12 +182,15 @@ export function ChannelMessageList({
   } = useMessageEditing()
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const handleDelete = () => {
-    if (!myMessageList || !deletingId) return
-    service.channels.deleteMessage({
-      messageList: myMessageList,
-      id: deletingId,
-    })
+  const handleDelete = async () => {
+    const messageList = deletingId && pageOf.get(deletingId)
+    if (!messageList) return
+    try {
+      await service.channels.deleteMessage({ messageList, id: deletingId })
+    } catch (e) {
+      const message = (e as Error).message
+      toast.error("Could not delete message", { description: message })
+    }
   }
   const lastOwnMessageId =
     entries.findLast((entry) => entry.isOwn)?.message.id ?? null
@@ -211,7 +208,7 @@ export function ChannelMessageList({
   // Newest message per author: what scrolling to the bottom has shown
   const latestByAuthor = useMemo(() => {
     const latest: Record<string, number> = {}
-    for (const message of messages) latest[message.author] = message.createdAt
+    for (const message of messages) latest[message.author] = message.clock
     return latest
   }, [messages])
 
@@ -263,12 +260,14 @@ export function ChannelMessageList({
   const [searchParams, setSearchParams] = useSearchParams()
   const linkedId = searchParams.get("message")
   useEffect(() => {
-    if (!linkedId || !entries.some((entry) => entry.message.id === linkedId)) {
+    if (!linkedId) return
+    if (!entries.some((entry) => entry.message.id === linkedId)) {
+      if (hasOlder) loadOlder()
       return
     }
     jumpTo(linkedId)
     setSearchParams({}, { replace: true })
-  }, [linkedId, entries, jumpTo, setSearchParams])
+  }, [linkedId, entries, jumpTo, setSearchParams, hasOlder, loadOlder])
 
   useEffect(() => {
     if (!editingId) return
@@ -314,6 +313,8 @@ export function ChannelMessageList({
         tabIndex={0}
         aria-label="Messages"
         data={entries}
+        firstItemIndex={first.index}
+        startReached={loadOlder}
         components={{
           Scroller: VirtuosoScroller,
           List: VirtuosoList,
@@ -335,7 +336,7 @@ export function ChannelMessageList({
         itemContent={(_, entry) => (
           <ChatMessageEntry
             {...entry}
-            messageList={myMessageList}
+            messageList={pageOf.get(entry.message.id)}
             replyTo={
               entry.message.replyTo
                 ? (messagesById.get(entry.message.replyTo) ?? null)

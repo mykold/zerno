@@ -8,12 +8,8 @@ import type { PhonebookService } from "./phonebook.js"
 export interface ZernoWorkspace {
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
-  contacts?: Record<string /* Identifier */, ZernoContact> // Missing in old workspaces
-  /**
-   * Per channel, per author: `createdAt` of their newest message you read.
-   * Per author because only one author's timestamps share a clock
-   */
-  lastRead?: Record<AutomergeUrl, Record<string /* Identifier */, number>> // Missing in old workspaces
+  contacts: Record<string /* Identifier */, ZernoContact>
+  lastRead: Record<AutomergeUrl, Record<string /* Identifier */, number>>
 }
 
 // What you know about someone, only you see it
@@ -49,7 +45,6 @@ export class WorkspaceService {
   }): void {
     const { name, note } = args.contact
     args.workspace.change((d) => {
-      d.contacts ??= {}
       if (!name && !note) {
         delete d.contacts[args.id]
         return
@@ -67,14 +62,13 @@ export class WorkspaceService {
     channelUrl: AutomergeUrl
     until: Record<string /* Identifier */, number>
   }): void {
-    const read = args.workspace.doc().lastRead?.[args.channelUrl] ?? {}
+    const read = args.workspace.doc().lastRead[args.channelUrl] ?? {}
     const newer = Object.entries(args.until).filter(
       ([author, until]) => until > (read[author] ?? 0)
     )
     if (newer.length === 0) return
 
     args.workspace.change((d) => {
-      d.lastRead ??= {}
       d.lastRead[args.channelUrl] ??= {}
       const channel = d.lastRead[args.channelUrl]
       for (const [author, until] of newer) channel[author] = until

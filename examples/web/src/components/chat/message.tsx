@@ -1,5 +1,5 @@
 import { memo, useState, type KeyboardEvent } from "react"
-import type { DocHandle } from "@automerge/automerge-repo"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 
 import { useAppContext } from "@/app-context"
@@ -30,7 +30,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
-import type { ZernoMessage, ZernoMessageList } from "@/service"
+import type { ZernoMessage } from "@/service"
 import type { ChatTimelineEntry } from "./timeline"
 import {
   getMessageActions,
@@ -115,7 +115,7 @@ function MessageExpandableContent({ content }: MessageExpandableContentProps) {
 
 interface MessageInlineEditorProps {
   message: ZernoMessage
-  messageList: DocHandle<ZernoMessageList> | undefined
+  messageList: AutomergeUrl | undefined
   onClose: () => void
 }
 
@@ -128,15 +128,20 @@ function MessageInlineEditor({
   const isTouch = useIsTouch()
   const [draft, setDraft] = useState(message.content.val)
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!messageList) return
     if (!draft.trim()) return
-    service.channels.editMessage({
-      messageList,
-      id: message.id,
-      content: draft.trim(),
-    })
     onClose()
+    try {
+      await service.channels.editMessage({
+        messageList,
+        id: message.id,
+        content: draft.trim(),
+      })
+    } catch (e) {
+      const message = (e as Error).message
+      toast.error("Could not edit message", { description: message })
+    }
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -323,7 +328,7 @@ function MessageBubble({
 // MARK: ChatMessageEntry
 
 export interface ChatMessageEntryProps extends ChatTimelineEntry {
-  messageList: DocHandle<ZernoMessageList> | undefined
+  messageList: AutomergeUrl | undefined
   /** The replied message, `null` when it is unavailable */
   replyTo: ZernoMessage | null | undefined
   reactions: Reaction[] | undefined

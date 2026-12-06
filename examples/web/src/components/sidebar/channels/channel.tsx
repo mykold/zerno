@@ -173,7 +173,7 @@ function LoadedChannel({
         )}
         {hasUnread && (
           <SidebarMenuBadge
-            aria-label={`${unread.count} unread`}
+            aria-label={`${unread.count}${unread.hasMore ? "+" : ""} unread`}
             className={cn(
               "rounded-full group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0",
               unread.isMentioned
@@ -182,7 +182,8 @@ function LoadedChannel({
             )}
           >
             {unread.isMentioned && "@"}
-            {unread.count > 99 ? "99+" : unread.count}
+            {unread.count > 99 ? 99 : unread.count}
+            {(unread.count > 99 || unread.hasMore) && "+"}
           </SidebarMenuBadge>
         )}
         <DropdownMenu>

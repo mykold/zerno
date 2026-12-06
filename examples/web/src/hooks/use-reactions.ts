@@ -18,7 +18,7 @@ export function useReactions(
 
     for (const [author, url] of Object.entries(authors)) {
       const list = messageLists.get(url)
-      if (!list?.reactions) continue
+      if (!list) continue
 
       for (const [id, emojis] of Object.entries(list.reactions)) {
         const forMessage = reactions.get(id) ?? []
