@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { SearchIcon } from "lucide-react"
-import { useDocSelector, useDocuments } from "zerno-react"
+import { useDocSelector } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,11 +13,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { ContactLabel } from "@/components/identifier"
 import { IdentityAvatar } from "@/components/identity-avatar"
-import { useMessages } from "@/hooks/use-messages"
+import { useMessagePages } from "@/hooks/use-message-pages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
 import { useAppContext } from "@/app-context"
-import type { ZernoChannel, ZernoMessageList } from "@/service"
+import type { ZernoChannel } from "@/service"
 import { formatMessageTimestamp } from "@/utilities"
 
 const MAX_RESULTS = 50
@@ -31,14 +31,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   const { workspace } = useAppContext()
   const contacts = useDocSelector(workspace, (d) => d.contacts)
 
-  const urls = useMemo(
-    () => Object.values(channel.messages),
-    [channel.messages]
-  )
-  const [messageLists] = useDocuments<ZernoMessageList>(urls, {
-    suspense: false,
-  })
-  const messages = useMessages(messageLists)
+  const { messages, hasOlder, loadOlder } = useMessagePages(channel)
 
   const results = useMemo(() => {
     if (!deferredQuery) return []
@@ -119,6 +112,16 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
                   </button>
                 )
               })
+            )}
+            {hasOlder && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={loadOlder}
+                className="w-full font-normal text-muted-foreground"
+              >
+                Search older messages
+              </Button>
             )}
           </ScrollArea>
         )}

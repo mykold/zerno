@@ -11,7 +11,7 @@ export function useChannelClock(channel: DocHandle<ZernoChannel>): number {
   return useMemo(() => {
     let clock = 0
     for (const list of lists.values()) {
-      clock = Math.max(clock, list.messages.at(-1)?.clock ?? 0)
+      clock = Math.max(clock, list.clock)
     }
     return clock
   }, [lists])

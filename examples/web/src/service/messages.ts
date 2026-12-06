@@ -1,4 +1,6 @@
-import type { ImmutableString } from "@automerge/automerge-repo"
+import type { AutomergeUrl, ImmutableString } from "@automerge/automerge-repo"
+
+export const PAGE_SIZE = 100
 
 export interface ZernoMessage {
   id: string
@@ -17,6 +19,8 @@ export interface ZernoMessage {
 export interface ZernoMessageList {
   messages: ZernoMessage[]
   reactions: Record<string /* ZernoMessage.id */, string[] /* emoji */>
+  clock: number /* ZernoMessage.clock */
+  previous?: AutomergeUrl /* ZernoMessageList */
 }
 
 export function compareMessages(a: ZernoMessage, b: ZernoMessage): number {

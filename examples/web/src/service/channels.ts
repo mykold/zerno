@@ -3,7 +3,7 @@ import { ImmutableString } from "@automerge/automerge-repo"
 import { Power } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
-import type { ZernoMessageList } from "./messages.js"
+import { PAGE_SIZE, type ZernoMessageList } from "./messages.js"
 
 export interface ZernoChannel {
   name: string
@@ -30,7 +30,7 @@ export class ChannelService {
     })
   }
 
-  /** Your message list in `channel`, created on first use */
+  /** Your newest message list in `channel`, created on first use */
   private async myMessageList(
     channel: DocHandle<ZernoChannel>
   ): Promise<DocHandle<ZernoMessageList>> {
@@ -40,11 +40,19 @@ export class ChannelService {
     if (messageListId) {
       return await this.zerno.documents.find<ZernoMessageList>(messageListId)
     }
-
-    const messageList = await this.zerno.documents.create<ZernoMessageList>({
+    return await this.startMessageList(channel, {
       messages: [],
       reactions: {},
+      clock: 0,
     })
+  }
+
+  private async startMessageList(
+    channel: DocHandle<ZernoChannel>,
+    initial: ZernoMessageList
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const messageList =
+      await this.zerno.documents.create<ZernoMessageList>(initial)
 
     // Members of the group get power over the new message list, including
     // the ones that join later
@@ -55,6 +63,7 @@ export class ChannelService {
       power: Power.read(),
     })
 
+    const author = this.zerno.identity.id("string")
     channel.change((d) => (d.messages[author] = messageList.url))
     return messageList
   }
@@ -65,19 +74,33 @@ export class ChannelService {
     replyTo?: string
     after: number
   }) {
-    const messageList = await this.myMessageList(args.channel)
-    const mine = messageList.doc().messages.at(-1)?.clock ?? 0
+    let messageList = await this.myMessageList(args.channel)
 
-    messageList.change((d) =>
+    if (messageList.doc().messages.length >= PAGE_SIZE) {
+      const reactions: ZernoMessageList["reactions"] = {}
+      for (const [id, emoji] of Object.entries(messageList.doc().reactions)) {
+        reactions[id] = [...emoji]
+      }
+      messageList = await this.startMessageList(args.channel, {
+        messages: [],
+        reactions,
+        clock: messageList.doc().clock,
+        previous: messageList.url,
+      })
+    }
+
+    const clock = Math.max(args.after, messageList.doc().clock) + 1
+    messageList.change((d) => {
+      d.clock = clock
       d.messages.push({
         id: crypto.randomUUID(), // TODO
         author: this.zerno.identity.id("string"),
         content: new ImmutableString(args.content),
-        clock: Math.max(args.after, mine) + 1,
+        clock,
         createdAt: Date.now(),
         ...(args.replyTo && { replyTo: args.replyTo }),
       })
-    )
+    })
 
     // Flush capability grants immediately so peers get decryption keys ASAP.
     this.zerno.syncKeyhive()
@@ -104,12 +127,15 @@ export class ChannelService {
     this.zerno.syncKeyhive()
   }
 
-  editMessage(args: {
-    messageList: DocHandle<ZernoMessageList>
+  async editMessage(args: {
+    messageList: AutomergeUrl
     id: string
     content: string
-  }): void {
-    args.messageList.change((d) => {
+  }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.messageList
+    )
+    messageList.change((d) => {
       const message = d.messages.find((message) => message.id === args.id)
       if (!message) throw new Error("Message not found")
       const content = args.content.trim()
@@ -119,11 +145,11 @@ export class ChannelService {
     })
   }
 
-  deleteMessage(args: {
-    messageList: DocHandle<ZernoMessageList>
-    id: string
-  }): void {
-    args.messageList.change((d) => {
+  async deleteMessage(args: { messageList: AutomergeUrl; id: string }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.messageList
+    )
+    messageList.change((d) => {
       const index = d.messages.findIndex((message) => message.id === args.id)
       if (index === -1) throw new Error("Message not found")
       d.messages.splice(index, 1)
