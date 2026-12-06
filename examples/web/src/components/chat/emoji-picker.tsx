@@ -17,11 +17,10 @@ import {
 import { Emoji } from "@/components/emoji"
 import { Input } from "@/components/ui/input"
 import { EMOJI_GROUPS } from "@/lib/emoji-data"
+import { readRecentEmoji, rememberRecentEmoji } from "@/lib/recent-emoji"
 import { cn } from "cn"
 
 const COLUMNS = 8
-const RECENT_KEY = "zerno-web.recent-emoji"
-const RECENT_MAX = 2 * COLUMNS
 
 const ICONS: Record<string, LucideIcon> = {
   Recent: ClockIcon,
@@ -53,16 +52,8 @@ const BY_EMOJI = new Map(
   GROUPS.flatMap((group) => group.emoji).map((e) => [e.emoji, e])
 )
 
-// Kept on this device only, unlike everything else in the app
 function readRecent(): Emoji[] {
-  const recent: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]")
-  return recent.flatMap((emoji) => BY_EMOJI.get(emoji) ?? [])
-}
-
-function rememberRecent(emoji: string) {
-  const recent = [emoji, ...readRecent().map((e) => e.emoji)]
-  const unique = [...new Set(recent)].slice(0, RECENT_MAX)
-  localStorage.setItem(RECENT_KEY, JSON.stringify(unique))
+  return readRecentEmoji().flatMap((emoji) => BY_EMOJI.get(emoji) ?? [])
 }
 
 function rowsOf(emoji: Emoji[]): Emoji[][] {
@@ -112,7 +103,7 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
   }, [deferredQuery, recent])
 
   const pick = (emoji: string) => {
-    rememberRecent(emoji)
+    rememberRecentEmoji(emoji)
     onPick(emoji)
   }
 
