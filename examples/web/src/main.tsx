@@ -47,6 +47,10 @@ const wasmReady = Promise.all([
   initKeyhiveWasmFrom(keyhiveWasmUrl),
 ])
 
+if (import.meta.env.ENVIRONMENT === "production") {
+  navigator.serviceWorker.register("/sw.js").catch(console.error)
+}
+
 async function createKeyhiveRepo() {
   await wasmReady
   setKeyhiveLogLevel(settings.keyhiveLogs)
