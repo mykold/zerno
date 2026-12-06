@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, useEffect, useState } from "react"
+import { Component, StrictMode, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
 import "@automerge/automerge-subduction"
@@ -109,6 +109,7 @@ export function AppProvider({
 }
 
 interface StartupErrorProps {
+  title?: string
   error: unknown
   resetLabel: string
   onReset: () => void
@@ -116,20 +117,49 @@ interface StartupErrorProps {
 
 // Broken settings fail every start, so the way back has to be offered before
 // the app exists
-function StartupError({ error, resetLabel, onReset }: StartupErrorProps) {
+function StartupError({
+  title = "Zerno could not start",
+  error,
+  resetLabel,
+  onReset,
+}: StartupErrorProps) {
   let message = String(error)
   if (error instanceof Error) message = error.message
 
   return (
     <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center text-foreground">
       <TriangleAlertIcon className="h-8 w-8 text-destructive" />
-      <p className="text-sm font-medium">Zerno could not start</p>
+      <p className="text-sm font-medium">{title}</p>
       <p className="max-w-md text-sm break-words text-muted-foreground">
         {message}
       </p>
       <Button onClick={onReset}>{resetLabel}</Button>
     </div>
   )
+}
+
+// Anything thrown while rendering ends here instead of in a white page
+class AppErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { error?: unknown }
+> {
+  state: { error?: unknown } = {}
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error }
+  }
+
+  render() {
+    if (this.state.error === undefined) return this.props.children
+    return (
+      <StartupError
+        title="Something went wrong"
+        error={this.state.error}
+        resetLabel="Reload"
+        onReset={() => location.reload()}
+      />
+    )
+  }
 }
 
 async function main() {
@@ -186,12 +216,14 @@ async function main() {
           <Suspense fallback={<AppSkeleton />}>
             <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
               <Toaster position="top-right" />
-              <AppProvider
-                service={service}
-                storageKey="zerno-web.workspace-url"
-              >
-                <AppRouter />
-              </AppProvider>
+              <AppErrorBoundary>
+                <AppProvider
+                  service={service}
+                  storageKey="zerno-web.workspace-url"
+                >
+                  <AppRouter />
+                </AppProvider>
+              </AppErrorBoundary>
             </ThemeProvider>
           </Suspense>
         </RepoContext.Provider>

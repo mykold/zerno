@@ -1,4 +1,3 @@
-import { Suspense } from "react"
 import { useNavigate } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
@@ -59,17 +58,15 @@ export function Channels({ urls }: ChannelsProps) {
               if (selectedChannelUrl === url) navigate("/")
             }
 
-            // Each row waits for its own channel, never for the others
             return (
-              <Suspense key={url} fallback={<ChannelItemSkeleton />}>
-                <Channel
-                  url={url}
-                  isSelected={selectedChannelUrl === url}
-                  onChannelSelect={onChannelSelect}
-                  onChannelCopyUrl={onChannelCopyUrl}
-                  onChannelClose={onChannelClose}
-                />
-              </Suspense>
+              <Channel
+                key={url}
+                url={url}
+                isSelected={selectedChannelUrl === url}
+                onChannelSelect={onChannelSelect}
+                onChannelCopyUrl={onChannelCopyUrl}
+                onChannelClose={onChannelClose}
+              />
             )
           })}
         </SidebarMenu>
