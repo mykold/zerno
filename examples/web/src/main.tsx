@@ -1,4 +1,4 @@
-import { Component, StrictMode, Suspense, useEffect, useState } from "react"
+import { StrictMode, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
 import "@automerge/automerge-subduction"
@@ -38,6 +38,7 @@ import { TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
 import { AppSkeleton } from "@/components/app-skeleton.tsx"
+import { ErrorBoundary } from "@/components/error-boundary.tsx"
 
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
@@ -138,30 +139,6 @@ function StartupError({
   )
 }
 
-// Anything thrown while rendering ends here instead of in a white page
-class AppErrorBoundary extends Component<
-  { children: React.ReactNode },
-  { error?: unknown }
-> {
-  state: { error?: unknown } = {}
-
-  static getDerivedStateFromError(error: unknown) {
-    return { error }
-  }
-
-  render() {
-    if (this.state.error === undefined) return this.props.children
-    return (
-      <StartupError
-        title="Something went wrong"
-        error={this.state.error}
-        resetLabel="Reload"
-        onReset={() => location.reload()}
-      />
-    )
-  }
-}
-
 async function main() {
   const root = createRoot(document.getElementById("root")!)
   root.render(
@@ -216,14 +193,24 @@ async function main() {
           <Suspense fallback={<AppSkeleton />}>
             <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
               <Toaster position="top-right" />
-              <AppErrorBoundary>
+              {/* Anything thrown while rendering ends here, not in a white page */}
+              <ErrorBoundary
+                fallback={(error) => (
+                  <StartupError
+                    title="Something went wrong"
+                    error={error}
+                    resetLabel="Reload"
+                    onReset={() => location.reload()}
+                  />
+                )}
+              >
                 <AppProvider
                   service={service}
                   storageKey="zerno-web.workspace-url"
                 >
                   <AppRouter />
                 </AppProvider>
-              </AppErrorBoundary>
+              </ErrorBoundary>
             </ThemeProvider>
           </Suspense>
         </RepoContext.Provider>
