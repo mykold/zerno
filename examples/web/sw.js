@@ -7,7 +7,6 @@ const ASSETS = []
 const VERSION = ""
 
 const CACHE = `zerno-${VERSION}`
-// Survives new versions, the Twemoji files never change
 const EMOJI_CACHE = "zerno-emoji"
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (

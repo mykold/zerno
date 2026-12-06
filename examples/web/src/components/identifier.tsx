@@ -44,12 +44,10 @@ export function Identifier({ id, className, style }: IdentifierProps) {
   )
 }
 
-/** The avatar of `id`, opens its profile like {@link Identifier} */
 export function IdentifierAvatar({ id, className }: IdentifierProps) {
   return (
     <ProfileDialog id={id}>
       <DialogTrigger asChild>
-        {/* The name next to it is the keyboard way in */}
         <button
           type="button"
           tabIndex={-1}

@@ -204,7 +204,6 @@ interface MutualChannelRow {
   url: AutomergeUrl
   channel: ZernoChannel
   lastMessageAt?: number
-  /** Position in the sidebar, later is newer */
   index: number
 }
 
@@ -227,7 +226,6 @@ function MutualChannels({ id }: { id: string }) {
     suspense: false,
   })
 
-  // Newest message of `id` first, then the channels opened last
   const rows = useMemo(() => {
     const rows: MutualChannelRow[] = []
     for (const [index, url] of channelUrls.entries()) {

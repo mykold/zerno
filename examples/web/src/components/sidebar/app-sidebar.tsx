@@ -143,7 +143,6 @@ export function AppSidebar() {
   return (
     <Sidebar
       collapsible={isInline ? "none" : "icon"}
-      // Labels clip instead of wrapping while the width animates
       className="overflow-hidden whitespace-nowrap max-md:h-dvh max-md:w-full"
     >
       <SidebarHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-2 group-data-[collapsible=icon]:justify-center">

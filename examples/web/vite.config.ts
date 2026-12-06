@@ -55,8 +55,6 @@ const TWEMOJI_DIR = path.resolve(
   "node_modules/@discordapp/twemoji/dist/svg"
 )
 
-// Serves Twemoji at /emoji/. They stay out of the precache, the service
-// worker keeps each one once it was shown
 function twemoji(): Plugin {
   return {
     name: "zerno-twemoji",

@@ -18,7 +18,6 @@ export interface MessageSheetProps {
   onReact: (emoji: string) => void
 }
 
-/** The message menu on touch, out from under the finger */
 export function MessageSheet({
   open,
   setOpen,
@@ -38,7 +37,6 @@ export function MessageSheet({
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        // A focus ring on the first emoji, and the keyboard on close
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         className="gap-1 rounded-t-xl p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
