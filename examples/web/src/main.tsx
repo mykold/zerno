@@ -34,9 +34,10 @@ import {
   WorkspaceService,
 } from "./service"
 import { ZernoProvider } from "zerno-react"
-import { Loader2Icon, TriangleAlertIcon } from "lucide-react"
+import { TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
+import { AppSkeleton } from "@/components/app-skeleton.tsx"
 
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
@@ -84,37 +85,26 @@ export function AppProvider({
   service,
   storageKey,
 }: AppProviderProps) {
-  const [workspaceUrl, setWorkspaceUrl] = useState<AutomergeUrl | undefined>()
+  const [workspaceUrl, setWorkspaceUrl] = useState(
+    () => localStorage.getItem(storageKey) as AutomergeUrl | null
+  )
 
   useEffect(() => {
-    async function initWorkspace() {
-      let workspaceUrl = localStorage.getItem(storageKey) as AutomergeUrl | null
-      if (!workspaceUrl) {
-        const handle = await service.workspaces.create()
-        workspaceUrl = handle.url
-        localStorage.setItem(storageKey, workspaceUrl)
-      }
-      setWorkspaceUrl(workspaceUrl)
-    }
-    initWorkspace().catch(console.error)
-  }, [service, storageKey])
+    if (workspaceUrl) return
 
-  if (!workspaceUrl) return <Fallback text="Setting up your workspace..." />
+    async function createWorkspace() {
+      const handle = await service.workspaces.create()
+      localStorage.setItem(storageKey, handle.url)
+      setWorkspaceUrl(handle.url)
+    }
+    createWorkspace().catch(console.error)
+  }, [service, storageKey, workspaceUrl])
+
+  if (!workspaceUrl) return <AppSkeleton />
   return (
     <AppContextProvider workspaceUrl={workspaceUrl} service={service}>
       {children}
     </AppContextProvider>
-  )
-}
-
-function Fallback({ text }: { text: string }) {
-  return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background text-foreground">
-      <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" />
-      <p className="animate-pulse text-sm font-medium text-muted-foreground">
-        {text}
-      </p>
-    </div>
   )
 }
 
@@ -146,7 +136,7 @@ async function main() {
   const root = createRoot(document.getElementById("root")!)
   root.render(
     <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-      <Fallback text="Starting up Zerno..." />
+      <AppSkeleton />
     </ThemeProvider>
   )
 
@@ -193,7 +183,7 @@ async function main() {
     <StrictMode>
       <ZernoProvider zerno={zerno}>
         <RepoContext.Provider value={repo}>
-          <Suspense fallback={<Fallback text="Syncing with network..." />}>
+          <Suspense fallback={<AppSkeleton />}>
             <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
               <Toaster position="top-right" />
               <AppProvider

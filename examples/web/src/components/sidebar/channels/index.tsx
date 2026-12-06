@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { useNavigate } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
@@ -6,10 +7,23 @@ import {
   SidebarMenu,
   SidebarGroup,
   SidebarGroupLabel,
+  SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { Channel } from "./channel"
+
+// SidebarMenuSkeleton picks a random width on every mount, so remounts
+// during startup made the bars jump
+export function ChannelItemSkeleton() {
+  return (
+    <SidebarMenuItem className="flex h-8 items-center gap-2 px-2">
+      <Skeleton className="size-4 rounded-md" />
+      <Skeleton className="h-4 w-3/5" />
+    </SidebarMenuItem>
+  )
+}
 
 export interface ChannelsProps {
   urls: AutomergeUrl[]
@@ -45,15 +59,17 @@ export function Channels({ urls }: ChannelsProps) {
               if (selectedChannelUrl === url) navigate("/")
             }
 
+            // Each row waits for its own channel, never for the others
             return (
-              <Channel
-                key={url}
-                url={url}
-                isSelected={selectedChannelUrl === url}
-                onChannelSelect={onChannelSelect}
-                onChannelCopyUrl={onChannelCopyUrl}
-                onChannelClose={onChannelClose}
-              />
+              <Suspense key={url} fallback={<ChannelItemSkeleton />}>
+                <Channel
+                  url={url}
+                  isSelected={selectedChannelUrl === url}
+                  onChannelSelect={onChannelSelect}
+                  onChannelCopyUrl={onChannelCopyUrl}
+                  onChannelClose={onChannelClose}
+                />
+              </Suspense>
             )
           })}
         </SidebarMenu>

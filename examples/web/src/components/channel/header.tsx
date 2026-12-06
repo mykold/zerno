@@ -30,8 +30,8 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
   const members = useMembers(channel.groupUrl)
 
   // The owner is whoever added the channel to its group
-  const [group] = useDocument<Group>(channel.groupUrl, { suspense: true })
-  const owner = group.documents.find((doc) => doc.id === url)?.author
+  const [group] = useDocument<Group>(channel.groupUrl, { suspense: false })
+  const owner = group?.documents.find((doc) => doc.id === url)?.author
 
   const sortedMembers = useMemo(
     () =>

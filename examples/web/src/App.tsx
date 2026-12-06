@@ -22,7 +22,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { MessageCircleIcon } from "lucide-react"
 import { Suspense } from "react"
 
-function NoChannelSelected() {
+export function NoChannelSelected() {
   return (
     <Empty className="h-dvh w-full max-md:hidden">
       <EmptyHeader className="max-w-md">
@@ -38,7 +38,7 @@ function NoChannelSelected() {
   )
 }
 
-function ChannelSkeleton() {
+export function ChannelSkeleton() {
   return (
     <div className="flex h-dvh w-full flex-col bg-background">
       <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
