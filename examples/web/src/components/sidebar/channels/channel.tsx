@@ -14,6 +14,7 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarMenuAction,
+  SidebarMenuBadge,
 } from "@/components/ui/sidebar"
 import {
   DropdownMenu,
@@ -22,6 +23,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { ZernoChannel } from "@/service"
+import { useUnread } from "@/hooks/use-unread"
+import { cn } from "cn"
 import { EditChannelSheet } from "./edit-channel-sheet"
 import { GrantChannelSheet } from "./grant-channel-sheet"
 import { Separator } from "@/components/ui/separator"
@@ -54,6 +57,8 @@ export function Channel({
   const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
   useGroupReconcile(channel?.groupUrl)
   const canGrant = usePower(url)?.atLeast(Power.edit()) ?? false
+  const unread = useUnread(url, channel)
+  const hasUnread = !isSelected && unread.count > 0
 
   const [isChannelGranting, setIsChannelGranting] = useState(false)
   const [isChannelEditing, setIsChannelEditing] = useState(false)
@@ -69,8 +74,24 @@ export function Channel({
           onClick={onChannelSelect}
         >
           <HashIcon />
-          {channel.name}
+          <span className={cn("truncate", hasUnread && "font-semibold")}>
+            {channel.name}
+          </span>
         </SidebarMenuButton>
+        {hasUnread && (
+          <SidebarMenuBadge
+            aria-label={`${unread.count} unread`}
+            className={cn(
+              "rounded-full group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0",
+              unread.isMentioned
+                ? "bg-red-500 text-white peer-hover/menu-button:text-white"
+                : "bg-sidebar-accent"
+            )}
+          >
+            {unread.isMentioned && "@"}
+            {unread.count > 99 ? "99+" : unread.count}
+          </SidebarMenuBadge>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuAction

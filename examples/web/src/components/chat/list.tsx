@@ -11,6 +11,7 @@ import {
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { Power, useDocHandle, useDocuments, usePower } from "zerno-react"
 import { toast } from "sonner"
+import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import { LockIcon, MessageCircleIcon } from "lucide-react"
 
@@ -117,8 +118,12 @@ export function ChannelMessageList({
   selectedChannelUrl,
   selectedChannel,
 }: ChannelMessageListProps) {
-  const { service } = useAppContext()
+  const { service, workspace } = useAppContext()
 
+  // Read once, so the divider stays put while the channel is open
+  const [readUntil] = useState(
+    () => workspace.doc().lastRead?.[selectedChannelUrl] ?? {}
+  )
   const [myId] = useState(() => service.zerno.identity.id("string"))
 
   const messageListUrls = useMemo(() => {
@@ -167,9 +172,11 @@ export function ChannelMessageList({
   useNewMessageTitle(messages, myId)
 
   const entries = useMemo(
-    () => buildTimelineEntries(messages, myId),
-    [messages, myId]
+    () => buildTimelineEntries(messages, myId, readUntil),
+    [messages, myId, readUntil]
   )
+
+  const firstUnreadIndex = entries.findIndex((entry) => entry.isFirstUnread)
 
   const {
     editingId,
@@ -198,6 +205,30 @@ export function ChannelMessageList({
   // Keeps the newest messages in view when the viewport shrinks, e.g. when
   // the on-screen keyboard opens
   const atBottomRef = useRef(true)
+  // Virtuoso reports it on mount, after the jump to the first unread
+  const [isAtBottom, setIsAtBottom] = useState(false)
+  // Newest message per author: what scrolling to the bottom has shown
+  const latestByAuthor = useMemo(() => {
+    const latest: Record<string, number> = {}
+    for (const message of messages) latest[message.author] = message.createdAt
+    return latest
+  }, [messages])
+
+  // Read means seen: the newest message is on screen in a visible tab
+  useEffect(() => {
+    if (!isAtBottom) return
+    const markRead = () => {
+      if (document.visibilityState !== "visible") return
+      service.workspaces.markRead({
+        workspace,
+        channelUrl: selectedChannelUrl,
+        until: latestByAuthor,
+      })
+    }
+    markRead()
+    document.addEventListener("visibilitychange", markRead)
+    return () => document.removeEventListener("visibilitychange", markRead)
+  }, [isAtBottom, latestByAuthor, service, workspace, selectedChannelUrl])
   const resizeObserverRef = useRef<ResizeObserver>(null)
   const scrollerRef = useCallback((el: HTMLElement | Window | null) => {
     resizeObserverRef.current?.disconnect()
@@ -227,6 +258,17 @@ export function ChannelMessageList({
     },
     [entries]
   )
+  // Search links to a message with `?message=`, jump once it has loaded
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get("message")
+  useEffect(() => {
+    if (!linkedId || !entries.some((entry) => entry.message.id === linkedId)) {
+      return
+    }
+    jumpTo(linkedId)
+    setSearchParams({}, { replace: true })
+  }, [linkedId, entries, jumpTo, setSearchParams])
+
   useEffect(() => {
     if (!editingId) return
     const index = entries.findIndex((entry) => entry.message.id === editingId)
@@ -265,6 +307,7 @@ export function ChannelMessageList({
         scrollerRef={scrollerRef}
         atBottomStateChange={(atBottom) => {
           atBottomRef.current = atBottom
+          setIsAtBottom(atBottom)
         }}
         className="flex-1 animate-in overflow-x-hidden overscroll-y-contain duration-200 fade-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         tabIndex={0}
@@ -277,7 +320,11 @@ export function ChannelMessageList({
             ? "auto"
             : "smooth")
         }
-        initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+        initialTopMostItemIndex={
+          firstUnreadIndex >= 0
+            ? { index: firstUnreadIndex, align: "start" }
+            : { index: "LAST", align: "end" }
+        }
         alignToBottom
         computeItemKey={(_, entry) => entry.message.id}
         itemContent={(_, entry) => (

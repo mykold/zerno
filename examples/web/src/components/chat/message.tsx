@@ -8,7 +8,11 @@ import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
 import { ContactLabel, Identifier } from "@/components/identifier"
-import { linkMentions, mentionComponents } from "@/components/mention"
+import {
+  MentionLabels,
+  linkMentions,
+  mentionComponents,
+} from "@/components/mention"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -51,6 +55,15 @@ function DayDivider({ date }: DayDividerProps) {
       <span className="h-px flex-1 bg-border" />
       {date}
       <span className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
+function UnreadDivider() {
+  return (
+    <div className="flex items-center gap-2 py-1.5 text-xs font-medium text-red-500">
+      <span className="h-px flex-1 bg-red-500/60" />
+      New messages
     </div>
   )
 }
@@ -201,7 +214,7 @@ function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
             <ContactLabel id={message.author} />
           </span>
           <span className="min-w-0 truncate text-muted-foreground group-hover/quote:text-foreground">
-            {message.content.val}
+            <MentionLabels content={message.content.val} />
           </span>
         </button>
       ) : (
@@ -327,6 +340,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   bottomSpacing,
   isRunTail,
   isMention,
+  isFirstUnread,
   isFresh,
   isEditing,
   isJumpedTo,
@@ -348,6 +362,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
       )}
     >
       {dateLabel && <DayDivider date={dateLabel} />}
+      {isFirstUnread && <UnreadDivider />}
       {replyTo !== undefined && (
         <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
       )}

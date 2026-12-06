@@ -13,6 +13,7 @@ import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
 import { ContactLabel } from "@/components/identifier"
 import { useMentionPicker } from "@/components/channel/mention-picker"
+import { MentionLabels } from "@/components/mention"
 import type { ZernoChannel } from "@/service"
 
 // MARK: ChannelInputSkeleton
@@ -146,7 +147,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
                 </span>
               </span>
               <span className="min-w-0 flex-1 truncate">
-                {replyingTo.content.val}
+                <MentionLabels content={replyingTo.content.val} />
               </span>
               <Button
                 type="button"
