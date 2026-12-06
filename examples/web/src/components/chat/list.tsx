@@ -41,6 +41,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
 import type { ZernoChannel, ZernoMessageList } from "@/service"
 import { buildTimelineEntries } from "./timeline"
@@ -72,13 +73,13 @@ function EncryptedListsNotice({ count }: { count: number }) {
     <div
       aria-hidden={!visible}
       className={cn(
-        "pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center transition-all duration-300 ease-out",
+        "pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3 transition-all duration-300 ease-out",
         visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
       )}
     >
       <Badge
         variant="outline"
-        className="gap-1.5 bg-background px-3 py-1 text-xs font-normal shadow-xs"
+        className="h-auto shrink gap-1.5 bg-background px-3 py-1 text-xs font-normal whitespace-normal shadow-xs"
       >
         <LockIcon className="size-3 text-muted-foreground" />
         {count === 1 ? "1 member's" : `${count} members'`} messages are still
@@ -309,11 +310,15 @@ export function ChannelMessageList({
           atBottomRef.current = atBottom
           setIsAtBottom(atBottom)
         }}
-        className="flex-1 animate-in overflow-x-hidden overscroll-y-contain duration-200 fade-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="flex-1 animate-in duration-200 fade-in"
         tabIndex={0}
         aria-label="Messages"
         data={entries}
-        components={{ List: VirtuosoList, Header: VirtuosoTopSpacer }}
+        components={{
+          Scroller: VirtuosoScroller,
+          List: VirtuosoList,
+          Header: VirtuosoTopSpacer,
+        }}
         followOutput={(atBottom) =>
           atBottom &&
           (matchMedia("(prefers-reduced-motion: reduce)").matches

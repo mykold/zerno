@@ -14,6 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { ContactLabel } from "@/components/identifier"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { useMessages } from "@/hooks/use-messages"
+import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
 import { useAppContext } from "@/app-context"
 import type { ZernoChannel, ZernoMessageList } from "@/service"
@@ -30,7 +31,10 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   const { workspace } = useAppContext()
   const contacts = useDocSelector(workspace, (d) => d.contacts)
 
-  const urls = useMemo(() => Object.values(channel.messages), [channel.messages])
+  const urls = useMemo(
+    () => Object.values(channel.messages),
+    [channel.messages]
+  )
   const [messageLists] = useDocuments<ZernoMessageList>(urls, {
     suspense: false,
   })
@@ -109,10 +113,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
                         </span>
                       </span>
                       <span className="line-clamp-2 text-sm break-all">
-                        <Highlight
-                          text={text}
-                          query={deferredQuery}
-                        />
+                        <Highlight text={text} query={deferredQuery} />
                       </span>
                     </span>
                   </button>
@@ -128,15 +129,15 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
 
 function Highlight({ text, query }: { text: string; query: string }) {
   const start = text.toLowerCase().indexOf(query)
-  if (start < 0) return text
+  if (start < 0) return <EmojiText text={text} />
   const end = start + query.length
   return (
     <>
-      {text.slice(0, start)}
+      <EmojiText text={text.slice(0, start)} />
       <mark className="rounded-sm bg-amber-400/40 text-inherit">
-        {text.slice(start, end)}
+        <EmojiText text={text.slice(start, end)} />
       </mark>
-      {text.slice(end)}
+      <EmojiText text={text.slice(end)} />
     </>
   )
 }

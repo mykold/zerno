@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Link } from "react-router"
 import { CopyIcon, HashIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -7,7 +7,7 @@ import {
   ContactCard,
   encodeContactCard,
   useDocSelector,
-  useDocument,
+  useDocuments,
   useMembers,
 } from "zerno-react"
 
@@ -28,10 +28,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { EmojiText } from "@/components/emoji"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { FullIdentifier } from "@/components/identifier"
 import { useAppContext } from "@/app-context"
@@ -72,7 +74,7 @@ export function Profile({ id }: { id: string }) {
             <Tooltip>
               <TooltipTrigger asChild>
                 <p className="truncate text-lg font-medium">
-                  {contact?.name ?? shrinkIdentifier(id)}
+                  <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
                 </p>
               </TooltipTrigger>
               <FullIdentifier id={id} />
@@ -198,35 +200,78 @@ function ContactForm({
 
 // MARK: MutualChannels
 
+interface MutualChannelRow {
+  url: AutomergeUrl
+  channel: ZernoChannel
+  lastMessageAt?: number
+  index: number
+}
+
 function MutualChannels({ id }: { id: string }) {
   const { workspace } = useAppContext()
   const channelUrls = useDocSelector(workspace, (d) => d.channels)
+  const [channels] = useDocuments<ZernoChannel>(channelUrls, {
+    suspense: false,
+  })
+
+  const listUrls = useMemo(() => {
+    const urls: AutomergeUrl[] = []
+    for (const channel of channels.values()) {
+      const url = channel.messages[id]
+      if (url) urls.push(url)
+    }
+    return urls
+  }, [channels, id])
+  const [messageLists] = useDocuments<ZernoMessageList>(listUrls, {
+    suspense: false,
+  })
+
+  const rows = useMemo(() => {
+    const rows: MutualChannelRow[] = []
+    for (const [index, url] of channelUrls.entries()) {
+      const channel = channels.get(url)
+      if (!channel) continue
+      const messageList = messageLists.get(channel.messages[id])
+      const lastMessageAt = messageList?.messages.at(-1)?.createdAt
+      rows.push({ url, channel, lastMessageAt, index })
+    }
+    rows.sort(
+      (a, b) =>
+        (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0) || b.index - a.index
+    )
+    return rows
+  }, [channelUrls, channels, messageLists, id])
 
   // Rows render nothing for channels without `id`, so the section hides
   // itself until one does
   return (
     <div className="hidden gap-2 has-[li]:grid">
       <Label>Channels</Label>
-      <ul className="grid gap-1">
-        {channelUrls.map((url) => (
-          <MutualChannel key={url} url={url} id={id} />
-        ))}
-      </ul>
+      <ScrollArea className="-mx-2 max-h-[min(16rem,40dvh)]">
+        <ul className="grid gap-1 px-2">
+          {rows.map((row) => (
+            <MutualChannel key={row.url} id={id} {...row} />
+          ))}
+        </ul>
+      </ScrollArea>
     </div>
   )
 }
 
-function MutualChannel({ url, id }: { url: AutomergeUrl; id: string }) {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
-  const members = useMembers(channel?.groupUrl)
-  const [messageList] = useDocument<ZernoMessageList>(channel?.messages[id], {
-    suspense: false,
-  })
+interface MutualChannelProps extends MutualChannelRow {
+  id: string
+}
+
+function MutualChannel({
+  url,
+  channel,
+  lastMessageAt,
+  id,
+}: MutualChannelProps) {
+  const members = useMembers(channel.groupUrl)
 
   const member = members.find((member) => member.id === id)
-  if (!channel || !member) return null
-
-  const lastMessageAt = messageList?.messages.at(-1)?.createdAt
+  if (!member) return null
 
   return (
     <li>
@@ -236,7 +281,9 @@ function MutualChannel({ url, id }: { url: AutomergeUrl; id: string }) {
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
         >
           <HashIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+          <span className="min-w-0 flex-1 truncate">
+            <EmojiText text={channel.name} />
+          </span>
           {lastMessageAt && (
             <span className="text-xs text-muted-foreground">
               {formatDay(lastMessageAt)}

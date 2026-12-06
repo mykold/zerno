@@ -6,7 +6,7 @@ import {
   type Group,
 } from "zerno-react"
 
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { EmojiText } from "@/components/emoji"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { Identifier } from "@/components/identifier"
+import { Identifier, IdentifierAvatar } from "@/components/identifier"
 import { ChannelSearch } from "@/components/channel/search"
 import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
@@ -30,13 +30,14 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
   const members = useMembers(channel.groupUrl)
 
   // The owner is whoever added the channel to its group
-  const [group] = useDocument<Group>(channel.groupUrl, { suspense: true })
-  const owner = group.documents.find((doc) => doc.id === url)?.author
+  const [group] = useDocument<Group>(channel.groupUrl, { suspense: false })
+  const owner = group?.documents.find((doc) => doc.id === url)?.author
 
   const sortedMembers = useMemo(
     () =>
       [...members].sort(
         (a, b) =>
+          Number(b.isSelf) - Number(a.isSelf) ||
           Number(b.id === owner) - Number(a.id === owner) ||
           b.access.level - a.access.level ||
           a.id.localeCompare(b.id)
@@ -49,7 +50,9 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <HashIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
-        <span className="truncate">{channel.name}</span>
+        <span className="truncate">
+          <EmojiText text={channel.name} />
+        </span>
       </div>
       <ChannelSearch channel={channel} />
       <Popover>
@@ -79,11 +82,11 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
                   key={member.id}
                   className="flex items-center gap-2 px-2 py-1.5"
                 >
-                  <IdentityAvatar id={member.id} className="size-6" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-normal">
-                    <Identifier id={member.id} />
+                  <IdentifierAvatar id={member.id} className="size-6" />
+                  <span className="flex min-w-0 flex-1 gap-1 text-sm font-normal">
+                    <Identifier id={member.id} className="min-w-0" />
                     {member.isSelf && (
-                      <span className="text-muted-foreground"> (you)</span>
+                      <span className="text-muted-foreground">(you)</span>
                     )}
                   </span>
                   {member.id === owner && (

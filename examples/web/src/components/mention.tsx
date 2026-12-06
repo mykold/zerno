@@ -2,6 +2,7 @@ import type { Components } from "react-markdown"
 import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { EmojiText } from "@/components/emoji"
 import { Identifier } from "@/components/identifier"
 import type { ZernoContact } from "@/service"
 import { shrinkIdentifier } from "@/utilities"
@@ -56,5 +57,5 @@ export function Mention({ id }: { id: string }) {
 export function MentionLabels({ content }: { content: string }) {
   const { workspace } = useAppContext()
   const contacts = useDocSelector(workspace, (d) => d.contacts)
-  return <>{labelMentions(content, contacts)}</>
+  return <EmojiText text={labelMentions(content, contacts)} />
 }

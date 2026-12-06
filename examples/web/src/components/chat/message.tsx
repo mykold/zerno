@@ -4,10 +4,15 @@ import { toast } from "sonner"
 
 import { useAppContext } from "@/app-context"
 import { useIsTouch } from "@/hooks/use-touch"
+import { useLongPress } from "@/hooks/use-long-press"
 import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
-import { ContactLabel, Identifier } from "@/components/identifier"
+import {
+  ContactLabel,
+  Identifier,
+  IdentifierAvatar,
+} from "@/components/identifier"
 import {
   MentionLabels,
   linkMentions,
@@ -32,6 +37,7 @@ import {
   MessageActionButtons,
   MessageActionMenuItems,
 } from "./actions"
+import { MessageSheet } from "./message-sheet"
 import { ReactionPicker, Reactions } from "./reactions"
 import type { Reaction } from "@/hooks/use-reactions"
 
@@ -204,7 +210,7 @@ function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
         <button
           type="button"
           onClick={() => onJumpTo(message.id)}
-          className="group/quote flex min-w-0 max-w-[min(80%,40rem)] cursor-pointer items-center gap-1.5 text-start"
+          className="group/quote flex max-w-[min(80%,40rem)] min-w-0 cursor-pointer items-center gap-1.5 text-start"
         >
           <IdentityAvatar id={message.author} className="size-4" />
           <span
@@ -268,11 +274,15 @@ function MessageBubble({
     onDelete,
   })
 
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const longPress = useLongPress(() => setIsSheetOpen(true))
+
   return (
     <ContextMenu>
       <ContextMenuTrigger
         asChild
-        className="select-text pointer-coarse:select-none"
+        {...longPress}
+        className="select-text pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
       >
         <Bubble variant="chat" className="max-w-[min(80%,40rem)]">
           {!isAuthorLead && (
@@ -299,6 +309,13 @@ function MessageBubble({
       <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
         <MessageActionMenuItems actions={actions} />
       </ContextMenuContent>
+      <MessageSheet
+        open={isSheetOpen}
+        setOpen={setIsSheetOpen}
+        actions={actions}
+        canReact={canWrite}
+        onReact={onReact}
+      />
     </ContextMenu>
   )
 }
@@ -367,7 +384,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
         <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
       )}
       <Message>
-        {isAuthorLead && <IdentityAvatar id={message.author} />}
+        {isAuthorLead && <IdentifierAvatar id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
             <MessageHeader className="gap-2">

@@ -56,6 +56,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
@@ -205,75 +206,77 @@ function SettingsForm() {
         <DialogTitle className="text-lg font-semibold">Settings</DialogTitle>
       </DialogHeader>
 
-      <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-2 pb-2">
-        <Item size="xs" className="border-0 px-2">
-          <ItemContent className="min-w-0">
-            <ItemTitle>
-              <Label htmlFor="settings-sound">Sound</Label>
-            </ItemTitle>
-            <ItemDescription>
-              When a message arrives in the background
-            </ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <Switch
-              id="settings-sound"
-              checked={form.sound}
-              onCheckedChange={(sound) => update({ sound })}
-            />
-          </ItemActions>
-        </Item>
-
-        <RelaySection form={form} errors={errors} onChange={update} />
-
-        <Section title="Developer">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="settings-keyhive-logs" className={FIELD_LABEL}>
-                Keyhive logs
-              </Label>
-              <Select
-                value={form.keyhiveLogs}
-                onValueChange={(v) =>
-                  update({ keyhiveLogs: v as KeyhiveLogLevel })
-                }
-              >
-                <SelectTrigger id="settings-keyhive-logs" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {KEYHIVE_LOG_LEVELS.map((level) => (
-                    <SelectItem key={level} value={level}>
-                      {level}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="settings-repo-logs" className={FIELD_LABEL}>
-                Repo logs
-              </Label>
-              <Input
-                id="settings-repo-logs"
-                value={form.repoLogs}
-                onChange={(e) => update({ repoLogs: e.target.value.trim() })}
-                placeholder="automerge-repo:*"
-                autoComplete="off"
+      <ScrollArea className="min-h-0">
+        <div className="flex flex-col gap-1 px-2 pb-2">
+          <Item size="xs" className="border-0 px-2">
+            <ItemContent className="min-w-0">
+              <ItemTitle>
+                <Label htmlFor="settings-sound">Sound</Label>
+              </ItemTitle>
+              <ItemDescription>
+                When a message arrives in the background
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Switch
+                id="settings-sound"
+                checked={form.sound}
+                onCheckedChange={(sound) => update({ sound })}
               />
-            </div>
-          </div>
-        </Section>
+            </ItemActions>
+          </Item>
 
-        <Item size="xs" className="border-0 px-2">
-          <ItemContent className="min-w-0">
-            <ItemTitle>Delete all data</ItemTitle>
-          </ItemContent>
-          <ItemActions>
-            <DeleteDataDialog />
-          </ItemActions>
-        </Item>
-      </div>
+          <RelaySection form={form} errors={errors} onChange={update} />
+
+          <Section title="Developer">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="settings-keyhive-logs" className={FIELD_LABEL}>
+                  Keyhive logs
+                </Label>
+                <Select
+                  value={form.keyhiveLogs}
+                  onValueChange={(v) =>
+                    update({ keyhiveLogs: v as KeyhiveLogLevel })
+                  }
+                >
+                  <SelectTrigger id="settings-keyhive-logs" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {KEYHIVE_LOG_LEVELS.map((level) => (
+                      <SelectItem key={level} value={level}>
+                        {level}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="settings-repo-logs" className={FIELD_LABEL}>
+                  Repo logs
+                </Label>
+                <Input
+                  id="settings-repo-logs"
+                  value={form.repoLogs}
+                  onChange={(e) => update({ repoLogs: e.target.value.trim() })}
+                  placeholder="automerge-repo:*"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+          </Section>
+
+          <Item size="xs" className="border-0 px-2">
+            <ItemContent className="min-w-0">
+              <ItemTitle>Delete all data</ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <DeleteDataDialog />
+            </ItemActions>
+          </Item>
+        </div>
+      </ScrollArea>
 
       <DialogFooter className="flex-row justify-end p-4 pt-2">
         <DialogClose asChild>

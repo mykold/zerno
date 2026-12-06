@@ -1,4 +1,4 @@
-import { useDocument } from "zerno-react"
+import { useDocument, useDocumentProgress } from "zerno-react"
 
 import Layout from "@/components/layout"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
@@ -19,10 +19,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { MessageCircleIcon } from "lucide-react"
+import { MessageCircleIcon, ShieldQuestionIcon } from "lucide-react"
 import { Suspense } from "react"
 
-function NoChannelSelected() {
+export function NoChannelSelected() {
   return (
     <Empty className="h-dvh w-full max-md:hidden">
       <EmptyHeader className="max-w-md">
@@ -38,7 +38,7 @@ function NoChannelSelected() {
   )
 }
 
-function ChannelSkeleton() {
+export function ChannelSkeleton() {
   return (
     <div className="flex h-dvh w-full flex-col bg-background">
       <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
@@ -50,16 +50,40 @@ function ChannelSkeleton() {
   )
 }
 
+function ChannelUnavailable() {
+  return (
+    <div className="flex h-dvh w-full flex-col bg-background">
+      <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
+        <SidebarTrigger className="md:hidden" />
+      </div>
+      <Empty className="w-full flex-1">
+        <EmptyHeader className="max-w-md">
+          <EmptyMedia variant="icon" className="size-10">
+            <ShieldQuestionIcon className="size-5" />
+          </EmptyMedia>
+          <EmptyTitle className="text-lg">Channel unavailable</EmptyTitle>
+          <EmptyDescription className="text-sm">
+            It appears once it syncs and you have power over it.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </div>
+  )
+}
+
 export function App() {
   const selectedChannelUrl = useSelectedChannelUrl()
   const [selectedChannel] = useDocument<ZernoChannel>(selectedChannelUrl, {
     suspense: false,
   })
+  const state = useDocumentProgress(selectedChannelUrl)
 
   return (
     <Layout sidebar={<AppSidebar />}>
       {!selectedChannelUrl ? (
         <NoChannelSelected />
+      ) : !selectedChannel && state === "unavailable" ? (
+        <ChannelUnavailable />
       ) : !selectedChannel ? (
         <ChannelSkeleton />
       ) : (

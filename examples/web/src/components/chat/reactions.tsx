@@ -1,50 +1,27 @@
-import { lazy, Suspense, useState } from "react"
 import { SmilePlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { Emoji } from "@/components/emoji"
 import type { Reaction } from "@/hooks/use-reactions"
 import { cn } from "cn"
-
-const EmojiPicker = lazy(() => import("./emoji-picker"))
+import { EmojiPopover } from "./emoji-popover"
 
 export function ReactionPicker({
   onReact,
 }: {
   onReact: (emoji: string) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const pick = (emoji: string) => {
-    onReact(emoji)
-    setOpen(false)
-  }
-
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label="React"
-          className="text-muted-foreground"
-        >
-          <SmilePlusIcon strokeWidth={1.5} />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        // Scaling re-rasterizes every emoji glyph on each frame
-        className="w-auto p-2 data-[side=top]:slide-in-from-bottom-0 data-open:zoom-in-100 data-closed:zoom-out-100"
+    <EmojiPopover onPick={onReact} closeOnPick>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label="React"
+        className="text-muted-foreground"
       >
-        <Suspense fallback={<div className="h-84 w-72" />}>
-          <EmojiPicker onPick={pick} />
-        </Suspense>
-      </PopoverContent>
-    </Popover>
+        <SmilePlusIcon strokeWidth={1.5} />
+      </Button>
+    </EmojiPopover>
   )
 }
 
@@ -75,10 +52,10 @@ export function Reactions({
             className={cn(
               "rounded-full disabled:opacity-100",
               isMine &&
-                "border-primary bg-primary/10 dark:border-primary dark:bg-primary/15"
+                "border-blue-500/40 bg-blue-500/15 dark:border-blue-400/40 dark:bg-blue-400/15"
             )}
           >
-            {emoji}
+            <Emoji emoji={emoji} className="size-4" />
             <span className="tabular-nums">{authors.length}</span>
           </Button>
         )

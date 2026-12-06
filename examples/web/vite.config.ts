@@ -1,5 +1,5 @@
 import { createHash } from "crypto"
-import { readdirSync, readFileSync } from "fs"
+import { existsSync, readdirSync, readFileSync } from "fs"
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -10,7 +10,10 @@ function serviceWorker(): Plugin {
     name: "zerno-service-worker",
     apply: "build",
     generateBundle(_, bundle) {
-      const files = new Set(["index.html", ...Object.keys(bundle)])
+      const files = new Set(["index.html"])
+      for (const file of Object.keys(bundle)) {
+        if (!file.startsWith("emoji/")) files.add(file)
+      }
       const publicDir = path.resolve(import.meta.dirname, "public")
       for (const file of readdirSync(publicDir)) files.add(file)
 
@@ -47,6 +50,34 @@ function fill(source: string, placeholder: string, value: string) {
   return source.replace(placeholder, () => value)
 }
 
+const TWEMOJI_DIR = path.resolve(
+  import.meta.dirname,
+  "node_modules/@discordapp/twemoji/dist/svg"
+)
+
+function twemoji(): Plugin {
+  return {
+    name: "zerno-twemoji",
+    configureServer(server) {
+      server.middlewares.use("/emoji/", (req, res, next) => {
+        const file = path.join(TWEMOJI_DIR, path.basename(req.url ?? ""))
+        if (!existsSync(file)) return next()
+        res.setHeader("Content-Type", "image/svg+xml")
+        res.end(readFileSync(file))
+      })
+    },
+    generateBundle() {
+      for (const file of readdirSync(TWEMOJI_DIR)) {
+        this.emitFile({
+          type: "asset",
+          fileName: `emoji/${file}`,
+          source: readFileSync(path.join(TWEMOJI_DIR, file)),
+        })
+      }
+    },
+  }
+}
+
 const ENVIRONMENTS = ["production", "development"]
 
 // https://vite.dev/config/
@@ -56,7 +87,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), serviceWorker()],
+    plugins: [react(), tailwindcss(), twemoji(), serviceWorker()],
     define: {
       "import.meta.env.ENVIRONMENT": JSON.stringify(mode),
     },
