@@ -1,3 +1,23 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 5cef779c747a1529ec652c86d0312d7aa94f7da6..08bd033af05132e258de3d5b67f3df3c180726c0 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,4 +1,4 @@
+-export { initKeyhiveWasm, isWasmInitialized } from "./wasm.js";
++export { initKeyhiveWasm, initKeyhiveWasmFrom, isWasmInitialized } from "./wasm.js";
+ export { setKeyhiveLogLevel, getKeyhiveLogLevel } from "./logging.js";
+ export type { KeyhiveLogLevel } from "./logging.js";
+ export type { Active } from "./keyhive/active.js";
+diff --git a/dist/index.js b/dist/index.js
+index 649824e16b7daa07d2ca0217a7f5c19af602fa46..2aeb732d065d12f444ed7111281fdf814047d0b8 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,4 +1,4 @@
+-export { initKeyhiveWasm, isWasmInitialized } from "./wasm.js";
++export { initKeyhiveWasm, initKeyhiveWasmFrom, isWasmInitialized } from "./wasm.js";
+ export { setKeyhiveLogLevel, getKeyhiveLogLevel } from "./logging.js";
+ export { KeyhiveEventEmitter } from "./keyhive/emitter.js";
+ export { LegacyAutomergeRepoKeyhive, AutomergeRepoKeyhive, AutomergeRepoKeyhiveBase, NUDGE_FIELD, } from "./keyhive/automerge-repo-keyhive.js";
 diff --git a/dist/keyhive/blob-interceptor.js b/dist/keyhive/blob-interceptor.js
 index 0f8cc071ceeb6a0baea61641e9fbced477ee8e47..c440c57bed84ce5614a1b68fc3a5ab84f06ddf87 100644
 --- a/dist/keyhive/blob-interceptor.js
@@ -61,3 +81,76 @@ index 6250bd929e2fe11db424e11300df81aac54e3028..b7152f04e66f1c9241341fe4c4eaa9ca
          return result;
      }
  }
+diff --git a/dist/wasm.d.ts b/dist/wasm.d.ts
+index e795fdf56cb073e975aa90b4a6b2c97533a2a965..86e27c2aa81613cd530c053825e20c8b81c8ea43 100644
+--- a/dist/wasm.d.ts
++++ b/dist/wasm.d.ts
+@@ -1,8 +1,13 @@
++/**
++ * Initialize the keyhive WASM module from `url`, e.g. one a bundler emits for
++ * `@keyhive/keyhive/keyhive_wasm.wasm`. Call it before anything else in the
++ * browser.
++ */
++export declare function initKeyhiveWasmFrom(url: string | URL): Promise<void>;
+ /**
+  * Initialize the keyhive WASM module. Idempotent. The init functions call
+- * this automatically. Call it directly only when using keyhive WASM types
+- * (e.g. `ContactCard`, `Access`) before initializing a hive.
++ * this automatically. In Node it reads the wasm file, in the browser it throws
++ * unless {@link initKeyhiveWasmFrom} has resolved.
+  */
+ export declare function initKeyhiveWasm(): void;
+ export declare function isWasmInitialized(): boolean;
+-//# sourceMappingURL=wasm.d.ts.map
+\ No newline at end of file
+diff --git a/dist/wasm.js b/dist/wasm.js
+index 51f743ac8307bf4c7617682e40068a481092f412..67e181d472b6cd5c5639c50d79fb48c42c58e11b 100644
+--- a/dist/wasm.js
++++ b/dist/wasm.js
+@@ -1,19 +1,40 @@
+ import { log } from "./logging.js";
+-import { initFromBase64Wasm } from "@keyhive/keyhive/slim";
+-// @ts-expect-error (the generated base64 wasm module ships no type declarations)
+-import { wasmBase64 } from "@keyhive/keyhive/keyhive_wasm.base64.js";
++import { initSync } from "@keyhive/keyhive/slim";
++// Patched: the stock build inlines the wasm as base64, which keeps it out of
++// the browser's cache and streaming compiler. Browsers now load it from a URL,
++// Node reads the file.
++const WASM = "@keyhive/keyhive/keyhive_wasm.wasm";
+ let wasmInitialized = false;
++/**
++ * Initialize the keyhive WASM module from `url`, e.g. one a bundler emits for
++ * `@keyhive/keyhive/keyhive_wasm.wasm`. Call it before anything else in the
++ * browser.
++ */
++export async function initKeyhiveWasmFrom(url) {
++    if (wasmInitialized) {
++        return;
++    }
++    const module = await WebAssembly.compileStreaming(fetch(url));
++    initSync({ module });
++    wasmInitialized = true;
++    log.debug("[AMRepoKeyhive] WASM initialized");
++}
+ /**
+  * Initialize the keyhive WASM module. Idempotent. The init functions call
+- * this automatically. Call it directly only when using keyhive WASM types
+- * (e.g. `ContactCard`, `Access`) before initializing a hive.
++ * this automatically. In Node it reads the wasm file, in the browser it throws
++ * unless {@link initKeyhiveWasmFrom} has resolved.
+  */
+ export function initKeyhiveWasm() {
+     if (wasmInitialized) {
+         return;
+     }
++    const fs = globalThis.process?.getBuiltinModule?.("fs");
++    if (!fs) {
++        throw new Error("Keyhive WASM is not initialized, await initKeyhiveWasmFrom() first");
++    }
++    const { createRequire } = globalThis.process.getBuiltinModule("module");
++    initSync({ module: fs.readFileSync(createRequire(import.meta.url).resolve(WASM)) });
+     wasmInitialized = true;
+-    initFromBase64Wasm(wasmBase64);
+     log.debug("[AMRepoKeyhive] WASM initialized");
+ }
+ export function isWasmInitialized() {

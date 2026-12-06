@@ -13,6 +13,7 @@
     "scripts:get-sync-server-selection": "tsx scripts/get-sync-server-selection.ts"
   },
   "dependencies": {
+    "@automerge/automerge": "catalog:",
     "@automerge/automerge-repo": "catalog:",
     "@automerge/automerge-repo-keyhive": "catalog:",
     "@automerge/automerge-repo-storage-indexeddb": "catalog:",
