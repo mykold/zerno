@@ -12,7 +12,7 @@ import type { ZernoChannel, ZernoMessageList } from "@/service"
 export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
   const { workspace, service } = useAppContext()
   const [myId] = useState(() => service.zerno.identity.id("string"))
-  const readUntil = useDocSelector(workspace, (d) => d.readUntil?.[url])
+  const readUntil = useDocSelector(workspace, (d) => d.lastRead?.[url])
 
   // ponytail: decrypts every channel's lists at startup; keep a count per
   // channel in the workspace if the sidebar gets slow

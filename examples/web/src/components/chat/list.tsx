@@ -121,7 +121,7 @@ export function ChannelMessageList({
 
   // Read once, so the divider stays put while the channel is open
   const [readUntil] = useState(
-    () => workspace.doc().readUntil?.[selectedChannelUrl] ?? {}
+    () => workspace.doc().lastRead?.[selectedChannelUrl] ?? {}
   )
   const [myId] = useState(() => service.zerno.identity.id("string"))
 
