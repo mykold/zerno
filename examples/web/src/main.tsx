@@ -16,7 +16,13 @@ import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-storage-index
 import { Zerno } from "zerno-core"
 
 import "./index.css"
-import { changeSettings, defaultSettings, settings } from "./settings.ts"
+import {
+  changeSettings,
+  defaultSettings,
+  resetSettings,
+  settings,
+  settingsError,
+} from "./settings.ts"
 import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider } from "@/app-context.tsx"
@@ -51,12 +57,10 @@ async function createKeyhiveRepo() {
     peerIdSuffix: "zerno-web",
     automaticArchiveIngestion: true,
     cachingMode: "periodic",
-    syncServer: settings.relay,
+    syncServer: settings.relay.syncServer,
     repo: {
       storage: new IndexedDBStorageAdapter(REPO_STORAGE_KEY),
-      subductionWebsocketEndpoints: settings.relayUrl
-        ? [settings.relayUrl]
-        : [],
+      subductionWebsocketEndpoints: settings.relay.subductionWebsocketEndpoints,
       enableRemoteHeadsGossiping: true,
     },
     shareConfigDebounceMs: 50,
@@ -110,23 +114,26 @@ function Fallback({ text }: { text: string }) {
   )
 }
 
-// A relay with a broken identity fails here on every start, so the way back
-// has to be offered before the app exists
-function StartupError({ error }: { error: unknown }) {
-  const resetRelay = () =>
-    changeSettings({
-      relayUrl: defaultSettings.relayUrl,
-      relay: defaultSettings.relay,
-    })
+interface StartupErrorProps {
+  error: unknown
+  resetLabel: string
+  onReset: () => void
+}
+
+// Broken settings fail every start, so the way back has to be offered before
+// the app exists
+function StartupError({ error, resetLabel, onReset }: StartupErrorProps) {
+  let message = String(error)
+  if (error instanceof Error) message = error.message
 
   return (
     <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center text-foreground">
       <TriangleAlertIcon className="h-8 w-8 text-destructive" />
       <p className="text-sm font-medium">Zerno could not start</p>
       <p className="max-w-md text-sm break-words text-muted-foreground">
-        {error instanceof Error ? error.message : String(error)}
+        {message}
       </p>
-      <Button onClick={resetRelay}>Reset relay to default</Button>
+      <Button onClick={onReset}>{resetLabel}</Button>
     </div>
   )
 }
@@ -139,14 +146,32 @@ async function main() {
     </ThemeProvider>
   )
 
+  if (settingsError) {
+    root.render(
+      <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+        <StartupError
+          error={settingsError}
+          resetLabel="Reset settings"
+          onReset={resetSettings}
+        />
+      </ThemeProvider>
+    )
+    throw settingsError
+  }
+
   await deletePendingStorage(KEYHIVE_STORAGE_KEY, REPO_STORAGE_KEY)
   let created: Awaited<ReturnType<typeof createKeyhiveRepo>>
   try {
     created = await createKeyhiveRepo()
   } catch (e) {
+    const resetRelay = () => changeSettings({ relay: defaultSettings.relay })
     root.render(
       <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-        <StartupError error={e} />
+        <StartupError
+          error={e}
+          resetLabel="Reset relay to default"
+          onReset={resetRelay}
+        />
       </ThemeProvider>
     )
     throw e
