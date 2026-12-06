@@ -117,6 +117,13 @@ function PendingChannel({
   )
 }
 
+const segmenter = new Intl.Segmenter()
+
+function initialOf(name: string) {
+  const first = [...segmenter.segment(name.trim())][0]
+  return first?.segment.toUpperCase() ?? "#"
+}
+
 interface LoadedChannelProps extends ChannelProps {
   channel: ZernoChannel
 }
@@ -146,12 +153,24 @@ function LoadedChannel({
           aria-current={isSelected ? "page" : undefined}
           className="group-hover/item:bg-sidebar-accent group-hover/item:text-sidebar-accent-foreground group-has-data-[state=open]/item:bg-sidebar-accent group-has-data-[state=open]/item:text-sidebar-accent-foreground"
           onClick={onChannelSelect}
+          tooltip={channel.name}
         >
-          <HashIcon />
+          <HashIcon className="group-data-[collapsible=icon]:hidden" />
+          <span className="hidden size-4 shrink-0 items-center justify-center font-semibold group-data-[collapsible=icon]:flex">
+            <EmojiText text={initialOf(channel.name)} />
+          </span>
           <span className={cn("truncate", hasUnread && "font-semibold")}>
             <EmojiText text={channel.name} />
           </span>
         </SidebarMenuButton>
+        {hasUnread && (
+          <span
+            className={cn(
+              "pointer-events-none absolute top-0.5 right-0.5 hidden size-2 rounded-full ring-2 ring-sidebar group-data-[collapsible=icon]:block",
+              unread.isMentioned ? "bg-red-500" : "bg-sidebar-foreground"
+            )}
+          />
+        )}
         {hasUnread && (
           <SidebarMenuBadge
             aria-label={`${unread.count} unread`}
