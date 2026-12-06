@@ -8,7 +8,11 @@ import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
 import { ContactLabel, Identifier } from "@/components/identifier"
-import { linkMentions, mentionComponents } from "@/components/mention"
+import {
+  MentionLabels,
+  linkMentions,
+  mentionComponents,
+} from "@/components/mention"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -210,7 +214,7 @@ function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
             <ContactLabel id={message.author} />
           </span>
           <span className="min-w-0 truncate text-muted-foreground group-hover/quote:text-foreground">
-            {message.content.val}
+            <MentionLabels content={message.content.val} />
           </span>
         </button>
       ) : (

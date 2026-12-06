@@ -17,6 +17,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Identifier } from "@/components/identifier"
+import { ChannelSearch } from "@/components/channel/search"
 import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
 
@@ -50,6 +51,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
         <HashIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
         <span className="truncate">{channel.name}</span>
       </div>
+      <ChannelSearch channel={channel} />
       <Popover>
         <PopoverTrigger asChild>
           <Button

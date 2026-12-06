@@ -11,6 +11,7 @@ import {
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { Power, useDocHandle, useDocuments, usePower } from "zerno-react"
 import { toast } from "sonner"
+import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import { LockIcon, MessageCircleIcon } from "lucide-react"
 
@@ -257,6 +258,17 @@ export function ChannelMessageList({
     },
     [entries]
   )
+  // Search links to a message with `?message=`, jump once it has loaded
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get("message")
+  useEffect(() => {
+    if (!linkedId || !entries.some((entry) => entry.message.id === linkedId)) {
+      return
+    }
+    jumpTo(linkedId)
+    setSearchParams({}, { replace: true })
+  }, [linkedId, entries, jumpTo, setSearchParams])
+
   useEffect(() => {
     if (!editingId) return
     const index = entries.findIndex((entry) => entry.message.id === editingId)
