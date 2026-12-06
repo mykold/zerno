@@ -1,11 +1,17 @@
 import React, { Fragment, useId, useState } from "react"
-import { ReplyIcon, SendHorizontalIcon, XIcon } from "lucide-react"
+import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
+import { flushSync } from "react-dom"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
 import { Power, usePower, useDocHandle } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
 import { useMessageEditing } from "@/hooks/use-message-editing"
@@ -14,6 +20,7 @@ import { useTyping } from "@/hooks/use-typing"
 import { ContactLabel } from "@/components/identifier"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { MentionLabels } from "@/components/mention"
+import { EmojiPopover } from "@/components/chat/emoji-popover"
 import type { ZernoChannel } from "@/service"
 
 // MARK: ChannelInputSkeleton
@@ -80,6 +87,21 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     setContent("")
     mentionPicker.clear()
     stopReplying()
+  }
+
+  // Goes in at the caret, which then moves past it for the next one
+  const insertEmoji = (emoji: string) => {
+    const textarea = composerRef.current!
+    const start = textarea.selectionStart
+    const next = start + emoji.length
+    // Synchronous, or React writes the value later and the caret jumps to
+    // the end
+    flushSync(() =>
+      setContent(
+        content.slice(0, start) + emoji + content.slice(textarea.selectionEnd)
+      )
+    )
+    textarea.setSelectionRange(next, next)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -172,9 +194,34 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
           onKeyDown={handleKeyDown}
           rows={1}
           placeholder="Message"
-          className="scrollbar-none max-h-40 min-h-10 resize-none overflow-y-auto rounded-xl bg-muted/50 py-2 pr-12 pl-3 text-base focus-visible:ring-1 focus-visible:ring-offset-0"
+          className="scrollbar-none max-h-40 min-h-10 resize-none overflow-y-auto rounded-xl bg-muted/50 py-2 pr-20 pl-3 text-base focus-visible:ring-1 focus-visible:ring-offset-0"
           autoComplete="off"
         />
+        <Tooltip>
+          <EmojiPopover
+            onPick={insertEmoji}
+            closeOnPick={false}
+            onCloseAutoFocus={(e) => {
+              e.preventDefault()
+              composerRef.current?.focus()
+            }}
+          >
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Emoji"
+                className="absolute right-10 bottom-1 text-muted-foreground hover:text-foreground"
+              >
+                <SmileIcon />
+              </Button>
+            </TooltipTrigger>
+          </EmojiPopover>
+          <TooltipContent side="top" className="text-xs">
+            Emoji
+          </TooltipContent>
+        </Tooltip>
         <Button
           type="submit"
           variant="ghost"
