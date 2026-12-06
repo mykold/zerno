@@ -7,13 +7,13 @@ import { defineConfig } from "vite"
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    // @automerge/automerge resolves to fullfat_bundler.js under the "browser"
-    // condition, which requires sync wasm ESM imports that Vite's dep
-    // pre-bundler cannot provide. The "webpack" condition picks the
-    // base64-inline entrypoint instead, which automerge ships for exactly
-    // this case. See HACKING.md in the automerge repo.
-    conditions: ["webpack"],
     alias: [
+      // Every @automerge/automerge import gets the slim build, whose wasm
+      // main.tsx loads as a file. The other builds inline it as base64
+      {
+        find: /^@automerge\/automerge$/,
+        replacement: "@automerge/automerge/slim",
+      },
       {
         find: "@",
         replacement: path.resolve(import.meta.dirname, "./src"),

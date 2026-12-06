@@ -2,9 +2,13 @@ import { StrictMode, Suspense, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
 import "@automerge/automerge-subduction"
+import { initializeWasm } from "@automerge/automerge/slim"
+import automergeWasmUrl from "@automerge/automerge/automerge.wasm?url"
+import keyhiveWasmUrl from "@keyhive/keyhive/keyhive_wasm.wasm?url"
 import { RepoContext } from "@automerge/react/slim"
 import { Repo, type AutomergeUrl } from "@automerge/automerge-repo"
 import {
+  initKeyhiveWasmFrom,
   initializeAutomergeRepoKeyhive,
   setKeyhiveLogLevel,
 } from "@automerge/automerge-repo-keyhive"
@@ -31,7 +35,14 @@ import { AppRouter } from "./app-router.tsx"
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
 
+// Started on import, so both download and compile while storage is cleaned up
+const wasmReady = Promise.all([
+  initializeWasm(automergeWasmUrl),
+  initKeyhiveWasmFrom(keyhiveWasmUrl),
+])
+
 async function createKeyhiveRepo() {
+  await wasmReady
   setKeyhiveLogLevel(settings.keyhiveLogs)
 
   const { hive, repo } = await initializeAutomergeRepoKeyhive({
