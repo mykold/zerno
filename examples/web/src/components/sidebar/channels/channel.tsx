@@ -32,6 +32,7 @@ import {
 import type { ZernoChannel } from "@/service"
 import { useUnread } from "@/hooks/use-unread"
 import { cn } from "cn"
+import { EmojiText } from "@/components/emoji"
 import { EditChannelSheet } from "./edit-channel-sheet"
 import { GrantChannelSheet } from "./grant-channel-sheet"
 import { Separator } from "@/components/ui/separator"
@@ -148,7 +149,7 @@ function LoadedChannel({
         >
           <HashIcon />
           <span className={cn("truncate", hasUnread && "font-semibold")}>
-            {channel.name}
+            <EmojiText text={channel.name} />
           </span>
         </SidebarMenuButton>
         {hasUnread && (
@@ -220,7 +221,7 @@ function LoadedChannel({
             <DialogTitle>
               Close{" "}
               <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-base font-normal">
-                #{channel.name}
+                #<EmojiText text={channel.name} />
               </span>
               ?
             </DialogTitle>

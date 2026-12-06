@@ -6,6 +6,7 @@ import {
   type Group,
 } from "zerno-react"
 
+import { EmojiText } from "@/components/emoji"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -49,7 +50,9 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <HashIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
-        <span className="truncate">{channel.name}</span>
+        <span className="truncate">
+          <EmojiText text={channel.name} />
+        </span>
       </div>
       <ChannelSearch channel={channel} />
       <Popover>

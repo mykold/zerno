@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { Emoji } from "@/components/emoji"
 import { Input } from "@/components/ui/input"
 import { EMOJI_GROUPS } from "@/lib/emoji-data"
 import { cn } from "cn"
@@ -188,9 +189,9 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
                     type="button"
                     data-emoji={e.emoji}
                     aria-label={e.name}
-                    className="flex aspect-square cursor-pointer items-center justify-center rounded-md text-xl hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    className="flex aspect-square cursor-pointer items-center justify-center rounded-md hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   >
-                    {e.emoji}
+                    <Emoji emoji={e.emoji} className="size-6" />
                   </button>
                 ))}
               </div>

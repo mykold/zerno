@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { EmojiText } from "@/components/emoji"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { FullIdentifier } from "@/components/identifier"
 import { useAppContext } from "@/app-context"
@@ -72,7 +73,7 @@ export function Profile({ id }: { id: string }) {
             <Tooltip>
               <TooltipTrigger asChild>
                 <p className="truncate text-lg font-medium">
-                  {contact?.name ?? shrinkIdentifier(id)}
+                  <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
                 </p>
               </TooltipTrigger>
               <FullIdentifier id={id} />
@@ -236,7 +237,9 @@ function MutualChannel({ url, id }: { url: AutomergeUrl; id: string }) {
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
         >
           <HashIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+          <span className="min-w-0 flex-1 truncate">
+            <EmojiText text={channel.name} />
+          </span>
           {lastMessageAt && (
             <span className="text-xs text-muted-foreground">
               {formatDay(lastMessageAt)}

@@ -1,6 +1,7 @@
 import { SmilePlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Emoji } from "@/components/emoji"
 import type { Reaction } from "@/hooks/use-reactions"
 import { cn } from "cn"
 import { EmojiPopover } from "./emoji-popover"
@@ -54,7 +55,7 @@ export function Reactions({
                 "border-primary bg-primary/10 dark:border-primary dark:bg-primary/15"
             )}
           >
-            {emoji}
+            <Emoji emoji={emoji} className="size-4" />
             <span className="tabular-nums">{authors.length}</span>
           </Button>
         )

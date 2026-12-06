@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Profile } from "@/components/profile"
+import { EmojiText } from "@/components/emoji"
 import { useContact } from "@/hooks/use-contact"
 import { cn } from "cn"
 import { shrinkIdentifier } from "@/utilities"
@@ -48,7 +49,7 @@ export function Identifier({ id, className, style }: IdentifierProps) {
 /** The name you gave `id`, or its short form */
 export function ContactLabel({ id }: { id: string }) {
   const contact = useContact(id)
-  return <>{contact?.name ?? shrinkIdentifier(id)}</>
+  return <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
 }
 
 export function FullIdentifier({ id }: { id: string }) {
