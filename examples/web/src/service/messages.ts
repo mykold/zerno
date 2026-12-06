@@ -6,6 +6,7 @@ export interface ZernoMessage {
   // We store the author explicitly here because `findMessages` merges
   // all message lists into a single array.
   author: string /* Inherited from ZernoMessageList, @automerge/automerge-repo-keyhive:Identifier */
+  clock: number
   createdAt: number
   editedAt?: number
   replyTo?: string /* ZernoMessage.id, from any message list */
@@ -15,5 +16,9 @@ export interface ZernoMessage {
 // messages live in the list of whoever reacted
 export interface ZernoMessageList {
   messages: ZernoMessage[]
-  reactions?: Record<string /* ZernoMessage.id */, string[] /* emoji */> // Missing in old lists
+  reactions: Record<string /* ZernoMessage.id */, string[] /* emoji */>
+}
+
+export function compareMessages(a: ZernoMessage, b: ZernoMessage): number {
+  return a.clock - b.clock || a.author.localeCompare(b.author)
 }

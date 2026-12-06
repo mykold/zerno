@@ -123,7 +123,7 @@ export function ChannelMessageList({
 
   // Read once, so the divider stays put while the channel is open
   const [readUntil] = useState(
-    () => workspace.doc().lastRead?.[selectedChannelUrl] ?? {}
+    () => workspace.doc().lastRead[selectedChannelUrl] ?? {}
   )
   const [myId] = useState(() => service.zerno.identity.id("string"))
 
@@ -211,7 +211,7 @@ export function ChannelMessageList({
   // Newest message per author: what scrolling to the bottom has shown
   const latestByAuthor = useMemo(() => {
     const latest: Record<string, number> = {}
-    for (const message of messages) latest[message.author] = message.createdAt
+    for (const message of messages) latest[message.author] = message.clock
     return latest
   }, [messages])
 

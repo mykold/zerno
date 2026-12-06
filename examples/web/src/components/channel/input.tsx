@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/tooltip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
+import { useChannelClock } from "@/hooks/use-channel-clock"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
@@ -58,6 +59,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
     suspense: true,
   })
+  const clock = useChannelClock(channel)
   const typers = useTyping(channel, content.trim())
   const mentionPicker = useMentionPicker(
     channel,
@@ -77,6 +79,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
         channel,
         content: mentionPicker.toMessage(content.trim()),
         replyTo: replyingTo?.id,
+        after: clock,
       })
     } catch (e) {
       const message = (e as Error).message

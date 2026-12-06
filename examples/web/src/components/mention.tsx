@@ -20,11 +20,11 @@ export function linkMentions(content: string): string {
 /** Plain text with mentions as names, for previews and search */
 export function labelMentions(
   content: string,
-  contacts: Record<string, ZernoContact> | undefined
+  contacts: Record<string, ZernoContact>
 ): string {
   return content.replace(
     MENTION_PATTERN,
-    (_, id: string) => `@${contacts?.[id]?.name ?? shrinkIdentifier(id)}`
+    (_, id: string) => `@${contacts[id]?.name ?? shrinkIdentifier(id)}`
   )
 }
 

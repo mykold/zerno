@@ -33,7 +33,7 @@ export function isUnread(
 ): boolean {
   return (
     message.author !== myId &&
-    message.createdAt > (readUntil[message.author] ?? 0)
+    message.clock > (readUntil[message.author] ?? 0)
   )
 }
 

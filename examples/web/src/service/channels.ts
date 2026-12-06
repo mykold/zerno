@@ -63,14 +63,17 @@ export class ChannelService {
     channel: DocHandle<ZernoChannel>
     content: string
     replyTo?: string
+    after: number
   }) {
     const messageList = await this.myMessageList(args.channel)
+    const mine = messageList.doc().messages.at(-1)?.clock ?? 0
 
     messageList.change((d) =>
       d.messages.push({
         id: crypto.randomUUID(), // TODO
         author: this.zerno.identity.id("string"),
         content: new ImmutableString(args.content),
+        clock: Math.max(args.after, mine) + 1,
         createdAt: Date.now(),
         ...(args.replyTo && { replyTo: args.replyTo }),
       })
@@ -89,7 +92,6 @@ export class ChannelService {
     const messageList = await this.myMessageList(args.channel)
 
     messageList.change((d) => {
-      d.reactions ??= {}
       // Read back after assigning: the assigned [] is not the document's list
       d.reactions[args.id] ??= []
       const mine = d.reactions[args.id]
