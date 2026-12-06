@@ -7,7 +7,6 @@ import {
 } from "zerno-react"
 
 import { EmojiText } from "@/components/emoji"
-import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,7 +16,7 @@ import {
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { Identifier } from "@/components/identifier"
+import { Identifier, IdentifierAvatar } from "@/components/identifier"
 import { ChannelSearch } from "@/components/channel/search"
 import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
@@ -38,6 +37,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
     () =>
       [...members].sort(
         (a, b) =>
+          Number(b.isSelf) - Number(a.isSelf) ||
           Number(b.id === owner) - Number(a.id === owner) ||
           b.access.level - a.access.level ||
           a.id.localeCompare(b.id)
@@ -82,11 +82,11 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
                   key={member.id}
                   className="flex items-center gap-2 px-2 py-1.5"
                 >
-                  <IdentityAvatar id={member.id} className="size-6" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-normal">
-                    <Identifier id={member.id} />
+                  <IdentifierAvatar id={member.id} className="size-6" />
+                  <span className="flex min-w-0 flex-1 gap-1 text-sm font-normal">
+                    <Identifier id={member.id} className="min-w-0" />
                     {member.isSelf && (
-                      <span className="text-muted-foreground"> (you)</span>
+                      <span className="text-muted-foreground">(you)</span>
                     )}
                   </span>
                   {member.id === owner && (

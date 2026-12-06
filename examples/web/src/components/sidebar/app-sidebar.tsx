@@ -32,6 +32,7 @@ import {
 import { useAppContext } from "@/app-context"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
 import { Identifier } from "@/components/identifier"
 import { useTheme } from "@/components/theme-provider"
@@ -142,40 +143,48 @@ export function AppSidebar() {
   return (
     <Sidebar
       collapsible={isInline ? "none" : "icon"}
-      className="max-md:h-dvh max-md:w-full"
+      // Labels clip instead of wrapping while the width animates
+      className="overflow-hidden whitespace-nowrap max-md:h-dvh max-md:w-full"
     >
       <SidebarHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-2 group-data-[collapsible=icon]:justify-center">
-        <p className="truncate text-base font-semibold group-data-[collapsible=icon]:hidden">
+        <a
+          href="https://github.com/mykold/zerno"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="truncate rounded-sm text-base font-semibold group-data-[collapsible=icon]:hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
           zerno-web
-        </p>
+        </a>
         {!isInline && (
           <SidebarTrigger className="ml-auto group-data-[collapsible=icon]:ml-0" />
         )}
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <CreateChannelPopover>
-                <SidebarMenuButton className="hover:bg-sidebar-accent">
-                  <SquarePenIcon />
-                  Create channel
-                </SidebarMenuButton>
-              </CreateChannelPopover>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <OpenChannelPopover>
-                <SidebarMenuButton className="hover:bg-sidebar-accent">
-                  <Link2Icon />
-                  Open channel
-                </SidebarMenuButton>
-              </OpenChannelPopover>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
-        <nav aria-label="Channels">
-          <Channels urls={channels ?? []} />
-        </nav>
+        <ScrollArea className="min-h-0 flex-1">
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <CreateChannelPopover>
+                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                    <SquarePenIcon />
+                    Create channel
+                  </SidebarMenuButton>
+                </CreateChannelPopover>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <OpenChannelPopover>
+                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                    <Link2Icon />
+                    Open channel
+                  </SidebarMenuButton>
+                </OpenChannelPopover>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+          <nav aria-label="Channels">
+            <Channels urls={channels ?? []} />
+          </nav>
+        </ScrollArea>
       </SidebarContent>
       <AppSidebarFooter />
     </Sidebar>

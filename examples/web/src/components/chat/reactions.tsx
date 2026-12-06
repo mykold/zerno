@@ -52,7 +52,7 @@ export function Reactions({
             className={cn(
               "rounded-full disabled:opacity-100",
               isMine &&
-                "border-primary bg-primary/10 dark:border-primary dark:bg-primary/15"
+                "border-blue-500/40 bg-blue-500/15 dark:border-blue-400/40 dark:bg-blue-400/15"
             )}
           >
             <Emoji emoji={emoji} className="size-4" />

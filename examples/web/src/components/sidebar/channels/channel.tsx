@@ -184,9 +184,9 @@ function LoadedChannel({
             {canGrant && (
               <DropdownMenuItem
                 onClick={() => setIsChannelGranting(true)}
-                className="text-blue-600 dark:text-blue-400"
+                className="text-blue-600 focus:bg-blue-500/10 focus:text-blue-600 focus:**:text-blue-600 dark:text-blue-400 dark:focus:bg-blue-500/20 dark:focus:text-blue-400 dark:focus:**:text-blue-400"
               >
-                <ShareIcon className="text-blue-600 dark:text-blue-400" />
+                <ShareIcon />
                 Grant power
               </DropdownMenuItem>
             )}
@@ -196,10 +196,10 @@ function LoadedChannel({
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem
+              variant="destructive"
               onClick={() => setIsChannelClosing(true)}
-              className="text-destructive"
             >
-              <TrashIcon className="text-destructive" />
+              <TrashIcon />
               Close
             </DropdownMenuItem>
           </DropdownMenuContent>

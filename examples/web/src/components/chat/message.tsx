@@ -8,7 +8,11 @@ import { useLongPress } from "@/hooks/use-long-press"
 import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
-import { ContactLabel, Identifier } from "@/components/identifier"
+import {
+  ContactLabel,
+  Identifier,
+  IdentifierAvatar,
+} from "@/components/identifier"
 import {
   MentionLabels,
   linkMentions,
@@ -380,7 +384,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
         <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
       )}
       <Message>
-        {isAuthorLead && <IdentityAvatar id={message.author} />}
+        {isAuthorLead && <IdentifierAvatar id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
             <MessageHeader className="gap-2">

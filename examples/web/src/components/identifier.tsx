@@ -6,6 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { Profile } from "@/components/profile"
 import { EmojiText } from "@/components/emoji"
 import { useContact } from "@/hooks/use-contact"
@@ -21,7 +22,7 @@ export interface IdentifierProps {
 /** Opens the profile of `id` */
 export function Identifier({ id, className, style }: IdentifierProps) {
   return (
-    <Dialog>
+    <ProfileDialog id={id}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DialogTrigger asChild>
@@ -39,6 +40,39 @@ export function Identifier({ id, className, style }: IdentifierProps) {
         </TooltipTrigger>
         <FullIdentifier id={id} />
       </Tooltip>
+    </ProfileDialog>
+  )
+}
+
+/** The avatar of `id`, opens its profile like {@link Identifier} */
+export function IdentifierAvatar({ id, className }: IdentifierProps) {
+  return (
+    <ProfileDialog id={id}>
+      <DialogTrigger asChild>
+        {/* The name next to it is the keyboard way in */}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          className="shrink-0 cursor-pointer self-start rounded-full"
+        >
+          <IdentityAvatar id={id} className={className} />
+        </button>
+      </DialogTrigger>
+    </ProfileDialog>
+  )
+}
+
+function ProfileDialog({
+  id,
+  children,
+}: {
+  id: string
+  children: React.ReactNode
+}) {
+  return (
+    <Dialog>
+      {children}
       <DialogContent className="sm:max-w-sm">
         <Profile id={id} />
       </DialogContent>

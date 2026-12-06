@@ -16,6 +16,7 @@ import {
 
 import { Emoji } from "@/components/emoji"
 import { Input } from "@/components/ui/input"
+import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { EMOJI_GROUPS } from "@/lib/emoji-data"
 import { readRecentEmoji, rememberRecentEmoji } from "@/lib/recent-emoji"
 import { cn } from "cn"
@@ -160,7 +161,8 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
         ) : (
           <GroupedVirtuoso
             ref={virtuoso}
-            className="h-64! overscroll-contain"
+            className="h-64"
+            components={{ Scroller: VirtuosoScroller }}
             groupCounts={groupCounts}
             rangeChanged={({ startIndex }) =>
               setActiveGroup(
