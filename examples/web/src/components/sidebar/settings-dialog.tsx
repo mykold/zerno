@@ -74,6 +74,7 @@ import { useInstall } from "@/hooks/use-install"
 import { BuildVersion } from "@/components/build-version"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
 import { InstallItem } from "@/components/install-item"
+import { deviceCode } from "@/lib/device-link"
 import {
   changeSettings,
   defaultSettings,
@@ -583,12 +584,15 @@ function DevicesSection() {
 
   const link = async () => {
     if (!code.trim()) {
-      toast.error("Paste a device code")
+      toast.error("Paste a device link")
       return
     }
     setIsLinking(true)
     try {
-      await service.workspaces.linkDevice({ workspace, code })
+      await service.workspaces.linkDevice({
+        workspace,
+        code: deviceCode(code),
+      })
       setCode("")
       toast.success("Device linked")
     } catch (e) {
@@ -701,8 +705,8 @@ function DevicesSection() {
           <InputGroupInput
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="Paste a device code"
-            aria-label="Device code"
+            placeholder="Paste a device link"
+            aria-label="Device link"
             autoComplete="off"
           />
           <InputGroupAddon align="inline-end">
@@ -711,6 +715,9 @@ function DevicesSection() {
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
+        <p className="text-xs text-muted-foreground">
+          To add a device, choose Link to an account on it and scan its code
+        </p>
       </div>
     </Section>
   )
