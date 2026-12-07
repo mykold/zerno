@@ -132,7 +132,7 @@ overrides:
   '@automerge/automerge-subduction': file:./patches/vendor/automerge-subduction-wasm-0.17.0.tar.gz
 
 patchedDependencies:
-  '@automerge/automerge-repo': c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d
+  '@automerge/automerge-repo': 26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec
   '@automerge/automerge-repo-keyhive@0.5.0-alpha.6': f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5
   '@automerge/automerge-repo-react-hooks': 82be211dd30a320a442ff33f81ba3b3d428d0d6ea94fa62760ab585af266da72
   '@automerge/automerge-subduction@0.17.0': 24acea34fb07870a78cd371d0a662fccbd5fb9c03f925f4e9ee6dea516f942ff
@@ -149,7 +149,7 @@ importers:
     dependencies:
       '@automerge/automerge-repo':
         specifier: 2.6.0-subduction.49
-        version: 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+        version: 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
         version: 0.5.0-alpha.6(patch_hash=f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5)(ws@8.21.2)
@@ -210,7 +210,7 @@ importers:
     dependencies:
       '@automerge/automerge-repo':
         specifier: 2.6.0-subduction.49
-        version: 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+        version: 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
         version: 0.5.0-alpha.6(patch_hash=f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5)(ws@8.21.2)
@@ -244,7 +244,7 @@ importers:
         version: 3.5.0
       '@automerge/automerge-repo':
         specifier: 2.6.0-subduction.49
-        version: 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+        version: 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
         version: 0.5.0-alpha.6(patch_hash=f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5)(ws@8.21.2)
@@ -383,7 +383,7 @@ importers:
     devDependencies:
       '@automerge/automerge-repo':
         specifier: 2.6.0-subduction.49
-        version: 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+        version: 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
         version: 0.5.0-alpha.6(patch_hash=f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5)(ws@8.21.2)
@@ -405,7 +405,7 @@ importers:
     devDependencies:
       '@automerge/automerge-repo':
         specifier: 2.6.0-subduction.49
-        version: 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+        version: 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
         version: 0.5.0-alpha.6(patch_hash=f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5)(ws@8.21.2)
@@ -4386,7 +4386,7 @@ snapshots:
 
   '@automerge/automerge-repo-keyhive@0.5.0-alpha.6(patch_hash=f11c4ecb6ed2903679c3be5ee9e5a150cbf8a464e7469be723fcdb616bfc38e5)(ws@8.21.2)':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-network-websocket': 2.6.0-subduction.48
       '@automerge/automerge-subduction': file:patches/vendor/automerge-subduction-wasm-0.17.0.tar.gz(patch_hash=24acea34fb07870a78cd371d0a662fccbd5fb9c03f925f4e9ee6dea516f942ff)
       '@keyhive/keyhive': 0.1.0-alpha.8
@@ -4402,7 +4402,7 @@ snapshots:
 
   '@automerge/automerge-repo-network-broadcastchannel@2.6.0-subduction.49':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -4410,7 +4410,7 @@ snapshots:
 
   '@automerge/automerge-repo-network-messagechannel@2.6.0-subduction.49':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       eventemitter3: 5.0.4
     transitivePeerDependencies:
       - bufferutil
@@ -4419,7 +4419,7 @@ snapshots:
 
   '@automerge/automerge-repo-network-websocket@2.6.0-subduction.48':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       cbor-x: 1.6.5
       debug: 4.4.3
       eventemitter3: 5.0.4
@@ -4431,7 +4431,7 @@ snapshots:
 
   '@automerge/automerge-repo-network-websocket@2.6.0-subduction.49':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       cbor-x: 1.6.5
       debug: 4.4.3
       eventemitter3: 5.0.4
@@ -4444,7 +4444,7 @@ snapshots:
   '@automerge/automerge-repo-react-hooks@2.6.0-subduction.49(patch_hash=82be211dd30a320a442ff33f81ba3b3d428d0d6ea94fa62760ab585af266da72)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@automerge/automerge': 3.5.0
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       eventemitter3: 5.0.4
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
@@ -4455,7 +4455,7 @@ snapshots:
 
   '@automerge/automerge-repo-storage-indexeddb@2.6.0-subduction.49':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -4463,13 +4463,13 @@ snapshots:
 
   '@automerge/automerge-repo-storage-nodefs@2.6.0-subduction.49':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  '@automerge/automerge-repo@2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)':
+  '@automerge/automerge-repo@2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)':
     dependencies:
       '@automerge/automerge': 3.5.0
       '@automerge/automerge-subduction': file:patches/vendor/automerge-subduction-wasm-0.17.0.tar.gz(patch_hash=24acea34fb07870a78cd371d0a662fccbd5fb9c03f925f4e9ee6dea516f942ff)
@@ -4499,7 +4499,7 @@ snapshots:
 
   '@automerge/react@2.6.0-subduction.49(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=c483b085b7c5e6ac2a9e3f66c13ffe5de1cef928046bf33b5714a9c37ff3eb4d)
+      '@automerge/automerge-repo': 2.6.0-subduction.49(patch_hash=26dacb374299291aa290cfa3a94ca14f40a3340b1e1b9103d3855d28b62f0cec)
       '@automerge/automerge-repo-network-broadcastchannel': 2.6.0-subduction.49
       '@automerge/automerge-repo-network-messagechannel': 2.6.0-subduction.49
       '@automerge/automerge-repo-network-websocket': 2.6.0-subduction.49
