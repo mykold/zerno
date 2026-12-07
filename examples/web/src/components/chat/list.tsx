@@ -182,8 +182,18 @@ export function ChannelMessageList({
     startEditing,
     stopEditing,
     startReplying,
+    replyToId,
+    showReplyingTo,
+    messagesByIdRef,
     lastOwnMessageIdRef,
   } = useMessageEditing()
+
+  const replyingTo =
+    replyToId === undefined ? undefined : (messagesById.get(replyToId) ?? null)
+  useEffect(() => {
+    messagesByIdRef.current = messagesById
+    showReplyingTo(replyingTo)
+  }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo])
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const handleDelete = async () => {

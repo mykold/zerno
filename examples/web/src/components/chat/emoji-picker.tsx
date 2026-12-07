@@ -18,7 +18,7 @@ import { Emoji } from "@/components/emoji"
 import { Input } from "@/components/ui/input"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { EMOJI_GROUPS } from "@/lib/emoji-data"
-import { readRecentEmoji, rememberRecentEmoji } from "@/lib/recent-emoji"
+import { useRecentEmoji } from "@/hooks/use-recent-emoji"
 import { cn } from "cn"
 
 const COLUMNS = 8
@@ -53,10 +53,6 @@ const BY_EMOJI = new Map(
   GROUPS.flatMap((group) => group.emoji).map((e) => [e.emoji, e])
 )
 
-function readRecent(): Emoji[] {
-  return readRecentEmoji().flatMap((emoji) => BY_EMOJI.get(emoji) ?? [])
-}
-
 function rowsOf(emoji: Emoji[]): Emoji[][] {
   const rows = []
   for (let i = 0; i < emoji.length; i += COLUMNS) {
@@ -74,7 +70,11 @@ export interface EmojiPickerProps {
 export default function EmojiPicker({ onPick }: EmojiPickerProps) {
   const [query, setQuery] = useState("")
   const deferredQuery = useDeferredValue(query)
-  const [recent] = useState(readRecent)
+  const [recentEmoji, rememberRecentEmoji] = useRecentEmoji()
+  // Read once, so the picker does not shift under the pointer
+  const [recent] = useState(() =>
+    recentEmoji.flatMap((emoji) => BY_EMOJI.get(emoji) ?? [])
+  )
   const virtuoso = useRef<GroupedVirtuosoHandle>(null)
   const [activeGroup, setActiveGroup] = useState(0)
 

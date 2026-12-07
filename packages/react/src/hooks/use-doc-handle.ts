@@ -2,7 +2,7 @@ import { useDocHandle as automergeUseDocHandle } from "@automerge/react/slim";
 import type { AnyDocumentId } from "@automerge/react/slim";
 import type { DocHandle } from "@automerge/automerge-repo/slim";
 
-import { useRetryUnavailableDocs } from "./use-retry-unavailable-docs.js";
+import { useProgressUpdates } from "./use-progress-updates.js";
 
 export interface UseDocHandleSuspendingParams {
   suspense: true;
@@ -40,7 +40,7 @@ export function useDocHandle<T>(
   id?: AnyDocumentId,
   params?: UseDocHandleSuspendingParams | UseDocHandleSynchronousParams,
 ): DocHandle<T> | undefined {
-  useRetryUnavailableDocs([id]);
+  useProgressUpdates([id]);
   return automergeUseDocHandle<T>(
     id as AnyDocumentId,
     params as { suspense: false },

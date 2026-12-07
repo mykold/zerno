@@ -89,8 +89,11 @@ export function App() {
       ) : (
         <div className="flex h-dvh w-full flex-col bg-background">
           <ChannelHeader channel={selectedChannel} />
-          {/* Keyed so switching channels never leaves an editor open */}
-          <MessageEditingProvider key={selectedChannelUrl}>
+          {/* Keyed so the refs never carry one channel's state into another */}
+          <MessageEditingProvider
+            key={selectedChannelUrl}
+            channelUrl={selectedChannelUrl}
+          >
             <ChannelMessageList
               selectedChannelUrl={selectedChannelUrl}
               selectedChannel={selectedChannel}

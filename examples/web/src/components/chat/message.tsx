@@ -1,8 +1,10 @@
-import { memo, useState, type KeyboardEvent } from "react"
+import { memo, useRef, useState, type KeyboardEvent } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
+import { useDocText } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useLongPress } from "@/hooks/use-long-press"
 import { identifierColor, formatMessageTimestamp } from "@/utilities"
@@ -124,9 +126,15 @@ function MessageInlineEditor({
   messageList,
   onClose,
 }: MessageInlineEditorProps) {
-  const { service } = useAppContext()
+  const { service, workspace } = useAppContext()
+  const { channelUrl } = useMessageEditing()
   const isTouch = useIsTouch()
-  const [draft, setDraft] = useState(message.content.val)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [draft, setDraft] = useDocText(
+    workspace,
+    ["drafts", channelUrl, "edit", "content"],
+    textareaRef
+  )
 
   const handleSave = async () => {
     if (!messageList) return
@@ -165,6 +173,7 @@ function MessageInlineEditor({
     <Bubble variant="outline" className="max-w-[min(80%,40rem)]">
       <BubbleContent className="py-1">
         <Textarea
+          ref={textareaRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}

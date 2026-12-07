@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import type { DocHandle } from "@automerge/automerge-repo/slim"
 import { useDocSelector, useGroupMembers } from "zerno-react"
 
@@ -20,7 +20,8 @@ interface Suggestion {
 
 /**
  * Suggests channel members while an `@` is typed. The draft shows
- * `@label`, {@link toMessage} turns the picked ones into `@<identifier>`
+ * `@label`, {@link toMessage} turns the picked ones into `@<identifier>`.
+ * Picked labels live in the workspace draft, so any device can send it
  */
 export function useMentionPicker(
   channel: DocHandle<ZernoChannel>,
@@ -28,14 +29,13 @@ export function useMentionPicker(
   setContent: (content: string) => void,
   textarea: React.RefObject<HTMLTextAreaElement | null>
 ) {
-  const { workspace, account: myId } = useAppContext()
+  const { service, workspace, account: myId } = useAppContext()
   const members = useGroupMembers(channel.doc().groupUrl)
   const contacts = useDocSelector(workspace, (d) => d.contacts)
 
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState<string | null>(null)
-  const picked = useRef(new Map<string /* label */, string /* Identifier */>())
 
   const before = content.slice(0, caret)
   const query = QUERY_PATTERN.exec(before)?.[1]
@@ -59,7 +59,12 @@ export function useMentionPicker(
   const pick = (suggestion: Suggestion) => {
     const start = before.length - query!.length - 1
     const inserted = `@${suggestion.label} `
-    picked.current.set(suggestion.label, suggestion.id)
+    service.workspaces.drafts.mention({
+      workspace,
+      channelUrl: channel.url,
+      label: suggestion.label,
+      id: suggestion.id,
+    })
     setContent(content.slice(0, start) + inserted + content.slice(caret))
 
     const next = start + inserted.length
@@ -97,14 +102,13 @@ export function useMentionPicker(
 
   /** The message to send: picked labels become `@<identifier>` */
   const toMessage = (draft: string) => {
+    const mentions = workspace.doc().drafts?.[channel.url]?.mentions ?? {}
     let message = draft
-    for (const [label, id] of picked.current) {
+    for (const [label, id] of Object.entries(mentions)) {
       message = message.split(`@${label}`).join(`@${id}`)
     }
     return message
   }
-
-  const clear = () => picked.current.clear()
 
   const trackCaret = (e: React.SyntheticEvent<HTMLTextAreaElement>) =>
     setCaret(e.currentTarget.selectionStart)
@@ -138,5 +142,5 @@ export function useMentionPicker(
     </ul>
   )
 
-  return { list, onKeyDown, toMessage, clear, trackCaret }
+  return { list, onKeyDown, toMessage, trackCaret }
 }

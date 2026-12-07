@@ -1,9 +1,9 @@
-import React, { Fragment, useId, useState } from "react"
+import React, { Fragment, useId } from "react"
 import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
 import { flushSync } from "react-dom"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
-import { Power, usePower, useDocHandle } from "zerno-react"
+import { Power, usePower, useDocHandle, useDocText } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -43,16 +43,21 @@ export interface ChannelInputProps {
 }
 
 export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
-  const { service, account } = useAppContext()
-  const [content, setContent] = useState("")
+  const { service, workspace, account } = useAppContext()
   const myPower = usePower(selectedChannelUrl)
   const {
     startEditing,
+    replyToId,
     replyingTo,
     stopReplying,
     composerRef,
     lastOwnMessageIdRef,
   } = useMessageEditing()
+  const [content, setContent] = useDocText(
+    workspace,
+    ["drafts", selectedChannelUrl, "content"],
+    composerRef
+  )
   const isTouch = useIsTouch()
 
   const formId = useId()
@@ -79,7 +84,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
         channel,
         author: account,
         content: mentionPicker.toMessage(content.trim()),
-        replyTo: replyingTo?.id,
+        replyTo: replyToId,
         after: clock,
       })
     } catch (e) {
@@ -88,9 +93,10 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
       return
     }
 
-    setContent("")
-    mentionPicker.clear()
-    stopReplying()
+    service.workspaces.drafts.clear({
+      workspace,
+      channelUrl: selectedChannelUrl,
+    })
   }
 
   // Goes in at the caret, which then moves past it for the next one
@@ -111,7 +117,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (mentionPicker.onKeyDown(e)) return
 
-    if (e.key === "Escape" && replyingTo) {
+    if (e.key === "Escape" && replyToId !== undefined) {
       e.preventDefault()
       stopReplying()
       return
@@ -163,18 +169,26 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
       >
         <div className="absolute inset-x-0 bottom-full mb-1 grid gap-1">
           {mentionPicker.list}
-          {replyingTo && (
+          {replyingTo !== undefined && (
             <div className="flex items-center gap-2 rounded-lg border bg-popover px-3 py-1.5 text-xs text-muted-foreground">
               <ReplyIcon className="size-3.5 shrink-0" />
-              <span className="shrink-0">
-                Replying to{" "}
-                <span className="font-medium text-foreground">
-                  <ContactLabel id={replyingTo.author} />
+              {replyingTo ? (
+                <>
+                  <span className="shrink-0">
+                    Replying to{" "}
+                    <span className="font-medium text-foreground">
+                      <ContactLabel id={replyingTo.author} />
+                    </span>
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <MentionLabels content={replyingTo.content.val} />
+                  </span>
+                </>
+              ) : (
+                <span className="min-w-0 flex-1 truncate">
+                  Replying to an older message
                 </span>
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                <MentionLabels content={replyingTo.content.val} />
-              </span>
+              )}
               <Button
                 type="button"
                 variant="ghost"
