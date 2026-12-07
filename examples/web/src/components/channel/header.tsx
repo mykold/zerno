@@ -1,10 +1,5 @@
 import { HashIcon, UsersIcon } from "lucide-react"
-import {
-  useDocument,
-  useMembers,
-  type AutomergeUrl,
-  type Group,
-} from "zerno-react"
+import { useGroupMembers } from "zerno-react"
 
 import { EmojiText } from "@/components/emoji"
 import { Badge } from "@/components/ui/badge"
@@ -18,31 +13,29 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Identifier, IdentifierAvatar } from "@/components/identifier"
 import { ChannelSearch } from "@/components/channel/search"
+import { useAppContext } from "@/app-context"
 import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
 
 export interface ChannelHeaderProps {
-  url: AutomergeUrl
   channel: ZernoChannel
 }
 
-export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
-  const members = useMembers(channel.groupUrl)
-
-  // The owner is whoever added the channel to its group
-  const [group] = useDocument<Group>(channel.groupUrl, { suspense: false })
-  const owner = group?.documents.find((doc) => doc.id === url)?.author
+export function ChannelHeader({ channel }: ChannelHeaderProps) {
+  const { account } = useAppContext()
+  const members = useGroupMembers(channel.groupUrl)
+  const owner = channel.owner
 
   const sortedMembers = useMemo(
     () =>
       [...members].sort(
         (a, b) =>
-          Number(b.isSelf) - Number(a.isSelf) ||
+          Number(b.id === account) - Number(a.id === account) ||
           Number(b.id === owner) - Number(a.id === owner) ||
-          b.access.level - a.access.level ||
+          b.power.level - a.power.level ||
           a.id.localeCompare(b.id)
       ),
-    [members, owner]
+    [members, owner, account]
   )
 
   return (
@@ -85,7 +78,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
                   <IdentifierAvatar id={member.id} className="size-6" />
                   <span className="flex min-w-0 flex-1 gap-1 text-sm font-normal">
                     <Identifier id={member.id} className="min-w-0" />
-                    {member.isSelf && (
+                    {member.id === account && (
                       <span className="text-muted-foreground">(you)</span>
                     )}
                   </span>
@@ -93,7 +86,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
                     <Badge variant="secondary">owner</Badge>
                   )}
                   <Badge variant="outline">
-                    {member.access.toString().toLowerCase()}
+                    {member.power.toString().toLowerCase()}
                   </Badge>
                 </div>
               )

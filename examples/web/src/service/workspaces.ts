@@ -1,9 +1,8 @@
 import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
 import { Power, accountId, decodeContactCard } from "zerno-core"
-import type { ContactCard, Zerno } from "zerno-core"
+import type { Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
-import type { PhonebookService } from "./phonebook.js"
 
 export interface ZernoWorkspace {
   account: string /* Identifier hex */
@@ -28,11 +27,9 @@ export interface ZernoContact {
 
 export class WorkspaceService {
   private readonly zerno: Zerno
-  private readonly phonebooks: PhonebookService
 
-  constructor(zerno: Zerno, phonebooks: PhonebookService) {
+  constructor(zerno: Zerno) {
     this.zerno = zerno
-    this.phonebooks = phonebooks
   }
 
   async openChannel(args: {
@@ -120,6 +117,11 @@ export class WorkspaceService {
     return undefined
   }
 
+  async accountCode(workspace: DocHandle<ZernoWorkspace>): Promise<string> {
+    const account = await this.zerno.accounts.find(workspace.doc().account)
+    return await this.zerno.accounts.code(account)
+  }
+
   async linkDevice(args: {
     workspace: DocHandle<ZernoWorkspace>
     code: string
@@ -179,42 +181,24 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     name: string
   }): Promise<DocHandle<ZernoChannel>> {
-    // Create phonebook
-    const phonebook = await this.phonebooks.create()
-
-    // Add current user contact card to the phonebook
-    const contactCard = this.zerno.identity.contactCard()
-    await this.phonebooks.add({
-      phonebookId: phonebook.url,
-      contactCard,
-    })
+    const owner = args.workspace.doc().account
+    const account = await this.zerno.accounts.find(owner)
 
     // Create the group and join it as admin, so the creator can manage it
     // the same way as the other admins and shows up in the member list
     const group = await this.zerno.groups.create()
     await this.zerno.groups.grant({
       group,
-      member: contactCard,
+      member: account,
       power: Power.admin(),
     })
 
-    // Grant the group power over the phonebook, so every current and future
-    // member of the group can resolve contact cards (and add their own)
-    await this.zerno.groups.addDocument({
-      group,
-      id: phonebook.url,
-      power: Power.edit(),
-    })
-
-    // Create the channel document
     const channel = await this.zerno.documents.create<ZernoChannel>({
       name: args.name,
       groupUrl: group.url,
-      phonebookId: phonebook.url,
+      owner,
       messages: {},
     })
-
-    // Grant the group power over the channel document
     await this.zerno.groups.addDocument({
       group,
       id: channel.url,
@@ -224,9 +208,7 @@ export class WorkspaceService {
     // Flush capability grants immediately so peers get decryption keys ASAP.
     this.zerno.syncKeyhive()
 
-    // Add the channel to the workspace
     args.workspace.change((d) => d.channels.push(channel.url))
-
     return channel
   }
 
@@ -249,21 +231,17 @@ export class WorkspaceService {
 
   async grantChannel(args: {
     channel: DocHandle<ZernoChannel>
-    contactCard: ContactCard
+    code: string
     power: Power
   }) {
-    const phonebookId = args.channel.doc().phonebookId
-    await this.phonebooks.add({
-      phonebookId,
-      contactCard: args.contactCard,
-    })
+    const account = await this.zerno.accounts.receive(args.code.trim())
 
     // Membership in the group grants power over all of the channel's
     // documents, including the ones created later
     const group = await this.zerno.groups.find(args.channel.doc().groupUrl)
     await this.zerno.groups.grant({
       group,
-      member: args.contactCard,
+      member: account,
       power: args.power,
     })
 

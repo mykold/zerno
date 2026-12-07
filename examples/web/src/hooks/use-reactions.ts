@@ -5,18 +5,18 @@ import type { ZernoMessageList } from "@/service"
 
 export interface Reaction {
   emoji: string
-  authors: string[] /* Identifier */
+  authors: string[] /* Account id */
 }
 
 /** Reactions from every message list, by message id */
 export function useReactions(
   messageLists: DocMap<ZernoMessageList>,
-  authors: Record<string /* Identifier */, AutomergeUrl /* ZernoMessageList */>
+  heads: Record<string /* Device Identifier */, AutomergeUrl /* ZernoMessageList */>
 ): Map<string, Reaction[]> {
   return useMemo(() => {
     const reactions = new Map<string, Reaction[]>()
 
-    for (const [author, url] of Object.entries(authors)) {
+    for (const url of Object.values(heads)) {
       const list = messageLists.get(url)
       if (!list) continue
 
@@ -25,12 +25,14 @@ export function useReactions(
         reactions.set(id, forMessage)
         for (const emoji of emojis) {
           const reaction = forMessage.find((r) => r.emoji === emoji)
-          if (reaction) reaction.authors.push(author)
-          else forMessage.push({ emoji, authors: [author] })
+          if (!reaction) forMessage.push({ emoji, authors: [list.author] })
+          else if (!reaction.authors.includes(list.author)) {
+            reaction.authors.push(list.author)
+          }
         }
       }
     }
 
     return reactions
-  }, [messageLists, authors])
+  }, [messageLists, heads])
 }

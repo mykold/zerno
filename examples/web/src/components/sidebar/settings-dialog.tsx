@@ -554,8 +554,7 @@ const DEVICE_ICONS: Record<ZernoDevice["kind"], LucideIcon> = {
 }
 
 function DevicesSection() {
-  const { workspace, service } = useAppContext()
-  const account = useDocSelector(workspace, (d) => d.account)
+  const { workspace, account, service } = useAppContext()
   const devices = useDevices(account)
   const records = useDocSelector(workspace, (d) => d.devices)
   const [me] = useState(() => service.zerno.identity.id("string"))

@@ -10,6 +10,7 @@ export {
   useDocHandles,
   useDevices,
   useDocSelector,
+  useGroupMembers,
   useGroupReconcile,
   useMembers,
   usePower,

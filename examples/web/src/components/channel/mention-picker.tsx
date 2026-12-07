@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import type { DocHandle } from "@automerge/automerge-repo/slim"
-import { useDocSelector, useMembers } from "zerno-react"
+import { useDocSelector, useGroupMembers } from "zerno-react"
 
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { useAppContext } from "@/app-context"
@@ -28,9 +28,8 @@ export function useMentionPicker(
   setContent: (content: string) => void,
   textarea: React.RefObject<HTMLTextAreaElement | null>
 ) {
-  const { workspace, service } = useAppContext()
-  const [myId] = useState(() => service.zerno.identity.id("string"))
-  const members = useMembers(channel.doc().groupUrl)
+  const { workspace, account: myId } = useAppContext()
+  const members = useGroupMembers(channel.doc().groupUrl)
   const contacts = useDocSelector(workspace, (d) => d.contacts)
 
   const [caret, setCaret] = useState(0)

@@ -27,12 +27,7 @@ import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
-import {
-  Service,
-  ChannelService,
-  PhonebookService,
-  WorkspaceService,
-} from "./service"
+import { Service, ChannelService, WorkspaceService } from "./service"
 import { ZernoProvider } from "zerno-react"
 import { TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -195,10 +190,9 @@ async function main() {
 
   const zerno = new Zerno({ repo, hive })
 
-  const phonebooks = new PhonebookService(zerno)
-  const workspaces = new WorkspaceService(zerno, phonebooks)
+  const workspaces = new WorkspaceService(zerno)
   const channels = new ChannelService(zerno)
-  const service = new Service(zerno, workspaces, channels, phonebooks)
+  const service = new Service(zerno, workspaces, channels)
 
   root.render(
     <StrictMode>

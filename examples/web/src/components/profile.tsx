@@ -3,13 +3,7 @@ import { Link } from "react-router"
 import { CopyIcon, HashIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import {
-  ContactCard,
-  encodeContactCard,
-  useDocSelector,
-  useDocuments,
-  useMembers,
-} from "zerno-react"
+import { useDocSelector, useDocuments, useGroupMembers } from "zerno-react"
 
 import {
   Dialog,
@@ -43,19 +37,28 @@ import type { ZernoChannel, ZernoMessageList } from "@/service"
 import { formatDay, shrinkIdentifier } from "@/utilities"
 
 export function Profile({ id }: { id: string }) {
-  const { service } = useAppContext()
+  const { workspace, account, service } = useAppContext()
   const contact = useContact(id)
   const addressBook = useAddressBook()
 
-  const [isSelf] = useState(() => service.zerno.identity.id("string") === id)
-  const [cardJson] = useState(() =>
-    isSelf ? service.zerno.identity.contactCard().toJson() : undefined
-  )
-  const card = cardJson ?? addressBook.get(id)
+  const isSelf = account === id
+  const code = addressBook.get(id)
 
   const copy = async (text: string, what: string) => {
     await navigator.clipboard.writeText(text)
     toast.success(`${what} copied to clipboard`)
+  }
+
+  const copyAccountCode = async () => {
+    try {
+      let text = code
+      if (isSelf) text = await service.workspaces.accountCode(workspace)
+      await copy(text!, "Account code")
+    } catch (e) {
+      toast.error("Could not copy account code", {
+        description: (e as Error).message,
+      })
+    }
   }
 
   return (
@@ -102,16 +105,9 @@ export function Profile({ id }: { id: string }) {
                     Copy name
                   </DropdownMenuItem>
                 )}
-                {card && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      copy(
-                        encodeContactCard(ContactCard.fromJson(card)),
-                        "Contact card"
-                      )
-                    }
-                  >
-                    Copy contact card
+                {(isSelf || code) && (
+                  <DropdownMenuItem onSelect={copyAccountCode}>
+                    Copy account code
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -268,7 +264,7 @@ function MutualChannel({
   lastMessageAt,
   id,
 }: MutualChannelProps) {
-  const members = useMembers(channel.groupUrl)
+  const members = useGroupMembers(channel.groupUrl)
 
   const member = members.find((member) => member.id === id)
   if (!member) return null
@@ -290,7 +286,7 @@ function MutualChannel({
             </span>
           )}
           <Badge variant="outline">
-            {member.access.toString().toLowerCase()}
+            {member.power.toString().toLowerCase()}
           </Badge>
         </Link>
       </DialogClose>

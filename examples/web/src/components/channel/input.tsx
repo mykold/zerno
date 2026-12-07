@@ -43,7 +43,7 @@ export interface ChannelInputProps {
 }
 
 export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
-  const { service } = useAppContext()
+  const { service, account } = useAppContext()
   const [content, setContent] = useState("")
   const myPower = usePower(selectedChannelUrl)
   const {
@@ -77,6 +77,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     try {
       await service.channels.sendMessage({
         channel,
+        author: account,
         content: mentionPicker.toMessage(content.trim()),
         replyTo: replyingTo?.id,
         after: clock,

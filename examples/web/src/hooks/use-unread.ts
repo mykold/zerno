@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { useDocSelector, useDocuments } from "zerno-react"
 
@@ -10,8 +10,7 @@ import type { ZernoChannel, ZernoMessageList } from "@/service"
 
 /** Messages from others newer than what this workspace has read of them */
 export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
-  const { workspace, service } = useAppContext()
-  const [myId] = useState(() => service.zerno.identity.id("string"))
+  const { workspace, account: myId } = useAppContext()
   const readUntil = useDocSelector(workspace, (d) => d.lastRead[url])
 
   // ponytail: decrypts every channel's lists at startup; keep a count per
