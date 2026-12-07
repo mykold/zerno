@@ -1,0 +1,23 @@
+import { toast } from "sonner"
+
+// sw.js takes over as soon as a new build is installed, but this page keeps
+// running the old one until it reloads
+export async function registerServiceWorker() {
+  const hadController = Boolean(navigator.serviceWorker.controller)
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) return
+    toast("New version available", {
+      id: "update",
+      duration: Infinity,
+      action: { label: "Reload", onClick: () => location.reload() },
+    })
+  })
+
+  const registration = await navigator.serviceWorker.register("/sw.js")
+
+  // An installed app is rarely reloaded, so the browser seldom checks sw.js
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return
+    registration.update().catch(console.error)
+  })
+}

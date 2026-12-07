@@ -70,8 +70,10 @@ import { useAppContext } from "@/app-context"
 import type { ZernoDevice } from "@/service"
 import { formatDate, shrinkIdentifier } from "@/utilities"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { useInstall } from "@/hooks/use-install"
 import { BuildVersion } from "@/components/build-version"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
+import { InstallItem } from "@/components/install-item"
 import {
   changeSettings,
   defaultSettings,
@@ -184,6 +186,7 @@ export function SettingsDialog() {
 function SettingsForm() {
   const { account } = useAppContext()
   const devices = useDevices(account)
+  const install = useInstall()
   const [form, setForm] = useState(() => toForm(settings))
   const [errors, setErrors] = useState<FormErrors>({})
 
@@ -231,6 +234,10 @@ function SettingsForm() {
 
       <ScrollArea className="min-h-0">
         <div className="flex flex-col gap-1 px-2 pb-2">
+          {install && (
+            <InstallItem install={install} variant="muted" className="mb-1" />
+          )}
+
           <Item size="xs" className="border-0 px-2">
             <ItemContent className="min-w-0">
               <ItemTitle>
