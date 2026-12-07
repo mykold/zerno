@@ -4,6 +4,7 @@ import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { QrCode } from "@/components/qr-code"
 import { useLinkedCode } from "@/hooks/use-linked-code"
 import { useLinkedWorkspace } from "@/hooks/use-linked-workspace"
 import { deviceLink } from "@/lib/device-link"
@@ -123,9 +124,9 @@ function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
 
   return (
     <>
+      <QrCode value={link} label="Device link" className="w-full" />
       <p className="text-center text-sm text-muted-foreground">
-        Open this link on a device where your account is, or paste it there in
-        Settings, then Devices
+        Scan this code with the camera of a device where your account is
       </p>
       <div className="flex gap-2">
         <Button variant="outline" className="flex-1" onClick={copy}>
@@ -139,6 +140,10 @@ function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
           </Button>
         )}
       </div>
+      <p className="text-center text-sm text-muted-foreground">
+        No camera? Send it the link and open it there, or paste it in Settings,
+        then Devices
+      </p>
       <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2Icon className="size-4 animate-spin" />
         Waiting for your other device
