@@ -36,6 +36,7 @@ import { AppSkeleton } from "@/components/app-skeleton.tsx"
 import { Onboarding, OnboardingSkeleton } from "@/components/onboarding.tsx"
 import { ErrorBoundary } from "@/components/error-boundary.tsx"
 import { BuildVersion } from "@/components/build-version.tsx"
+import { DeleteDataDialog } from "@/components/delete-data-dialog.tsx"
 
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
@@ -143,7 +144,12 @@ function StartupError({
         {message}
       </p>
       <BuildVersion />
-      <Button onClick={onReset}>{resetLabel}</Button>
+      <div className="flex gap-2">
+        <Button onClick={onReset}>{resetLabel}</Button>
+        <DeleteDataDialog about="Your account stays only if another device is linked to it.">
+          <Button variant="ghost">Delete all data</Button>
+        </DeleteDataDialog>
+      </div>
     </div>
   )
 }

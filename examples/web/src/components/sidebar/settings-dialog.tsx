@@ -21,7 +21,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -71,8 +70,8 @@ import { useAppContext } from "@/app-context"
 import type { ZernoDevice } from "@/service"
 import { formatDate, shrinkIdentifier } from "@/utilities"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
-import { requestStorageDeletion } from "@/storage"
 import { BuildVersion } from "@/components/build-version"
+import { DeleteDataDialog } from "@/components/delete-data-dialog"
 import {
   changeSettings,
   defaultSettings,
@@ -183,8 +182,14 @@ export function SettingsDialog() {
 // MARK: SettingsForm
 
 function SettingsForm() {
+  const { account } = useAppContext()
+  const devices = useDevices(account)
   const [form, setForm] = useState(() => toForm(settings))
   const [errors, setErrors] = useState<FormErrors>({})
+
+  let deleteAbout =
+    "This is the only device of your account, so the account is deleted too. Link another device first to keep it."
+  if (devices.length > 1) deleteAbout = "Your other devices keep the account."
 
   const update = (changes: Partial<Form>) => {
     setForm({ ...form, ...changes })
@@ -292,7 +297,11 @@ function SettingsForm() {
               <ItemTitle>Delete all data</ItemTitle>
             </ItemContent>
             <ItemActions>
-              <DeleteDataDialog />
+              <DeleteDataDialog about={deleteAbout}>
+                <Button variant="destructive" size="sm">
+                  Delete
+                </Button>
+              </DeleteDataDialog>
             </ItemActions>
           </Item>
         </div>
@@ -777,43 +786,5 @@ function DeviceEditor({ device, onCancel, onSave }: DeviceEditorProps) {
         </Button>
       </div>
     </div>
-  )
-}
-
-// MARK: DeleteDataDialog
-
-function DeleteDataDialog() {
-  const { account } = useAppContext()
-  const devices = useDevices(account)
-
-  let about =
-    "This is the only device of your account, so the account is deleted too. Link another device first to keep it."
-  if (devices.length > 1) about = "Your other devices keep the account."
-
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="destructive" size="sm">
-          Delete
-        </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Delete all data?</DialogTitle>
-          <DialogDescription>
-            Everything stored on this device is deleted for good and cannot be
-            recovered. {about}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button variant="destructive" onClick={requestStorageDeletion}>
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
