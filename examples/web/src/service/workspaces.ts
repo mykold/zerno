@@ -3,6 +3,7 @@ import { Power, accountId, decodeContactCard } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
+import { DraftService, type ZernoDraft } from "./drafts.js"
 
 export interface ZernoWorkspace {
   account: string /* Identifier hex */
@@ -11,6 +12,7 @@ export interface ZernoWorkspace {
   contacts: Record<string /* Identifier */, ZernoContact>
   lastRead: Record<AutomergeUrl, Record<string /* Identifier */, number>>
   devices: Record<string /* Device Identifier */, ZernoDevice>
+  drafts: Record<AutomergeUrl /* channel */, ZernoDraft>
 }
 
 export interface ZernoDevice {
@@ -27,6 +29,7 @@ export interface ZernoContact {
 
 export class WorkspaceService {
   private readonly zerno: Zerno
+  public readonly drafts = new DraftService()
 
   constructor(zerno: Zerno) {
     this.zerno = zerno
@@ -88,6 +91,7 @@ export class WorkspaceService {
       contacts: {},
       devices: {},
       lastRead: {},
+      drafts: {},
     })
     await this.zerno.power.grant({
       id: workspace.url,
