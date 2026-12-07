@@ -1,3 +1,4 @@
+import { execSync } from "child_process"
 import { createHash } from "crypto"
 import { existsSync, readdirSync, readFileSync } from "fs"
 import path from "path"
@@ -78,6 +79,17 @@ function twemoji(): Plugin {
   }
 }
 
+function git(args: string) {
+  return execSync(`git ${args}`, { encoding: "utf8" }).trim()
+}
+
+// Uncommitted changes mean the build is not what its commit says
+function buildVersion() {
+  let version = git("rev-parse --short HEAD")
+  if (git("status --porcelain --untracked-files=no")) version += "-dirty"
+  return version
+}
+
 const ENVIRONMENTS = ["production", "development"]
 
 // https://vite.dev/config/
@@ -90,6 +102,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), twemoji(), serviceWorker()],
     define: {
       "import.meta.env.ENVIRONMENT": JSON.stringify(mode),
+      "import.meta.env.BUILD_VERSION": JSON.stringify(buildVersion()),
+      "import.meta.env.BUILD_DATE": JSON.stringify(Date.now()),
     },
     resolve: {
       alias: [

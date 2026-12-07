@@ -35,6 +35,7 @@ import { AppRouter } from "./app-router.tsx"
 import { AppSkeleton } from "@/components/app-skeleton.tsx"
 import { Onboarding, OnboardingSkeleton } from "@/components/onboarding.tsx"
 import { ErrorBoundary } from "@/components/error-boundary.tsx"
+import { BuildVersion } from "@/components/build-version.tsx"
 
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
@@ -141,6 +142,7 @@ function StartupError({
       <p className="max-w-md text-sm break-words text-muted-foreground">
         {message}
       </p>
+      <BuildVersion />
       <Button onClick={onReset}>{resetLabel}</Button>
     </div>
   )

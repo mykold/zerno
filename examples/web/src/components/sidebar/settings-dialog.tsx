@@ -72,6 +72,7 @@ import type { ZernoDevice } from "@/service"
 import { formatDate, shrinkIdentifier } from "@/utilities"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
 import { requestStorageDeletion } from "@/storage"
+import { BuildVersion } from "@/components/build-version"
 import {
   changeSettings,
   defaultSettings,
@@ -297,7 +298,8 @@ function SettingsForm() {
         </div>
       </ScrollArea>
 
-      <DialogFooter className="flex-row justify-end p-4 pt-2">
+      <DialogFooter className="flex-row items-center justify-end p-4 pt-2">
+        <BuildVersion className="mr-auto" />
         <DialogClose asChild>
           <Button variant="outline">Cancel</Button>
         </DialogClose>
