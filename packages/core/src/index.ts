@@ -4,6 +4,7 @@ export type { ZernoOptions } from "./zerno.js";
 export { DocumentService } from "./document.js";
 export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
+export { AccountService, accountId } from "./accounts.js";
 
 export {
   IdentityService,
@@ -12,6 +13,7 @@ export {
 } from "./identity.js";
 
 export type { Group, GroupMember } from "./groups.js";
+export type { Account } from "./accounts.js";
 
 export type {
   AutomergeUrl,

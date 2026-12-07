@@ -1,15 +1,22 @@
 import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
-import { Power } from "zerno-core"
-import type { ContactCard, Zerno } from "zerno-core"
+import { Power, accountId, decodeContactCard } from "zerno-core"
+import type { Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
-import type { PhonebookService } from "./phonebook.js"
 
 export interface ZernoWorkspace {
+  account: string /* Identifier hex */
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
   contacts: Record<string /* Identifier */, ZernoContact>
   lastRead: Record<AutomergeUrl, Record<string /* Identifier */, number>>
+  devices: Record<string /* Device Identifier */, ZernoDevice>
+}
+
+export interface ZernoDevice {
+  kind: "phone" | "tablet" | "desktop"
+  name: string
+  added: number /* ms */
 }
 
 // What you know about someone, only you see it
@@ -20,11 +27,9 @@ export interface ZernoContact {
 
 export class WorkspaceService {
   private readonly zerno: Zerno
-  private readonly phonebooks: PhonebookService
 
-  constructor(zerno: Zerno, phonebooks: PhonebookService) {
+  constructor(zerno: Zerno) {
     this.zerno = zerno
-    this.phonebooks = phonebooks
   }
 
   async openChannel(args: {
@@ -76,10 +81,91 @@ export class WorkspaceService {
   }
 
   async create(): Promise<DocHandle<ZernoWorkspace>> {
-    return await this.zerno.documents.create<ZernoWorkspace>({
+    const account = await this.zerno.accounts.create()
+    const workspace = await this.zerno.documents.create<ZernoWorkspace>({
+      account: accountId(account),
       channels: [],
       contacts: {},
+      devices: {},
       lastRead: {},
+    })
+    await this.zerno.power.grant({
+      id: workspace.url,
+      member: account,
+      power: Power.edit(),
+    })
+    this.zerno.syncKeyhive()
+    return workspace
+  }
+
+  async findLinked(
+    checked: Set<AutomergeUrl>
+  ): Promise<AutomergeUrl | undefined> {
+    for (const url of await this.zerno.accounts.reachable()) {
+      if (checked.has(url)) continue
+      const handle = await this.zerno.documents
+        .find<Partial<ZernoWorkspace>>(url, {
+          signal: AbortSignal.timeout(10_000),
+        })
+        .catch(() => undefined)
+      if (!handle) continue
+
+      checked.add(url)
+      const doc = handle.doc()
+      if (doc.account && doc.channels) return url
+    }
+    return undefined
+  }
+
+  async accountCode(workspace: DocHandle<ZernoWorkspace>): Promise<string> {
+    const account = await this.zerno.accounts.find(workspace.doc().account)
+    return await this.zerno.accounts.code(account)
+  }
+
+  async linkDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    code: string
+  }): Promise<void> {
+    const account = await this.zerno.accounts.find(args.workspace.doc().account)
+    await this.zerno.accounts.link({
+      account,
+      contactCard: decodeContactCard(args.code.trim()),
+    })
+  }
+
+  async unlinkDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    device: string
+  }): Promise<void> {
+    const account = await this.zerno.accounts.find(args.workspace.doc().account)
+    await this.zerno.accounts.unlink({ account, device: args.device })
+    args.workspace.change((d) => delete d.devices[args.device])
+  }
+
+  rememberDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    kind: ZernoDevice["kind"]
+    name: string
+  }): void {
+    const id = this.zerno.identity.id("string")
+    if (args.workspace.doc().devices[id]) return
+    args.workspace.change((d) => {
+      d.devices[id] = { kind: args.kind, name: args.name, added: Date.now() }
+    })
+  }
+
+  editDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    id: string
+    kind: ZernoDevice["kind"]
+    name: string
+  }): void {
+    const name = args.name.trim()
+    if (!name) throw new Error("Device name cannot be empty")
+    args.workspace.change((d) => {
+      const device = d.devices[args.id]
+      device.kind = args.kind
+      device.name = name
     })
   }
 
@@ -95,42 +181,24 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     name: string
   }): Promise<DocHandle<ZernoChannel>> {
-    // Create phonebook
-    const phonebook = await this.phonebooks.create()
-
-    // Add current user contact card to the phonebook
-    const contactCard = this.zerno.identity.contactCard()
-    await this.phonebooks.add({
-      phonebookId: phonebook.url,
-      contactCard,
-    })
+    const owner = args.workspace.doc().account
+    const account = await this.zerno.accounts.find(owner)
 
     // Create the group and join it as admin, so the creator can manage it
     // the same way as the other admins and shows up in the member list
     const group = await this.zerno.groups.create()
     await this.zerno.groups.grant({
       group,
-      contactCard,
+      member: account,
       power: Power.admin(),
     })
 
-    // Grant the group power over the phonebook, so every current and future
-    // member of the group can resolve contact cards (and add their own)
-    await this.zerno.groups.addDocument({
-      group,
-      id: phonebook.url,
-      power: Power.edit(),
-    })
-
-    // Create the channel document
     const channel = await this.zerno.documents.create<ZernoChannel>({
       name: args.name,
       groupUrl: group.url,
-      phonebookId: phonebook.url,
+      owner,
       messages: {},
     })
-
-    // Grant the group power over the channel document
     await this.zerno.groups.addDocument({
       group,
       id: channel.url,
@@ -140,9 +208,7 @@ export class WorkspaceService {
     // Flush capability grants immediately so peers get decryption keys ASAP.
     this.zerno.syncKeyhive()
 
-    // Add the channel to the workspace
     args.workspace.change((d) => d.channels.push(channel.url))
-
     return channel
   }
 
@@ -165,21 +231,17 @@ export class WorkspaceService {
 
   async grantChannel(args: {
     channel: DocHandle<ZernoChannel>
-    contactCard: ContactCard
+    code: string
     power: Power
   }) {
-    const phonebookId = args.channel.doc().phonebookId
-    await this.phonebooks.add({
-      phonebookId,
-      contactCard: args.contactCard,
-    })
+    const account = await this.zerno.accounts.receive(args.code.trim())
 
     // Membership in the group grants power over all of the channel's
     // documents, including the ones created later
     const group = await this.zerno.groups.find(args.channel.doc().groupUrl)
     await this.zerno.groups.grant({
       group,
-      contactCard: args.contactCard,
+      member: account,
       power: args.power,
     })
 

@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, useEffect, useState } from "react"
+import { StrictMode, Suspense, useCallback, useState } from "react"
 import { createRoot } from "react-dom/client"
 
 import "@automerge/automerge-subduction"
@@ -27,21 +27,18 @@ import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
-import {
-  Service,
-  ChannelService,
-  PhonebookService,
-  WorkspaceService,
-} from "./service"
+import { Service, ChannelService, WorkspaceService } from "./service"
 import { ZernoProvider } from "zerno-react"
 import { TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
 import { AppSkeleton } from "@/components/app-skeleton.tsx"
+import { Onboarding, OnboardingSkeleton } from "@/components/onboarding.tsx"
 import { ErrorBoundary } from "@/components/error-boundary.tsx"
 
 const KEYHIVE_STORAGE_KEY = "keyhive"
 const REPO_STORAGE_KEY = "repo"
+const WORKSPACE_STORAGE_KEY = "zerno-web.workspace-url"
 
 // Started on import, so both download and compile while storage is cleaned up
 const wasmReady = Promise.all([
@@ -90,18 +87,28 @@ export function AppProvider({
     () => localStorage.getItem(storageKey) as AutomergeUrl | null
   )
 
-  useEffect(() => {
-    if (workspaceUrl) return
+  const openWorkspace = useCallback(
+    (url: AutomergeUrl) => {
+      localStorage.setItem(storageKey, url)
+      setWorkspaceUrl(url)
+    },
+    [storageKey]
+  )
 
-    async function createWorkspace() {
-      const handle = await service.workspaces.create()
-      localStorage.setItem(storageKey, handle.url)
-      setWorkspaceUrl(handle.url)
-    }
-    createWorkspace().catch(console.error)
-  }, [service, storageKey, workspaceUrl])
+  const createAccount = async () => {
+    const handle = await service.workspaces.create()
+    openWorkspace(handle.url)
+  }
 
-  if (!workspaceUrl) return <AppSkeleton />
+  if (!workspaceUrl) {
+    return (
+      <Onboarding
+        service={service}
+        onCreate={createAccount}
+        onLinked={openWorkspace}
+      />
+    )
+  }
   return (
     <AppContextProvider workspaceUrl={workspaceUrl} service={service}>
       {children}
@@ -141,9 +148,11 @@ function StartupError({
 
 async function main() {
   const root = createRoot(document.getElementById("root")!)
+  let skeleton = <OnboardingSkeleton />
+  if (localStorage.getItem(WORKSPACE_STORAGE_KEY)) skeleton = <AppSkeleton />
   root.render(
     <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-      <AppSkeleton />
+      {skeleton}
     </ThemeProvider>
   )
 
@@ -181,10 +190,9 @@ async function main() {
 
   const zerno = new Zerno({ repo, hive })
 
-  const phonebooks = new PhonebookService(zerno)
-  const workspaces = new WorkspaceService(zerno, phonebooks)
+  const workspaces = new WorkspaceService(zerno)
   const channels = new ChannelService(zerno)
-  const service = new Service(zerno, workspaces, channels, phonebooks)
+  const service = new Service(zerno, workspaces, channels)
 
   root.render(
     <StrictMode>
@@ -206,7 +214,7 @@ async function main() {
               >
                 <AppProvider
                   service={service}
-                  storageKey="zerno-web.workspace-url"
+                  storageKey={WORKSPACE_STORAGE_KEY}
                 >
                   <AppRouter />
                 </AppProvider>

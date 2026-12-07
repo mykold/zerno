@@ -1,10 +1,15 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import {
   ChevronRightIcon,
+  MonitorIcon,
   PlusIcon,
   RotateCcwIcon,
   SettingsIcon,
+  SmartphoneIcon,
+  TabletIcon,
   Trash2Icon,
+  type LucideIcon,
 } from "lucide-react"
 import {
   ContactCard,
@@ -34,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Collapsible,
   CollapsibleContent,
@@ -59,6 +65,11 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { useDevices, useDocSelector } from "zerno-react"
+import { toast } from "sonner"
+import { useAppContext } from "@/app-context"
+import type { ZernoDevice } from "@/service"
+import { formatDate, shrinkIdentifier } from "@/utilities"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
 import { requestStorageDeletion } from "@/storage"
 import {
@@ -155,6 +166,12 @@ export function SettingsDialog() {
       <DialogContent
         aria-describedby={undefined}
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 sm:max-w-lg"
+        onEscapeKeyDown={(e) => {
+          // Escape in an inline editor cancels the edit, not the dialog
+          if ((e.target as Element).closest("[data-inline-editor]")) {
+            e.preventDefault()
+          }
+        }}
       >
         <SettingsForm />
       </DialogContent>
@@ -226,6 +243,8 @@ function SettingsForm() {
             </ItemActions>
           </Item>
 
+          <DevicesSection />
+
           <RelaySection form={form} errors={errors} onChange={update} />
 
           <Section title="Developer">
@@ -283,7 +302,7 @@ function SettingsForm() {
           <Button variant="outline">Cancel</Button>
         </DialogClose>
         <Button onClick={save} disabled={!dirty}>
-          Save & reload
+          Save and reload
         </Button>
       </DialogFooter>
     </>
@@ -299,7 +318,7 @@ interface SectionProps {
   children: React.ReactNode
 }
 
-function Section({ title, value, forceOpen, children }: SectionProps) {
+function Section({ title, value, forceOpen = false, children }: SectionProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -520,9 +539,255 @@ function IdentityField({ value, error, onChange }: IdentityFieldProps) {
   )
 }
 
+// MARK: DevicesSection
+
+const DEVICE_KINDS: [ZernoDevice["kind"], string, LucideIcon][] = [
+  ["phone", "Phone", SmartphoneIcon],
+  ["tablet", "Tablet", TabletIcon],
+  ["desktop", "Desktop", MonitorIcon],
+]
+
+const DEVICE_ICONS: Record<ZernoDevice["kind"], LucideIcon> = {
+  phone: SmartphoneIcon,
+  tablet: TabletIcon,
+  desktop: MonitorIcon,
+}
+
+function DevicesSection() {
+  const { workspace, account, service } = useAppContext()
+  const devices = useDevices(account)
+  const records = useDocSelector(workspace, (d) => d.devices)
+  const [me] = useState(() => service.zerno.identity.id("string"))
+  const [code, setCode] = useState("")
+  const [isLinking, setIsLinking] = useState(false)
+  const [editing, setEditing] = useState<string>()
+  const rows = useRef(new Map<string, HTMLButtonElement>())
+
+  const link = async () => {
+    if (!code.trim()) {
+      toast.error("Paste a device code")
+      return
+    }
+    setIsLinking(true)
+    try {
+      await service.workspaces.linkDevice({ workspace, code })
+      setCode("")
+      toast.success("Device linked")
+    } catch (e) {
+      toast.error("Could not link device", {
+        description: (e as Error).message,
+      })
+    }
+    setIsLinking(false)
+  }
+
+  const unlink = async (device: string) => {
+    try {
+      await service.workspaces.unlinkDevice({ workspace, device })
+      toast.success("Device removed")
+    } catch (e) {
+      toast.error("Could not remove device", {
+        description: (e as Error).message,
+      })
+    }
+  }
+
+  const stopEditing = (id: string) => {
+    flushSync(() => setEditing(undefined))
+    rows.current.get(id)?.focus()
+  }
+
+  const save = (id: string, kind: ZernoDevice["kind"], name: string) => {
+    try {
+      service.workspaces.editDevice({ workspace, id, kind, name })
+    } catch (e) {
+      toast.error("Could not save device", {
+        description: (e as Error).message,
+      })
+      return
+    }
+    stopEditing(id)
+  }
+
+  return (
+    <Section title="Devices" value={devices.length || undefined}>
+      <div className="flex flex-col gap-1">
+        {devices.map((id) => {
+          const record = records[id]
+          if (record && editing === id) {
+            return (
+              <DeviceEditor
+                key={id}
+                device={record}
+                onCancel={() => stopEditing(id)}
+                onSave={(kind, name) => save(id, kind, name)}
+              />
+            )
+          }
+
+          let Icon = MonitorIcon
+          let name = shrinkIdentifier(id)
+          if (record) {
+            Icon = DEVICE_ICONS[record.kind]
+            name = record.name
+          }
+
+          return (
+            <div key={id} className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                ref={(button) => {
+                  if (button) rows.current.set(id, button)
+                  else rows.current.delete(id)
+                }}
+                disabled={!record}
+                aria-label={`Edit ${name}`}
+                onClick={() => setEditing(id)}
+                className="-mx-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+              >
+                <Icon className="size-4 shrink-0 text-muted-foreground" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm">{name}</span>
+                  {record && (
+                    <span className="truncate text-xs text-muted-foreground">
+                      Added {formatDate(record.added)}
+                    </span>
+                  )}
+                </span>
+              </button>
+              {id === me ? (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  This device
+                </span>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Remove ${name}`}
+                      onClick={() => unlink(id)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs">
+                    Remove device
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
+          )
+        })}
+        <InputGroup className="mt-1">
+          <InputGroupInput
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Paste a device code"
+            aria-label="Device code"
+            autoComplete="off"
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton size="xs" onClick={link} disabled={isLinking}>
+              Link
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </div>
+    </Section>
+  )
+}
+
+interface DeviceEditorProps {
+  device: ZernoDevice
+  onCancel: () => void
+  onSave: (kind: ZernoDevice["kind"], name: string) => void
+}
+
+function DeviceEditor({ device, onCancel, onSave }: DeviceEditorProps) {
+  const [kind, setKind] = useState(device.kind)
+  const [name, setName] = useState(device.name)
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      onCancel()
+      return
+    }
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return
+    e.preventDefault()
+    onSave(kind, name)
+  }
+
+  return (
+    <div
+      data-inline-editor
+      onKeyDown={handleKeyDown}
+      className="flex flex-col gap-1.5 py-1"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={kind}
+          onValueChange={(v) => v && setKind(v as ZernoDevice["kind"])}
+          aria-label="Device type"
+        >
+          {DEVICE_KINDS.map(([value, label, Icon]) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              aria-label={label}
+              className="text-muted-foreground data-[state=on]:text-foreground"
+            >
+              <Icon />
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="Device name"
+          autoComplete="off"
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          className="h-7 min-w-0 flex-1"
+        />
+      </div>
+      <div className="flex gap-3">
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-muted-foreground"
+          onClick={onCancel}
+        >
+          <span className="pointer-coarse:hidden">escape to </span>cancel
+        </Button>
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-muted-foreground"
+          onClick={() => onSave(kind, name)}
+          disabled={!name.trim()}
+        >
+          <span className="pointer-coarse:hidden">enter to </span>save
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 // MARK: DeleteDataDialog
 
 function DeleteDataDialog() {
+  const { account } = useAppContext()
+  const devices = useDevices(account)
+
+  let about =
+    "This is the only device of your account, so the account is deleted too. Link another device first to keep it."
+  if (devices.length > 1) about = "Your other devices keep the account."
+
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -535,7 +800,7 @@ function DeleteDataDialog() {
           <DialogTitle>Delete all data?</DialogTitle>
           <DialogDescription>
             Everything stored on this device is deleted for good and cannot be
-            recovered.
+            recovered. {about}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

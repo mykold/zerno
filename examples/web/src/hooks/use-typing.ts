@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { usePresence, type DocHandle } from "@automerge/react/slim"
 
 import { useAppContext } from "@/app-context"
@@ -25,9 +25,8 @@ type TypingState = { typing: string | null /* Identifier */ }
  * )
  */
 export function useTyping(handle: DocHandle<unknown>, draft: string) {
-  const { service } = useAppContext()
+  const { account: myId } = useAppContext()
 
-  const [myId] = useState(() => service.zerno.identity.id("string"))
   const { peerStates, update } = usePresence<TypingState>({
     handle,
     initialState: { typing: null },

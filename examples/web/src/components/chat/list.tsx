@@ -120,13 +120,12 @@ export function ChannelMessageList({
   selectedChannelUrl,
   selectedChannel,
 }: ChannelMessageListProps) {
-  const { service, workspace } = useAppContext()
+  const { service, workspace, account: myId } = useAppContext()
 
   // Read once, so the divider stays put while the channel is open
   const [readUntil] = useState(
     () => workspace.doc().lastRead[selectedChannelUrl] ?? {}
   )
-  const [myId] = useState(() => service.zerno.identity.id("string"))
 
   const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =
     useMessagePages(selectedChannel)
@@ -144,13 +143,18 @@ export function ChannelMessageList({
   const toggleReaction = useCallback(
     async (id: string, emoji: string) => {
       try {
-        await service.channels.toggleReaction({ channel, id, emoji })
+        await service.channels.toggleReaction({
+          channel,
+          id,
+          emoji,
+          author: myId,
+        })
       } catch (e) {
         const message = (e as Error).message
         toast.error("Could not react", { description: message })
       }
     },
-    [service, channel]
+    [service, channel, myId]
   )
 
   // TODO: Make this configurable

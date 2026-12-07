@@ -2,13 +2,7 @@ import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { CheckIcon } from "lucide-react"
 import { toast } from "sonner"
-import {
-  ContactCard,
-  Power,
-  decodeContactCard,
-  useDocHandle,
-  useMembers,
-} from "zerno-react"
+import { Power, useDocHandle, useGroupMembers } from "zerno-react"
 
 import {
   Sheet,
@@ -45,15 +39,15 @@ export function GrantChannelSheet({
   const { service } = useAppContext()
   const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
 
-  type TabType = "contact-card" | "address-book"
-  const [tab, setTab] = useState<TabType>("contact-card")
+  type TabType = "account-code" | "address-book"
+  const [tab, setTab] = useState<TabType>("account-code")
 
   const [power, setPower] = useState<string | undefined>()
-  const [contactCard, setContactCard] = useState("")
+  const [accountCode, setAccountCode] = useState("")
   const [contactId, setContactId] = useState<string | undefined>()
 
   const addressBook = useAddressBook()
-  const members = useMembers(channel.doc().groupUrl)
+  const members = useGroupMembers(channel.doc().groupUrl)
   const candidates = [...addressBook.keys()].filter(
     (id) => !members.some((member) => member.id === id)
   )
@@ -64,25 +58,25 @@ export function GrantChannelSheet({
       return
     }
 
-    let card: ContactCard
-    try {
-      if (tab === "contact-card") {
-        if (!contactCard.trim()) {
-          toast.error("Paste a contact card")
-          return
-        }
-        card = decodeContactCard(contactCard.trim())
-      } else {
-        if (!contactId) {
-          toast.error("Select a contact")
-          return
-        }
-        card = ContactCard.fromJson(addressBook.get(contactId)!)
+    let code: string
+    if (tab === "account-code") {
+      if (!accountCode.trim()) {
+        toast.error("Paste an account code")
+        return
       }
+      code = accountCode
+    } else {
+      if (!contactId) {
+        toast.error("Select a contact")
+        return
+      }
+      code = addressBook.get(contactId)!
+    }
 
+    try {
       await service.workspaces.grantChannel({
         channel,
-        contactCard: card,
+        code,
         power: Power.fromString(power),
       })
     } catch (e) {
@@ -110,27 +104,26 @@ export function GrantChannelSheet({
           <div className="grid gap-3">
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabType)}>
               <TabsList className="w-full">
-                <TabsTrigger value="contact-card">Contact card</TabsTrigger>
+                <TabsTrigger value="account-code">Account code</TabsTrigger>
                 <TabsTrigger value="address-book">Contacts</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="contact-card" className="mt-3">
+              <TabsContent value="account-code" className="mt-3">
                 <div className="space-y-2">
-                  <Label htmlFor="contact-card">
-                    Paste a member's contact card
+                  <Label htmlFor="account-code">
+                    Paste a member's account code
                   </Label>
 
                   <p className="text-sm text-muted-foreground">
-                    The other user must share their contact card with you first.
+                    The other user must share their account code with you first.
                     They can copy it from the bottom-left corner of the app.
-                    Paste the copied contact card here.
                   </p>
 
                   <Input
-                    id="contact-card"
-                    value={contactCard}
-                    onChange={(e) => setContactCard(e.target.value)}
-                    placeholder="AAAAU3siQWRkIjp7InBheWxvYWQiOnsic2hhcmVfa2V5IjpbMSwzMiwwXX0sImlzc3VlciI6WzEsMzIsMzJdLCJzaWduYXR1cmUiOlsxLDY0LDY0XX19NAMDb5S53gMoTXKX..."
+                    id="account-code"
+                    value={accountCode}
+                    onChange={(e) => setAccountCode(e.target.value)}
+                    autoComplete="off"
                   />
                 </div>
               </TabsContent>

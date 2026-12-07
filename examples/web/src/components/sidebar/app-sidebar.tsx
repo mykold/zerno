@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { useLocation } from "react-router"
 import {
   SquarePenIcon,
@@ -7,10 +7,8 @@ import {
   SunIcon,
   MoonIcon,
 } from "lucide-react"
-import { encodeContactCard } from "zerno-core"
 import { useDocSelector } from "zerno-react"
 import { toast } from "sonner"
-import { ContactCard } from "@automerge/automerge-repo-keyhive"
 
 import {
   SidebarTrigger,
@@ -72,12 +70,21 @@ function ThemeTooltip() {
   )
 }
 
-// MARK: CopyContactCardTooltip
+// MARK: CopyAccountCodeTooltip
 
-function CopyContactCardTooltip({ contactCard }: { contactCard: ContactCard }) {
-  const onCopyContactCardClick = async () => {
-    await navigator.clipboard.writeText(encodeContactCard(contactCard))
-    toast.success("Contact card copied to clipboard")
+function CopyAccountCodeTooltip() {
+  const { workspace, service } = useAppContext()
+
+  const onCopyAccountCodeClick = async () => {
+    try {
+      const code = await service.workspaces.accountCode(workspace)
+      await navigator.clipboard.writeText(code)
+      toast.success("Account code copied to clipboard")
+    } catch (e) {
+      toast.error("Could not copy account code", {
+        description: (e as Error).message,
+      })
+    }
   }
 
   return (
@@ -87,14 +94,14 @@ function CopyContactCardTooltip({ contactCard }: { contactCard: ContactCard }) {
           variant="ghost"
           size="icon"
           className="h-7 w-7 text-muted-foreground hover:text-foreground"
-          aria-label="Copy contact card"
-          onClick={onCopyContactCardClick}
+          aria-label="Copy account code"
+          onClick={onCopyAccountCodeClick}
         >
           <CopyIcon className="size-4" />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top" className="text-xs">
-        Copy contact card
+        Copy account code
       </TooltipContent>
     </Tooltip>
   )
@@ -103,10 +110,7 @@ function CopyContactCardTooltip({ contactCard }: { contactCard: ContactCard }) {
 // MARK: AppSidebarFooter
 
 function AppSidebarFooter() {
-  const { service } = useAppContext()
-
-  const [id] = useState(() => service.zerno.identity.id("string"))
-  const [contactCard] = useState(() => service.zerno.identity.contactCard())
+  const { account: id } = useAppContext()
 
   return (
     <SidebarFooter className="bg-sidebar-accent/50">
@@ -118,7 +122,7 @@ function AppSidebarFooter() {
         />
         <div className="ml-auto flex items-center gap-1 group-data-[collapsible=icon]:hidden">
           <ThemeTooltip />
-          <CopyContactCardTooltip contactCard={contactCard} />
+          <CopyAccountCodeTooltip />
           <SettingsDialog />
         </div>
       </div>

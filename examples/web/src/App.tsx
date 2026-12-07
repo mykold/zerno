@@ -88,7 +88,7 @@ export function App() {
         <ChannelSkeleton />
       ) : (
         <div className="flex h-dvh w-full flex-col bg-background">
-          <ChannelHeader url={selectedChannelUrl} channel={selectedChannel} />
+          <ChannelHeader channel={selectedChannel} />
           {/* Keyed so switching channels never leaves an editor open */}
           <MessageEditingProvider key={selectedChannelUrl}>
             <ChannelMessageList
