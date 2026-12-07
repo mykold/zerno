@@ -1,4 +1,4 @@
-import { toast } from "sonner"
+import { showAppToast } from "@/components/app-toast"
 
 // sw.js takes over as soon as a new build is installed, but this page keeps
 // running the old one until it reloads
@@ -6,9 +6,10 @@ export async function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller)
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return
-    toast("New version available", {
+    showAppToast({
       id: "update",
-      duration: Infinity,
+      title: "Update zerno-web",
+      description: "A new version is ready",
       action: { label: "Reload", onClick: () => location.reload() },
     })
   })
