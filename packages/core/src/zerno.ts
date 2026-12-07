@@ -5,6 +5,7 @@ import { DocumentService } from "./document.js";
 import { PowerService } from "./power.js";
 import { IdentityService } from "./identity.js";
 import { GroupService } from "./groups.js";
+import { AccountService } from "./accounts.js";
 
 export interface ZernoOptions {
   repo: Repo;
@@ -19,6 +20,7 @@ export class Zerno {
   public readonly power: PowerService;
   public readonly identity: IdentityService;
   public readonly groups: GroupService;
+  public readonly accounts: AccountService;
 
   constructor({ repo, hive }: ZernoOptions) {
     this.repo = repo;
@@ -26,10 +28,12 @@ export class Zerno {
     this.documents = new DocumentService(repo, hive);
     this.power = new PowerService(hive);
     this.identity = new IdentityService(hive);
+    this.accounts = new AccountService(hive, this.identity);
     this.groups = new GroupService(
       this.documents,
       this.power,
       this.identity,
+      this.accounts,
     );
   }
 

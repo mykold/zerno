@@ -110,7 +110,7 @@ export class WorkspaceService {
     const group = await this.zerno.groups.create()
     await this.zerno.groups.grant({
       group,
-      contactCard,
+      member: contactCard,
       power: Power.admin(),
     })
 
@@ -179,7 +179,7 @@ export class WorkspaceService {
     const group = await this.zerno.groups.find(args.channel.doc().groupUrl)
     await this.zerno.groups.grant({
       group,
-      contactCard: args.contactCard,
+      member: args.contactCard,
       power: args.power,
     })
 

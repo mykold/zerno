@@ -1,14 +1,15 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo";
 import {
   Access as Power,
+  ContactCard,
   Identifier,
   docIdFromAutomergeUrl,
 } from "@automerge/automerge-repo-keyhive";
 import type {
   AutomergeRepoKeyhive,
-  ContactCard,
   DocMember,
 } from "@automerge/automerge-repo-keyhive";
+import type { Account } from "./accounts.js";
 import {
   hexToUint8Array,
   uint8ArrayToHex,
@@ -38,13 +39,26 @@ export class PowerService {
     hive.networkAdapter.on("ingest-remote", clear);
   }
 
-  /** Grants a contact card power over a document */
+  /** Grants a contact card or an account power over a document */
   async grant(args: {
     id: AutomergeUrl;
-    member: ContactCard;
+    member: ContactCard | Account;
     power: Power;
   }): Promise<void> {
-    await this.hive.addMemberToDoc(args.id, args.member, args.power);
+    if (args.member instanceof ContactCard) {
+      await this.hive.addMemberToDoc(args.id, args.member, args.power);
+    } else {
+      const doc = await this.hive.keyhive.getDocument(
+        docIdFromAutomergeUrl(args.id),
+      );
+      if (!doc) throw new Error("Document not found");
+      await this.hive.keyhive.addMember(
+        args.member.toAgent(),
+        doc.toMembered(),
+        args.power,
+        [],
+      );
+    }
     this.powerCache.delete(cacheKey(args.id, args.member.id));
     this.membersCache.delete(args.id);
   }

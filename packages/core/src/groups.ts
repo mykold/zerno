@@ -11,6 +11,7 @@ import {
 import type { PowerService } from "./power.js";
 import type { DocumentService } from "./document.js";
 import type { IdentityService } from "./identity.js";
+import type { Account, AccountService } from "./accounts.js";
 import { sanitazeIdentifier } from "./power.js";
 
 export interface GroupMember {
@@ -18,14 +19,20 @@ export interface GroupMember {
   power: Power;
 }
 
-interface GroupMemberRecord {
-  contactCardJson: string;
-  access: string; /* Power.toString(): "relay" | "read" | "edit" | "admin" */
-}
+type GroupMemberRecord =
+  | {
+      contactCardJson: string;
+      power: string; /* Power.toString(): "relay" | "read" | "edit" | "admin" */
+    }
+  // TODO(bump-deps): a native group takes the account itself as a member
+  | {
+      account: string; /* AccountService.code() */
+      power: string; /* Power.toString() */
+    };
 
 interface GroupDocumentRecord {
   id: AutomergeUrl;
-  access: string; /* Power.toString() */
+  power: string; /* Power.toString() */
   /* Identifier hex of the agent that added it, the only one whose grants give a derivable key */
   author?: string;
 }
@@ -54,6 +61,7 @@ export class GroupService {
     private readonly documents: DocumentService,
     private readonly power: PowerService,
     private readonly identity: IdentityService,
+    private readonly accounts: AccountService,
   ) {}
 
   async create(): Promise<DocHandle<Group>> {
@@ -75,27 +83,37 @@ export class GroupService {
    */
   async grant(args: {
     group: DocHandle<Group>;
-    contactCard: ContactCard;
+    member: ContactCard | Account;
     power: Power;
   }): Promise<void> {
     // Also grant the group document itself, so the member can read the
     // roster and call addDocument for their own documents later.
     await this.power.grant({
       id: args.group.url,
-      member: args.contactCard,
+      member: args.member,
       power: args.power,
     });
 
-    // Written first, so the other authors see the member even if a grant below fails
-    const idHex = uint8ArrayToHex(args.contactCard.id.toBytes());
-    args.group.change((d) => {
-      d.members[idHex] = {
-        contactCardJson: args.contactCard.toJson(),
-        access: args.power.toString(),
+    let record: GroupMemberRecord;
+    if (args.member instanceof ContactCard) {
+      record = {
+        contactCardJson: args.member.toJson(),
+        power: args.power.toString(),
       };
+    } else {
+      record = {
+        account: await this.accounts.code(args.member),
+        power: args.power.toString(),
+      };
+    }
+
+    // Written first, so the other authors see the member even if a grant below fails
+    const idHex = uint8ArrayToHex(args.member.id.toBytes());
+    args.group.change((d) => {
+      d.members[idHex] = record;
     });
 
-    await this.grantAuthored(args.group, args.contactCard, args.power);
+    await this.grantAuthored(args.group, record);
   }
 
   /**
@@ -109,11 +127,7 @@ export class GroupService {
       // Our own power comes from the document itself, not from a grant of ours
       if (idHex === me) continue;
       try {
-        await this.grantAuthored(
-          group,
-          ContactCard.fromJson(member.contactCardJson),
-          Power.fromString(member.access),
-        );
+        await this.grantAuthored(group, member);
       } catch (err) {
         console.warn("[groups] reconcile failed for a member:", err);
       }
@@ -122,15 +136,13 @@ export class GroupService {
 
   private async grantAuthored(
     group: DocHandle<Group>,
-    member: ContactCard,
-    memberPower: Power,
+    record: GroupMemberRecord,
   ): Promise<void> {
     const me = this.identity.id("string");
+    const member = await this.memberOf(record);
     for (const doc of group.doc().documents) {
       if (doc.author !== me) continue;
 
-      const docPower = Power.fromString(doc.access);
-      const power = memberPower.atLeast(docPower) ? docPower : memberPower;
       // Not `hasAtLeast`: a member granted by someone else has the power but
       // no derivable key, so only a grant of our own counts
       const granted = await this.power.isGrantedBy({
@@ -138,8 +150,41 @@ export class GroupService {
         member: member.id,
         issuer: me,
       });
-      if (!granted) await this.power.grant({ id: doc.id, member, power });
+      if (granted) continue;
+
+      const power = await this.powerOver(record, member, doc.power);
+      await this.power.grant({ id: doc.id, member, power });
     }
+  }
+
+  private async memberOf(
+    record: GroupMemberRecord,
+  ): Promise<ContactCard | Account> {
+    if ("account" in record) return await this.accounts.receive(record.account);
+    return ContactCard.fromJson(record.contactCardJson);
+  }
+
+  /**
+   * The lower of the two powers, except that our own account gets at least
+   * edit over our documents.
+   *
+   * TODO(bump-deps): return the lower of the two powers. Relay 0.17.2 judges a
+   * writer by the last route it walked (`Group::transitive_members`), so a
+   * read route through our own account rejects our own commits.
+   */
+  private async powerOver(
+    record: GroupMemberRecord,
+    member: ContactCard | Account,
+    docPower: string,
+  ): Promise<Power> {
+    const memberPower = Power.fromString(record.power);
+    const document = Power.fromString(docPower);
+    let power = memberPower.atLeast(document) ? document : memberPower;
+
+    if (member instanceof ContactCard) return power;
+    if (power.atLeast(Power.edit())) return power;
+    if (await this.accounts.isMine(member)) power = Power.edit();
+    return power;
   }
 
   /** Removes a member from the group (does not revoke past document grants). */
@@ -159,19 +204,19 @@ export class GroupService {
     id: AutomergeUrl;
     power: Power;
   }): Promise<void> {
-    for (const member of Object.values(args.group.doc().members)) {
-      const memberPower = Power.fromString(member.access);
+    for (const record of Object.values(args.group.doc().members)) {
+      const member = await this.memberOf(record);
       await this.power.grant({
         id: args.id,
-        member: ContactCard.fromJson(member.contactCardJson),
-        power: memberPower.atLeast(args.power) ? args.power : memberPower,
+        member,
+        power: await this.powerOver(record, member, args.power.toString()),
       });
     }
     args.group.change((d) => {
       if (!d.documents.some((doc) => doc.id === args.id)) {
         d.documents.push({
           id: args.id,
-          access: args.power.toString(),
+          power: args.power.toString(),
           author: this.identity.id("string"),
         });
       }
@@ -182,7 +227,7 @@ export class GroupService {
   async members(group: DocHandle<Group>): Promise<GroupMember[]> {
     return Object.entries(group.doc().members).map(([idHex, member]) => ({
       id: new Identifier(hexToUint8Array(idHex)),
-      power: Power.fromString(member.access),
+      power: Power.fromString(member.power),
     }));
   }
 }
