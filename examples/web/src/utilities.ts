@@ -38,6 +38,10 @@ export function formatDay(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }
 
+export function formatDate(timestamp: number): string {
+  return formats.dayYear.format(timestamp)
+}
+
 export function formatMessageTimestamp(timestamp: number): {
   date?: string
   time: string

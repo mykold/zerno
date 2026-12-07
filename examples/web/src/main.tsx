@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, useState } from "react"
+import { StrictMode, Suspense, useCallback, useState } from "react"
 import { createRoot } from "react-dom/client"
 
 import "@automerge/automerge-subduction"
@@ -92,13 +92,28 @@ export function AppProvider({
     () => localStorage.getItem(storageKey) as AutomergeUrl | null
   )
 
+  const openWorkspace = useCallback(
+    (url: AutomergeUrl) => {
+      localStorage.setItem(storageKey, url)
+      setWorkspaceUrl(url)
+    },
+    [storageKey]
+  )
+
   const createAccount = async () => {
     const handle = await service.workspaces.create()
-    localStorage.setItem(storageKey, handle.url)
-    setWorkspaceUrl(handle.url)
+    openWorkspace(handle.url)
   }
 
-  if (!workspaceUrl) return <Onboarding onCreate={createAccount} />
+  if (!workspaceUrl) {
+    return (
+      <Onboarding
+        service={service}
+        onCreate={createAccount}
+        onLinked={openWorkspace}
+      />
+    )
+  }
   return (
     <AppContextProvider workspaceUrl={workspaceUrl} service={service}>
       {children}

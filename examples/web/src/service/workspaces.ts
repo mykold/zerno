@@ -1,15 +1,23 @@
 import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
-import { Power } from "zerno-core"
+import { Power, accountId, decodeContactCard } from "zerno-core"
 import type { ContactCard, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { PhonebookService } from "./phonebook.js"
 
 export interface ZernoWorkspace {
+  account: string /* Identifier hex */
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
   contacts: Record<string /* Identifier */, ZernoContact>
   lastRead: Record<AutomergeUrl, Record<string /* Identifier */, number>>
+  devices: Record<string /* Device Identifier */, ZernoDevice>
+}
+
+export interface ZernoDevice {
+  kind: "phone" | "tablet" | "desktop"
+  name: string
+  added: number /* ms */
 }
 
 // What you know about someone, only you see it
@@ -76,10 +84,86 @@ export class WorkspaceService {
   }
 
   async create(): Promise<DocHandle<ZernoWorkspace>> {
-    return await this.zerno.documents.create<ZernoWorkspace>({
+    const account = await this.zerno.accounts.create()
+    const workspace = await this.zerno.documents.create<ZernoWorkspace>({
+      account: accountId(account),
       channels: [],
       contacts: {},
+      devices: {},
       lastRead: {},
+    })
+    await this.zerno.power.grant({
+      id: workspace.url,
+      member: account,
+      power: Power.edit(),
+    })
+    this.zerno.syncKeyhive()
+    return workspace
+  }
+
+  async findLinked(
+    checked: Set<AutomergeUrl>
+  ): Promise<AutomergeUrl | undefined> {
+    for (const url of await this.zerno.accounts.reachable()) {
+      if (checked.has(url)) continue
+      const handle = await this.zerno.documents
+        .find<Partial<ZernoWorkspace>>(url, {
+          signal: AbortSignal.timeout(10_000),
+        })
+        .catch(() => undefined)
+      if (!handle) continue
+
+      checked.add(url)
+      const doc = handle.doc()
+      if (doc.account && doc.channels) return url
+    }
+    return undefined
+  }
+
+  async linkDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    code: string
+  }): Promise<void> {
+    const account = await this.zerno.accounts.find(args.workspace.doc().account)
+    await this.zerno.accounts.link({
+      account,
+      contactCard: decodeContactCard(args.code.trim()),
+    })
+  }
+
+  async unlinkDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    device: string
+  }): Promise<void> {
+    const account = await this.zerno.accounts.find(args.workspace.doc().account)
+    await this.zerno.accounts.unlink({ account, device: args.device })
+    args.workspace.change((d) => delete d.devices[args.device])
+  }
+
+  rememberDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    kind: ZernoDevice["kind"]
+    name: string
+  }): void {
+    const id = this.zerno.identity.id("string")
+    if (args.workspace.doc().devices[id]) return
+    args.workspace.change((d) => {
+      d.devices[id] = { kind: args.kind, name: args.name, added: Date.now() }
+    })
+  }
+
+  editDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    id: string
+    kind: ZernoDevice["kind"]
+    name: string
+  }): void {
+    const name = args.name.trim()
+    if (!name) throw new Error("Device name cannot be empty")
+    args.workspace.change((d) => {
+      const device = d.devices[args.id]
+      device.kind = args.kind
+      device.name = name
     })
   }
 

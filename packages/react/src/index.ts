@@ -8,6 +8,7 @@ export {
   useDocuments,
   useDocHandle,
   useDocHandles,
+  useDevices,
   useDocSelector,
   useGroupReconcile,
   useMembers,

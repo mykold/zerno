@@ -1,8 +1,9 @@
-import { createContext, useContext } from "react"
+import { createContext, useContext, useEffect } from "react"
 import type { AutomergeUrl, DocHandle } from "@automerge/react"
 
 import type { Service, ZernoWorkspace } from "@/service"
 import { useDocHandle } from "zerno-react"
+import { detectDevice } from "@/lib/device"
 
 interface AppContextValue {
   workspace: DocHandle<ZernoWorkspace>
@@ -25,6 +26,11 @@ export function AppContextProvider({
   const workspace = useDocHandle<ZernoWorkspace>(workspaceUrl, {
     suspense: true,
   })
+
+  useEffect(() => {
+    const { kind, name } = detectDevice()
+    service.workspaces.rememberDevice({ workspace, kind, name })
+  }, [service, workspace])
 
   return (
     <AppContext.Provider value={{ workspace, service }}>

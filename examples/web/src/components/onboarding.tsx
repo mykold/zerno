@@ -1,21 +1,27 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { CopyIcon, Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { useLinkedWorkspace } from "@/hooks/use-linked-workspace"
+import type { Service } from "@/service"
 
 export interface OnboardingProps {
+  service: Service
   onCreate: () => Promise<void>
+  onLinked: (url: AutomergeUrl) => void
 }
 
-export function Onboarding({ onCreate }: OnboardingProps) {
+export function Onboarding({ service, onCreate, onLinked }: OnboardingProps) {
   const [isCreating, setIsCreating] = useState(false)
-  const [isHintOpen, setIsHintOpen] = useState(false)
+  const [isLinking, setIsLinking] = useState(false)
 
   const handleCreate = async () => {
     setIsCreating(true)
@@ -29,30 +35,31 @@ export function Onboarding({ onCreate }: OnboardingProps) {
     }
   }
 
-  return (
-    <TooltipProvider delayDuration={300}>
+  if (isLinking) {
+    return (
       <OnboardingFrame>
-        <Button onClick={handleCreate} disabled={isCreating}>
-          Create account
-        </Button>
-        <Tooltip open={isHintOpen} onOpenChange={setIsHintOpen}>
-          <TooltipTrigger asChild>
-            <span
-              tabIndex={0}
-              onClick={(e) => {
-                e.preventDefault()
-                setIsHintOpen(true)
-              }}
-            >
-              <Button variant="outline" disabled className="w-full">
-                Link to an account
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Not implemented yet</TooltipContent>
-        </Tooltip>
+        <LinkAccount
+          service={service}
+          onBack={() => setIsLinking(false)}
+          onLinked={onLinked}
+        />
       </OnboardingFrame>
-    </TooltipProvider>
+    )
+  }
+
+  return (
+    <OnboardingFrame>
+      <Button onClick={handleCreate} disabled={isCreating}>
+        Create account
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() => setIsLinking(true)}
+        disabled={isCreating}
+      >
+        Link to an account
+      </Button>
+    </OnboardingFrame>
   )
 }
 
@@ -76,5 +83,57 @@ function OnboardingFrame({ children }: { children: React.ReactNode }) {
       </div>
       <div className="flex w-full max-w-xs flex-col gap-2">{children}</div>
     </div>
+  )
+}
+
+interface LinkAccountProps {
+  service: Service
+  onBack: () => void
+  onLinked: (url: AutomergeUrl) => void
+}
+
+function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
+  const [code] = useState(() => service.zerno.identity.contactCard("string"))
+  const url = useLinkedWorkspace(service)
+
+  useEffect(() => {
+    if (url) onLinked(url)
+  }, [url, onLinked])
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(code)
+    toast.success("Device code copied to clipboard")
+  }
+
+  return (
+    <>
+      <p className="text-center text-sm text-muted-foreground">
+        On your other device open Settings, then Devices, and paste this code
+      </p>
+      <InputGroup>
+        <InputGroupInput
+          readOnly
+          value={code}
+          aria-label="Device code"
+          onFocus={(e) => e.target.select()}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-xs"
+            aria-label="Copy device code"
+            onClick={copy}
+          >
+            <CopyIcon />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+      <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2Icon className="size-4 animate-spin" />
+        Waiting for your other device
+      </p>
+      <Button variant="ghost" onClick={onBack}>
+        Back
+      </Button>
+    </>
   )
 }
