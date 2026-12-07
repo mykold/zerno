@@ -2,7 +2,7 @@ import { useDocuments as automergeUseDocuments } from "@automerge/react/slim";
 import type { UseDocumentsOptions } from "@automerge/react/slim";
 import type { AutomergeUrl } from "zerno-core";
 
-import { useRetryUnavailableDocs } from "./use-retry-unavailable-docs.js";
+import { useProgressUpdates } from "./use-progress-updates.js";
 
 /**
  * Batch version of `useDocument` — subscribes to a set of documents at
@@ -17,7 +17,7 @@ export function useDocuments<T>(
   ids: AutomergeUrl[],
   options?: UseDocumentsOptions,
 ) {
-  useRetryUnavailableDocs(ids);
+  useProgressUpdates(ids);
 
   return automergeUseDocuments<T>(ids, options);
 }
