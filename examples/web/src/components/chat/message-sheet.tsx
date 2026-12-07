@@ -3,7 +3,7 @@ import { SmilePlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/emoji"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { readRecentEmoji, rememberRecentEmoji } from "@/lib/recent-emoji"
+import { useRecentEmoji } from "@/hooks/use-recent-emoji"
 import { cn } from "cn"
 import type { MessageAction } from "./actions"
 import { EmojiPopover } from "./emoji-popover"
@@ -25,7 +25,8 @@ export function MessageSheet({
   canReact,
   onReact,
 }: MessageSheetProps) {
-  const quick = [...new Set([...readRecentEmoji(), ...QUICK_REACTIONS])]
+  const [recentEmoji, rememberRecentEmoji] = useRecentEmoji()
+  const quick = [...new Set([...recentEmoji, ...QUICK_REACTIONS])]
 
   const react = (emoji: string) => {
     onReact(emoji)

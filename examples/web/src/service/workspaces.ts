@@ -5,6 +5,8 @@ import type { Zerno } from "zerno-core"
 import type { ZernoChannel } from "./channels.js"
 import { DraftService, type ZernoDraft } from "./drafts.js"
 
+const RECENT_EMOJI_MAX = 16
+
 export interface ZernoWorkspace {
   account: string /* Identifier hex */
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
@@ -13,6 +15,7 @@ export interface ZernoWorkspace {
   lastRead: Record<AutomergeUrl, Record<string /* Identifier */, number>>
   devices: Record<string /* Device Identifier */, ZernoDevice>
   drafts: Record<AutomergeUrl /* channel */, ZernoDraft>
+  recentEmoji: string[]
 }
 
 export interface ZernoDevice {
@@ -92,6 +95,7 @@ export class WorkspaceService {
       devices: {},
       lastRead: {},
       drafts: {},
+      recentEmoji: [],
     })
     await this.zerno.power.grant({
       id: workspace.url,
@@ -170,6 +174,19 @@ export class WorkspaceService {
       const device = d.devices[args.id]
       device.kind = args.kind
       device.name = name
+    })
+  }
+
+  /** Puts `emoji` first, workspaces created before it have no list */
+  rememberEmoji(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    emoji: string
+  }): void {
+    const recent = args.workspace.doc().recentEmoji ?? []
+    if (recent[0] === args.emoji) return
+    const next = [...new Set([args.emoji, ...recent])]
+    args.workspace.change((d) => {
+      d.recentEmoji = next.slice(0, RECENT_EMOJI_MAX)
     })
   }
 
