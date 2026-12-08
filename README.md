@@ -2,6 +2,8 @@
 
 An experimental adapter over [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo/tree/main/packages/automerge-repo) and [`@automerge/automerge-repo-keyhive`](https://www.npmjs.com/package/@automerge/automerge-repo-keyhive) for building local-first applications with identities, documents, and cryptographic capabilities.
 
+https://github.com/user-attachments/assets/250307b5-591c-4510-998a-d954c3e4a75c
+
 ## Installation
 
 ```bash
