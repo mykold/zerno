@@ -1,4 +1,4 @@
-import { hexToUint8Array } from "@automerge/automerge-repo-keyhive/dist/utilities.js";
+import { fromHex } from "zerno-core";
 
 export function rotate(index: number, length: number, direction: -1 | 1) {
   return (index + direction + length) % length;
@@ -21,7 +21,7 @@ export function shrinkIdentifier(
 }
 
 export function identifierColor(identifier: string): string {
-  const bytes = hexToUint8Array(identifier);
+  const bytes = fromHex(identifier);
 
   let hash = 2166136261;
 

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { DocHandle } from "@automerge/automerge-repo/slim";
+import type { DocHandle } from "zerno-core";
 
 export function useDocSelector<T, R>(
   handle: DocHandle<T>,
@@ -35,7 +35,7 @@ export function useDocSelector<T, R>(
     },
     () => {
       if (!handle) return undefined;
-      const doc = handle.doc();
+      const doc = handle.fullDoc();
       if (!doc) return undefined;
       return selector(doc);
     },

@@ -84,9 +84,10 @@ export function App({ service, workspaceId }: AppProps): React.JSX.Element {
     }
   });
 
-  const [contactCard] = useState(() =>
-    service.zerno.identity.contactCard("string"),
-  );
+  const [contactCard, setContactCard] = useState("");
+  useEffect(() => {
+    service.zerno.identity.contactCard("string").then(setContactCard);
+  }, [service]);
 
   if (terminal.columns < 60 || terminal.rows < 20)
     return <Text>Minimum terminal size is 60x20.</Text>;

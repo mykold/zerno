@@ -6,15 +6,14 @@
   "scripts": {
     "dev": "tsc --noEmit --watch",
     "start": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit",
-    "scripts:get-sync-server-selection": "tsx scripts/get-sync-server-selection.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@automerge/automerge-repo": "catalog:",
     "@automerge/automerge-repo-keyhive": "catalog:",
-    "@automerge/automerge-repo-storage-nodefs": "catalog:",
-    "@automerge/automerge-subduction": "catalog:",
+    "@automerge/automerge-repo-subduction-network-websocket": "catalog:",
     "@automerge/react": "catalog:",
+    "@automerge/subduction": "catalog:",
     "@inkjs/ui": "^2.0.0",
     "@keyhive/keyhive": "catalog:",
     "clipboardy": "^5.3.2",

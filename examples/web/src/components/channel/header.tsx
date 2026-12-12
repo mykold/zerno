@@ -23,7 +23,7 @@ export interface ChannelHeaderProps {
 
 export function ChannelHeader({ channel }: ChannelHeaderProps) {
   const { account } = useAppContext()
-  const members = useGroupMembers(channel.groupUrl)
+  const members = useGroupMembers(channel.group)
   const owner = channel.owner
 
   const sortedMembers = useMemo(

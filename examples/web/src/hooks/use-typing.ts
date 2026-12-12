@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
-import { usePresence, type DocHandle } from "@automerge/react/slim"
+import { usePresence } from "@automerge/react/slim"
+import type { DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 
@@ -50,7 +51,7 @@ export function useTyping(handle: DocHandle<unknown>, draft: string) {
 
   // A heartbeat from a peer whose snapshot has not arrived yet adds it
   // without any state, and older clients send `typing: true`
-  const typers = peerStates.peers
+  const typers = Object.values(peerStates.value)
     .map((peer) => peer.value?.typing)
     .filter((id): id is string => typeof id === "string" && id !== myId)
 

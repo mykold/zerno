@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { use, useEffect, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
 import { toast } from "sonner"
@@ -99,9 +99,8 @@ interface LinkAccountProps {
 }
 
 function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
-  const [link] = useState(() =>
-    deviceLink(service.zerno.identity.contactCard("string"))
-  )
+  const [card] = useState(() => service.zerno.identity.contactCard("string"))
+  const link = deviceLink(use(card))
   const url = useLinkedWorkspace(service)
 
   useEffect(() => {

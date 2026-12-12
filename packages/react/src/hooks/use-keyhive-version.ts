@@ -1,0 +1,14 @@
+import { useEffect, useState } from "react";
+
+import { useZerno } from "../ZernoProvider.js";
+
+/** A number that changes whenever keyhive state changes, local or synced */
+export function useKeyhiveVersion(): number {
+  const zerno = useZerno();
+  const [version, setVersion] = useState(0);
+  useEffect(
+    () => zerno.onKeyhiveChange(() => setVersion((v) => v + 1)),
+    [zerno],
+  );
+  return version;
+}

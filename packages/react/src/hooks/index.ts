@@ -1,7 +1,9 @@
 export { useDocumentProgress } from "./use-document-progress.js";
+export type { DocumentProgress } from "./use-document-progress.js";
 export { useDocument } from "./use-document.js";
 export type { UseDocumentChangeFn } from "./use-document.js";
 export { useDocuments } from "./use-documents.js";
+export type { DocMap } from "./use-documents.js";
 export { useDocHandle } from "./use-doc-handle.js";
 export type {
   UseDocHandleSuspendingParams,
@@ -13,6 +15,6 @@ export { useDevices } from "./use-devices.js";
 export { useDocSelector } from "./use-doc-selector.js";
 export { useDocText } from "./use-doc-text.js";
 export { useGroupMembers } from "./use-group-members.js";
-export { useGroupReconcile } from "./use-group-reconcile.js";
+export { useKeyhiveVersion } from "./use-keyhive-version.js";
 export { useMembers } from "./use-members.js";
 export { usePower } from "./use-power.js";

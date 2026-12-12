@@ -1,26 +1,23 @@
-import { useDocument as automergeUseDocument } from "@automerge/react/slim";
-import type {
-  AnyDocumentId,
-  UseDocumentSynchronousParams,
-} from "@automerge/react/slim";
+import { useCallback, useSyncExternalStore } from "react";
 import type { ChangeFn, ChangeOptions, Doc } from "@automerge/automerge/slim";
+import type { AutomergeUrl } from "zerno-core";
 
-import { useDocumentProgress } from "./use-document-progress.js";
+import { useDocHandle } from "./use-doc-handle.js";
 
 export type UseDocumentChangeFn<T> = (
   changeFn: ChangeFn<T>,
   options?: ChangeOptions<T>,
-) => void;
+) => Promise<void>;
 
 export function useDocument<T>(
-  id: AnyDocumentId,
+  id: AutomergeUrl,
   params: { suspense: true },
 ): [Doc<T>, UseDocumentChangeFn<T>];
 
 export function useDocument<T>(
-  id?: AnyDocumentId,
-  params?: UseDocumentSynchronousParams,
-): [Doc<T>, UseDocumentChangeFn<T>] | [undefined, () => void];
+  id?: AutomergeUrl,
+  params?: { suspense?: false },
+): [Doc<T>, UseDocumentChangeFn<T>] | [undefined, UseDocumentChangeFn<T>];
 
 /**
  * Subscribes to an Automerge document, re-rendering on every change.
@@ -40,14 +37,27 @@ export function useDocument<T>(
  * ```
  */
 export function useDocument<T>(
-  id?: AnyDocumentId,
-  params?: UseDocumentSynchronousParams | { suspense: true },
-): [Doc<T>, UseDocumentChangeFn<T>] | [undefined, () => void] {
-  useDocumentProgress(id);
+  id?: AutomergeUrl,
+  params?: { suspense?: boolean },
+): [Doc<T> | undefined, UseDocumentChangeFn<T>] {
+  const handle = useDocHandle<T>(id, params as { suspense?: false });
 
-  if (params?.suspense === true) {
-    return automergeUseDocument<T>(id!, params);
-  }
+  const doc = useSyncExternalStore(
+    (onChange) => {
+      if (!handle) return () => {};
+      handle.on("change", onChange);
+      return () => void handle.removeListener("change", onChange);
+    },
+    () => handle?.fullDoc() as Doc<T> | undefined,
+  );
 
-  return automergeUseDocument<T>(id, params);
+  const changeDoc = useCallback<UseDocumentChangeFn<T>>(
+    async (changeFn, options) => {
+      if (!handle) throw new Error("The document is not loaded yet");
+      await handle.change(changeFn, options);
+    },
+    [handle],
+  );
+
+  return [doc, changeDoc];
 }

@@ -1,6 +1,6 @@
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
+import type { AutomergeUrl, DocHandle } from "zerno-core"
 import { Power, accountId, decodeContactCard } from "zerno-core"
-import type { Zerno } from "zerno-core"
+import type { Account, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import { DraftService, type ZernoDraft } from "./drafts.js"
@@ -42,10 +42,10 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
-    if (args.workspace.doc().channels.some((c) => c === args.channel.url)) {
+    if (args.workspace.fullDoc().channels.some((c) => c === args.channel.url)) {
       throw new Error("Channel already opened in your workspace")
     }
-    args.workspace.change((d) => d.channels.push(args.channel.url))
+    await args.workspace.change((d) => d.channels.push(args.channel.url))
   }
 
   /** Empty fields are removed, and so is a contact left with none */
@@ -73,7 +73,7 @@ export class WorkspaceService {
     channelUrl: AutomergeUrl
     until: Record<string /* Identifier */, number>
   }): void {
-    const read = args.workspace.doc().lastRead[args.channelUrl] ?? {}
+    const read = args.workspace.fullDoc().lastRead[args.channelUrl] ?? {}
     const newer = Object.entries(args.until).filter(
       ([author, until]) => until > (read[author] ?? 0)
     )
@@ -102,7 +102,6 @@ export class WorkspaceService {
       member: account,
       power: Power.edit(),
     })
-    this.zerno.syncKeyhive()
     return workspace
   }
 
@@ -119,14 +118,14 @@ export class WorkspaceService {
       if (!handle) continue
 
       checked.add(url)
-      const doc = handle.doc()
+      const doc = handle.fullDoc()
       if (doc.account && doc.channels) return url
     }
     return undefined
   }
 
-  async accountCode(workspace: DocHandle<ZernoWorkspace>): Promise<string> {
-    const account = await this.zerno.accounts.find(workspace.doc().account)
+  async accountCode(id: string /* Account id */): Promise<string> {
+    const account = await this.zerno.accounts.find(id)
     return await this.zerno.accounts.code(account)
   }
 
@@ -134,7 +133,7 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     code: string
   }): Promise<void> {
-    const account = await this.zerno.accounts.find(args.workspace.doc().account)
+    const account = await this.zerno.accounts.find(args.workspace.fullDoc().account)
     await this.zerno.accounts.link({
       account,
       contactCard: decodeContactCard(args.code.trim()),
@@ -145,9 +144,9 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     device: string
   }): Promise<void> {
-    const account = await this.zerno.accounts.find(args.workspace.doc().account)
+    const account = await this.zerno.accounts.find(args.workspace.fullDoc().account)
     await this.zerno.accounts.unlink({ account, device: args.device })
-    args.workspace.change((d) => delete d.devices[args.device])
+    await args.workspace.change((d) => delete d.devices[args.device])
   }
 
   rememberDevice(args: {
@@ -156,7 +155,7 @@ export class WorkspaceService {
     name: string
   }): void {
     const id = this.zerno.identity.id("string")
-    if (args.workspace.doc().devices[id]) return
+    if (args.workspace.fullDoc().devices[id]) return
     args.workspace.change((d) => {
       d.devices[id] = { kind: args.kind, name: args.name, added: Date.now() }
     })
@@ -182,7 +181,7 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     emoji: string
   }): void {
-    const recent = args.workspace.doc().recentEmoji ?? []
+    const recent = args.workspace.fullDoc().recentEmoji ?? []
     if (recent[0] === args.emoji) return
     const next = [...new Set([args.emoji, ...recent])]
     args.workspace.change((d) => {
@@ -202,21 +201,15 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     name: string
   }): Promise<DocHandle<ZernoChannel>> {
-    const owner = args.workspace.doc().account
+    const owner = args.workspace.fullDoc().account
     const account = await this.zerno.accounts.find(owner)
 
-    // Create the group and join it as admin, so the creator can manage it
-    // the same way as the other admins and shows up in the member list
-    const group = await this.zerno.groups.create()
-    await this.zerno.groups.grant({
-      group,
-      member: account,
-      power: Power.admin(),
-    })
+    // Every device of the account administers the group
+    const group = await this.zerno.groups.create({ admin: account })
 
     const channel = await this.zerno.documents.create<ZernoChannel>({
       name: args.name,
-      groupUrl: group.url,
+      group,
       owner,
       messages: {},
     })
@@ -226,17 +219,14 @@ export class WorkspaceService {
       power: Power.edit(),
     })
 
-    // Flush capability grants immediately so peers get decryption keys ASAP.
-    this.zerno.syncKeyhive()
-
-    args.workspace.change((d) => d.channels.push(channel.url))
+    await args.workspace.change((d) => d.channels.push(channel.url))
     return channel
   }
 
   async editChannel(args: { channel: DocHandle<ZernoChannel>; name: string }) {
     if (!args.name.trim()) throw new Error("Channel name cannot be empty")
-    if (args.channel.doc().name === args.name) return
-    args.channel.change((d) => (d.name = args.name))
+    if (args.channel.fullDoc().name === args.name) return
+    await args.channel.change((d) => (d.name = args.name))
   }
 
   async closeChannel(args: {
@@ -244,7 +234,7 @@ export class WorkspaceService {
     channelId: AutomergeUrl
   }): Promise<void> {
     // Remove the channel from the workspace
-    args.workspace.change((d) => {
+    await args.workspace.change((d) => {
       const index = d.channels.indexOf(args.channelId)
       if (index !== -1) d.channels.splice(index, 1)
     })
@@ -252,21 +242,22 @@ export class WorkspaceService {
 
   async grantChannel(args: {
     channel: DocHandle<ZernoChannel>
-    code: string
+    member: { code: string } | { account: string /* Account id */ }
     power: Power
   }) {
-    const account = await this.zerno.accounts.receive(args.code.trim())
+    let account: Account
+    if ("code" in args.member) {
+      account = await this.zerno.accounts.receive(args.member.code.trim())
+    } else {
+      account = await this.zerno.accounts.find(args.member.account)
+    }
 
     // Membership in the group grants power over all of the channel's
     // documents, including the ones created later
-    const group = await this.zerno.groups.find(args.channel.doc().groupUrl)
     await this.zerno.groups.grant({
-      group,
+      group: args.channel.fullDoc().group,
       member: account,
       power: args.power,
     })
-
-    // Flush capability grants immediately so peers get decryption keys ASAP.
-    this.zerno.syncKeyhive()
   }
 }

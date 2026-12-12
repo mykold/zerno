@@ -1,27 +1,32 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { useRepo } from "@automerge/react/slim";
-import type { AnyDocumentId } from "@automerge/react/slim";
-import type { FindProgress } from "@automerge/automerge-repo/slim";
+import type { AutomergeUrl } from "zerno-core";
+
+import { useZerno } from "../ZernoProvider.js";
+
+export type DocumentProgress =
+  | "loading"
+  | "ready"
+  | "unavailable"
+  | "deleted"
+  | "unloaded"
+  | "failed";
 
 /**
- * Uses the repo to monitor the progress of a document, so a component can
- * tell a document that is still loading from one that is unavailable.
+ * Monitors the progress of a document, so a component can tell a document
+ * that is still loading from one that is unavailable (e.g. its keys have not
+ * arrived yet).
  */
 export function useDocumentProgress(
-  id?: AnyDocumentId,
-): FindProgress<unknown>["state"] | undefined {
-  const repo = useRepo();
-
-  const query = useMemo(() => {
-    if (!id) return null;
-    return repo.findWithProgress(id);
-  }, [repo, id]);
+  id?: AutomergeUrl,
+): DocumentProgress | undefined {
+  const zerno = useZerno();
+  const query = useMemo(
+    () => (id ? zerno.repo.query(id) : undefined),
+    [zerno, id],
+  );
 
   return useSyncExternalStore(
-    (onChange) => {
-      if (!query) return () => {};
-      return query.subscribe(() => onChange());
-    },
-    () => (query ? query.peek().state : undefined),
+    (onChange) => query?.subscribe(() => onChange()) ?? (() => {}),
+    () => query?.state().status,
   );
 }

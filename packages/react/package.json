@@ -29,6 +29,7 @@
     "@automerge/automerge-repo": "catalog:",
     "@automerge/automerge-repo-keyhive": "catalog:",
     "@automerge/react": "catalog:",
+    "@keyhive/keyhive": "catalog:",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.5",
     "react": "^19.2.8",
@@ -37,7 +38,6 @@
     "zerno-core": "workspace:*"
   },
   "dependencies": {
-    "@automerge/automerge": "catalog:",
-    "@automerge/keyhive-react": "catalog:"
+    "@automerge/automerge": "catalog:"
   }
 }

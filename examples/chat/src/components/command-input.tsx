@@ -2,8 +2,8 @@ import React, { useMemo, useState } from "react";
 import { Box } from "ink";
 import TextInput from "ink-text-input";
 import clipboard from "clipboardy";
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
-import { Power, decodeContactCard, encodeContactCard } from "zerno-core";
+import type { AutomergeUrl, DocHandle } from "zerno-core";
+import { decodeContactCard, Power } from "zerno-core";
 import { useDocHandle } from "zerno-react";
 
 import { useToast } from "../hooks/use-toast.js";
@@ -94,7 +94,7 @@ function createCommands({
   ): Promise<void> {
     switch (args.next()) {
       case "contact-card": {
-        const text = service.zerno.identity.contactCard("string");
+        const text = await service.zerno.identity.contactCard("string");
         clipboard.writeSync(text);
         sendToast("success", "Contact card copied to clipboard");
         break;

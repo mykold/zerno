@@ -1,3 +1,6 @@
+import type { DocHandle as RepoDocHandle } from "@automerge/automerge-repo";
+import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
+
 export { Zerno } from "./zerno.js";
 export type { ZernoOptions } from "./zerno.js";
 
@@ -5,25 +8,25 @@ export { DocumentService } from "./document.js";
 export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
 export { AccountService, accountId } from "./accounts.js";
-
 export {
   IdentityService,
   encodeContactCard,
   decodeContactCard,
 } from "./identity.js";
+export { toHex, fromHex, toBase64, fromBase64 } from "./bytes.js";
 
-export type { Group, GroupMember } from "./groups.js";
+export type { GroupMember } from "./groups.js";
+export type { DocMember } from "./power.js";
 export type { Account } from "./accounts.js";
 
-export type {
-  AutomergeUrl,
-  DocHandle,
-  PeerId,
-  Repo,
-} from "@automerge/automerge-repo";
+/** A document handle of a Repo on the keyhive backend */
+export type DocHandle<T> = RepoDocHandle<T, KeyhiveExtensions>;
+
+export type { AutomergeUrl, Repo } from "@automerge/automerge-repo";
+export type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
 export {
-  Identifier,
-  Access as Power,
   ContactCard,
-} from "@automerge/automerge-repo-keyhive";
-export type { DocMember } from "@automerge/automerge-repo-keyhive";
+  GroupId,
+  Identifier,
+  Power,
+} from "@keyhive/keyhive/slim";

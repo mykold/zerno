@@ -12,12 +12,16 @@ export {
   useDocSelector,
   useDocText,
   useGroupMembers,
-  useGroupReconcile,
+  useKeyhiveVersion,
   useMembers,
   usePower,
 } from "./hooks/index.js";
 export type {
+  DocHandleMap,
+  DocMap,
+  DocumentProgress,
   UseDocumentChangeFn,
+  UseDocHandlesParams,
   UseDocHandleSuspendingParams,
   UseDocHandleSynchronousParams,
 } from "./hooks/index.js";

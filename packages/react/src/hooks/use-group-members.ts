@@ -1,20 +1,29 @@
-import { useMemo } from "react";
-import { Power } from "zerno-core";
-import type { AutomergeUrl, Group } from "zerno-core";
+import { toHex } from "zerno-core";
+import type { Power } from "zerno-core";
 
-import { useDocument } from "./use-document.js";
+import { useZerno } from "../ZernoProvider.js";
+import { useAsyncEffect } from "./use-async-effect.js";
+import { useKeyhiveVersion } from "./use-keyhive-version.js";
 
+/** The accounts in a group (hex id) with their power */
 export function useGroupMembers(
-  url: AutomergeUrl | undefined,
+  group: string | undefined,
 ): { id: string; power: Power }[] {
-  const [group] = useDocument<Group>(url, { suspense: false });
+  const zerno = useZerno();
+  const version = useKeyhiveVersion();
 
-  return useMemo(() => {
-    const members: { id: string; power: Power }[] = [];
-    if (!group) return members;
-    for (const [id, member] of Object.entries(group.members)) {
-      members.push({ id, power: Power.fromString(member.power) });
-    }
-    return members;
-  }, [group]);
+  return useAsyncEffect<{ id: string; power: Power }[]>(
+    () => {
+      if (!group) return undefined;
+      return zerno.groups.members(group).then((members) =>
+        members.map((member) => ({
+          id: toHex(member.id.toBytes()),
+          power: member.power,
+        })),
+      );
+    },
+    [],
+    [group, zerno],
+    version,
+  );
 }

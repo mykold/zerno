@@ -1,15 +1,12 @@
-import { uint8ArrayToHex } from "@automerge/automerge-repo-keyhive";
-import { Identifier } from "@automerge/automerge-repo-keyhive";
-import { ContactCard } from "@automerge/automerge-repo-keyhive";
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
-import { Zerno } from "zerno-core";
+import { ContactCard, Identifier, toHex, Zerno } from "zerno-core";
+import type { AutomergeUrl, DocHandle } from "zerno-core";
 
 function key(identifier: Identifier | string): string {
   if (typeof identifier === "string") return identifier;
-  return uint8ArrayToHex(identifier.toBytes());
+  return toHex(identifier.toBytes());
 }
 
-export type ZernoPhonebook = Record<string, string>;
+export type ZernoPhonebook = Record<string, Uint8Array>;
 
 export class PhonebookService {
   private readonly zerno: Zerno;
@@ -36,12 +33,12 @@ export class PhonebookService {
     identifier: Identifier | string;
   }): Promise<ContactCard> {
     const handle = await this.find(args.phonebookId);
-    const json = handle.doc()[key(args.identifier)] as string | undefined;
-    if (!json)
+    const bytes = handle.fullDoc()[key(args.identifier)] as Uint8Array | undefined;
+    if (!bytes)
       throw new Error(
         `Contact card not found for identifier: ${args.identifier}`,
       );
-    return ContactCard.fromJson(json);
+    return ContactCard.fromBytes(bytes);
   }
 
   async add(args: {
@@ -49,8 +46,8 @@ export class PhonebookService {
     contactCard: ContactCard;
   }): Promise<void> {
     const handle = await this.find(args.phonebookId);
-    const json = args.contactCard.toJson();
-    handle.change((d) => (d[key(args.contactCard.id)] = json));
+    const bytes = args.contactCard.toBytes();
+    await handle.change((d) => (d[key(args.contactCard.id)] = bytes));
   }
 
   async delete(args: {
@@ -58,6 +55,6 @@ export class PhonebookService {
     identifier: Identifier | string;
   }): Promise<void> {
     const handle = await this.find(args.phonebookId);
-    handle.change((d) => delete d[key(args.identifier)]);
+    await handle.change((d) => delete d[key(args.identifier)]);
   }
 }
