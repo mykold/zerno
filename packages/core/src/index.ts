@@ -9,6 +9,12 @@ export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
 export { AccountService, accountId } from "./accounts.js";
 export {
+  InviteRevokedError,
+  InviteService,
+  InviteUsedError,
+} from "./invites.js";
+export { MemoryStorageAdapter } from "./memory-storage.js";
+export {
   IdentityService,
   encodeContactCard,
   decodeContactCard,
@@ -18,12 +24,14 @@ export { toHex, fromHex, toBase64, fromBase64 } from "./bytes.js";
 export type { GroupMember } from "./groups.js";
 export type { DocMember } from "./power.js";
 export type { Account } from "./accounts.js";
+export type { Invite } from "./invites.js";
 
 /** A document handle of a Repo on the keyhive backend */
 export type DocHandle<T> = RepoDocHandle<T, KeyhiveExtensions>;
 
 export type { AutomergeUrl, Repo } from "@automerge/automerge-repo";
 export type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
+export type { NetworkAdapter } from "@automerge/automerge-repo-subduction";
 export {
   ContactCard,
   GroupId,

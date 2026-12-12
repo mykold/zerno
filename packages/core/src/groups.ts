@@ -8,9 +8,11 @@ import { documentId, sanitazeIdentifier } from "./power.js";
 export interface GroupMember {
   id: Identifier;
   power: Power;
+  /** Who signed the delegation: a device, or an invite identity */
+  addedBy?: Identifier;
 }
 
-function sanitazeGroupId(group: GroupId | string): GroupId {
+export function sanitazeGroupId(group: GroupId | string): GroupId {
   if (typeof group !== "string") return group;
   return new GroupId(fromHex(group));
 }
@@ -76,7 +78,11 @@ export class GroupService {
       for (const member of await found.members()) {
         const principal = await keyhive.getPrincipal(member.who);
         if (!principal.isGroup) continue;
-        members.push({ id: member.who, power: member.can });
+        members.push({
+          id: member.who,
+          power: member.can,
+          addedBy: member.proof.delegation?.issuer,
+        });
       }
       return members;
     });

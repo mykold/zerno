@@ -39,6 +39,9 @@ import { ErrorBoundary } from "@/components/error-boundary.tsx"
 import { BuildVersion } from "@/components/build-version.tsx"
 import { DeleteDataDialog } from "@/components/delete-data-dialog.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
+import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
+import { useSettleInvites } from "@/hooks/use-settle-invites"
+import { useJoinNotifications } from "@/hooks/use-join-notifications"
 import { useInstallToast } from "@/hooks/use-install-toast.tsx"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
@@ -122,8 +125,16 @@ export function AppProvider({
     <AppContextProvider workspaceUrl={workspaceUrl} service={service}>
       {children}
       <LinkDeviceDialog />
+      <JoinChannelDialog />
+      <InviteSettler />
     </AppContextProvider>
   )
+}
+
+function InviteSettler() {
+  useSettleInvites()
+  useJoinNotifications()
+  return null
 }
 
 interface StartupErrorProps {

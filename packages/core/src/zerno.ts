@@ -9,6 +9,7 @@ import { PowerService } from "./power.js";
 import { IdentityService } from "./identity.js";
 import { GroupService } from "./groups.js";
 import { AccountService } from "./accounts.js";
+import { InviteService } from "./invites.js";
 
 export interface ZernoOptions {
   repo: Repo<KeyhiveExtensions>;
@@ -24,6 +25,7 @@ export class Zerno {
   public readonly identity: IdentityService;
   public readonly groups: GroupService;
   public readonly accounts: AccountService;
+  public readonly invites: InviteService;
 
   constructor({ repo, backend }: ZernoOptions) {
     this.repo = repo;
@@ -34,6 +36,7 @@ export class Zerno {
     this.identity = new IdentityService(local);
     this.accounts = new AccountService(local, this.identity);
     this.groups = new GroupService(local);
+    this.invites = new InviteService(local, this.accounts);
   }
 
   /** Calls `listener` whenever keyhive state changes, local or synced */
