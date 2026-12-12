@@ -30,6 +30,12 @@ export class InviteUsedError extends Error {
   }
 }
 
+export class InviteRevokedError extends Error {
+  constructor() {
+    super("This invite was revoked");
+  }
+}
+
 /** Resolves with the first defined result of `check`, run now and on every keyhive change */
 function waitFor<T>(
   local: LocalKeyhive,
@@ -138,8 +144,10 @@ export class InviteService {
   /**
    * Assumes the invite, waits until it is in the group, adds `account` with the
    * invite's power and waits until this replica sees the account there.
-   * Rejects with {@link InviteUsedError} if the invite already let someone in;
-   * waits until `signal` aborts if it was revoked.
+   * Rejects with {@link InviteUsedError} if the invite already let someone in,
+   * and with {@link InviteRevokedError} once it sees the invite revoked. A
+   * used invite its creator revoked since looks revoked: the revocation signs
+   * the member in again, without the invite.
    */
   async redeem(args: {
     group: GroupId | string;
@@ -169,10 +177,21 @@ export class InviteService {
 
       const power = await waitFor(
         local,
-        () => powerIn(local, group, invite),
+        async () => {
+          const known = await local.queue.run(
+            async () => !!(await local.keyhive().getGroup(group)),
+          );
+          if (!known) return undefined;
+          if (await joinedBy(local, group, invite)) throw new InviteUsedError();
+          const power = await powerIn(local, group, invite);
+          if (power) return power;
+          if (await wasAdded(local, group, invite)) {
+            throw new InviteRevokedError();
+          }
+          return undefined;
+        },
         args.signal,
       );
-      if (await joinedBy(local, group, invite)) throw new InviteUsedError();
 
       await local.queue.run(() => local.keyhive().ingestEventsBytes(events));
       await local.addMember(args.account.id, MemberedId.group(group), power);
@@ -214,6 +233,23 @@ async function joinedBy(
       return new Identifier(delegation.delegate.toBytes());
     }
     return undefined;
+  });
+}
+
+/** Whether `member` was ever added to the group, revoked since or not */
+async function wasAdded(
+  local: LocalKeyhive,
+  group: GroupId,
+  member: Identifier,
+): Promise<boolean> {
+  return await local.queue.run(async () => {
+    const keyhive = local.keyhive();
+    const principal = await keyhive.getPrincipal(group.toIdentifier());
+    for (const event of (await keyhive.membershipOpsForAgent(principal)).values()) {
+      const delegation = event.asSignedDelegation()?.delegation;
+      if (delegation?.delegate.toString() === member.toString()) return true;
+    }
+    return false;
   });
 }
 

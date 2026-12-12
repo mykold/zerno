@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import { toast } from "sonner"
-import { InviteUsedError, fromBase64 } from "zerno-core"
+import { InviteRevokedError, InviteUsedError, fromBase64 } from "zerno-core"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -47,10 +47,16 @@ export function JoinChannelDialog() {
       }
     } catch (e) {
       let description = (e as Error).message
-      if (e instanceof InviteUsedError) {
+      const isSpent =
+        e instanceof InviteUsedError || e instanceof InviteRevokedError
+      if (isSpent && workspace.fullDoc().channels.includes(invite.channel)) {
+        description = "You were removed from it. Ask for a new link."
+      } else if (e instanceof InviteUsedError) {
         description = "Each link lets one person in. Ask for a new one."
+      } else if (e instanceof InviteRevokedError) {
+        description = "The link was used or revoked. Ask for a new one."
       } else if ((e as Error).name === "TimeoutError") {
-        description = "The link was revoked. Ask for a new one."
+        description = "The channel did not answer. Try again later."
       }
       toast.error("Could not join the channel", { description })
     }

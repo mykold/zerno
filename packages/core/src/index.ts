@@ -8,7 +8,11 @@ export { DocumentService } from "./document.js";
 export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
 export { AccountService, accountId } from "./accounts.js";
-export { InviteService, InviteUsedError } from "./invites.js";
+export {
+  InviteRevokedError,
+  InviteService,
+  InviteUsedError,
+} from "./invites.js";
 export { MemoryStorageAdapter } from "./memory-storage.js";
 export {
   IdentityService,
