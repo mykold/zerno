@@ -1,0 +1,86 @@
+import { useState } from "react"
+import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
+import { toast } from "sonner"
+import { InviteUsedError, fromBase64 } from "zerno-core"
+
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { useAppContext } from "@/app-context"
+import { useInviteLink } from "@/hooks/use-invite-link"
+import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { settings } from "@/settings"
+
+const JOIN_TIMEOUT = 60_000 /* ms */
+
+// Opened from an invite link, so it asks first: the link may come from anyone
+export function JoinChannelDialog() {
+  const { workspace, service } = useAppContext()
+  const [invite, forget] = useInviteLink()
+  const [isJoining, setIsJoining] = useState(false)
+  const isOnline = useRelayConnected()
+
+  const join = async () => {
+    if (!invite) return
+    setIsJoining(true)
+    const network = settings.relay.endpoints.map(
+      (url) => new WebSocketNetworkAdapter(url)
+    )
+    try {
+      const result = await service.workspaces.joinChannel({
+        workspace,
+        invite,
+        network,
+        relays: [fromBase64(settings.relay.key)],
+        signal: AbortSignal.timeout(JOIN_TIMEOUT),
+      })
+      if (result === "member") {
+        toast.success(`You're already in #${invite.name}`)
+      } else {
+        toast.success(`Joined #${invite.name}`)
+      }
+    } catch (e) {
+      let description = (e as Error).message
+      if (e instanceof InviteUsedError) {
+        description = "Each link lets one person in. Ask for a new one."
+      } else if ((e as Error).name === "TimeoutError") {
+        description = "The link was revoked. Ask for a new one."
+      }
+      toast.error("Could not join the channel", { description })
+    }
+    setIsJoining(false)
+    forget()
+  }
+
+  return (
+    <Dialog
+      open={invite !== undefined}
+      onOpenChange={(open) => !open && !isJoining && forget()}
+    >
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Join #{invite?.name}?</DialogTitle>
+          <DialogDescription>
+            {isOnline
+              ? `You will be able to ${invite?.power} this channel.`
+              : "You're offline. Connect to the internet to join."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={forget} disabled={isJoining}>
+            Cancel
+          </Button>
+          <Button onClick={join} disabled={isJoining || !isOnline}>
+            {isJoining ? "Joining..." : "Join"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

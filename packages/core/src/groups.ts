@@ -10,7 +10,7 @@ export interface GroupMember {
   power: Power;
 }
 
-function sanitazeGroupId(group: GroupId | string): GroupId {
+export function sanitazeGroupId(group: GroupId | string): GroupId {
   if (typeof group !== "string") return group;
   return new GroupId(fromHex(group));
 }

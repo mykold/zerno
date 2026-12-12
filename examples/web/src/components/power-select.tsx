@@ -21,20 +21,30 @@ export interface PowerSelectProps {
   url: AutomergeUrl
   value?: string
   onValueChange: (v: string) => void
+  // A person needs at least read, and rarely more than edit
+  forPerson?: boolean
 }
 
-export function PowerSelect({ url, value, onValueChange }: PowerSelectProps) {
+export function PowerSelect({
+  url,
+  value,
+  onValueChange,
+  forPerson,
+}: PowerSelectProps) {
   const myPower = usePower(url)
 
-  const allowed = POWERS.filter(
+  const powers = forPerson ? POWERS.filter((p) => p.value !== "relay") : POWERS
+  const allowed = powers.filter(
     (power) => myPower && myPower.level >= power.level
   )
-  const highest = allowed.at(-1)?.value
+  const presetValue = allowed.findLast(
+    (power) => !forPerson || power.value !== "admin"
+  )?.value
 
   useEffect(() => {
-    if (!highest) return
-    onValueChange(highest)
-  }, [highest, onValueChange])
+    if (!presetValue) return
+    onValueChange(presetValue)
+  }, [presetValue, onValueChange])
 
   const selected = POWERS.find((power) => power.value === value)
 
@@ -48,7 +58,7 @@ export function PowerSelect({ url, value, onValueChange }: PowerSelectProps) {
         onValueChange={(v) => v && onValueChange(v)}
         className="w-full"
       >
-        {POWERS.map((power) => (
+        {powers.map((power) => (
           <ToggleGroupItem
             key={power.value}
             value={power.value}

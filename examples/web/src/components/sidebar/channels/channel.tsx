@@ -5,16 +5,11 @@ import {
   EditIcon,
   MoreHorizontalIcon,
   CopyIcon,
-  ShareIcon,
+  UsersIcon,
   XIcon,
 } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import {
-  Power,
-  useDocument,
-  useDocumentProgress,
-  usePower,
-} from "zerno-react"
+import { useDocument, useDocumentProgress } from "zerno-react"
 
 import {
   SidebarMenuItem,
@@ -33,7 +28,7 @@ import { useUnread } from "@/hooks/use-unread"
 import { cn } from "cn"
 import { EmojiText } from "@/components/emoji"
 import { EditChannelSheet } from "./edit-channel-sheet"
-import { GrantChannelSheet } from "./grant-channel-sheet"
+import { MembersSheet } from "@/components/channel/members-sheet"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -135,7 +130,6 @@ function LoadedChannel({
   onChannelCopyUrl,
   onChannelClose,
 }: LoadedChannelProps) {
-  const canGrant = usePower(url)?.atLeast(Power.edit()) ?? false
   const unread = useUnread(url, channel)
   const hasUnread = !isSelected && unread.count > 0
 
@@ -199,15 +193,10 @@ function LoadedChannel({
               <CopyIcon />
               Copy URL
             </DropdownMenuItem>
-            {canGrant && (
-              <DropdownMenuItem
-                onClick={() => setIsChannelGranting(true)}
-                className="text-blue-600 focus:bg-blue-500/10 focus:text-blue-600 focus:**:text-blue-600 dark:text-blue-400 dark:focus:bg-blue-500/20 dark:focus:text-blue-400 dark:focus:**:text-blue-400"
-              >
-                <ShareIcon />
-                Grant power
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem onClick={() => setIsChannelGranting(true)}>
+              <UsersIcon />
+              Members
+            </DropdownMenuItem>
             <Separator className="mt-2 mb-2" />
             <DropdownMenuItem onClick={() => setIsChannelEditing(true)}>
               <EditIcon />
@@ -223,7 +212,7 @@ function LoadedChannel({
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
-      <GrantChannelSheet
+      <MembersSheet
         url={url}
         open={isChannelGranting}
         setOpen={setIsChannelGranting}

@@ -10,6 +10,15 @@ export interface ZernoChannel {
   group: string /* GroupId */
   owner: string /* Account id */
   messages: Record<string /* Device Identifier */, AutomergeUrl /* ZernoMessageList */>
+  invites?: Record<string /* Invite identity */, ZernoInvite>
+}
+
+// Every member sees this, so the link itself is only in the creator's workspace
+export interface ZernoInvite {
+  power: string
+  created: number /* ms */
+  creator: string /* Account id */
+  joined?: string /* Account id */
 }
 
 export class ChannelService {
