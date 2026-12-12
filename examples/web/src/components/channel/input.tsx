@@ -59,8 +59,8 @@ function NoAccessNotice({ url, name }: { url: AutomergeUrl; name: string }) {
         .
       </p>
       <p className="text-muted-foreground">
-        You keep the messages you already have, but new ones no longer reach
-        you.
+        You see the messages loaded now until you reload. New ones no longer
+        reach you.
       </p>
       <Button variant="outline" size="sm" onClick={close}>
         Close channel
