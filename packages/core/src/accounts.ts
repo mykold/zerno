@@ -16,7 +16,15 @@ import { sanitazeIdentifier } from "./power.js";
 /** A keyhive group whose admins are the devices of one person */
 export type Account = Group;
 
-function encodeCode(id: Uint8Array, events: Uint8Array[]): string {
+async function pipe(
+  bytes: Uint8Array,
+  stream: CompressionStream | DecompressionStream,
+): Promise<Uint8Array> {
+  const piped = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(piped).arrayBuffer());
+}
+
+async function encodeCode(id: Uint8Array, events: Uint8Array[]): Promise<string> {
   let length = id.length;
   for (const event of events) length += 4 + event.length;
 
@@ -29,12 +37,17 @@ function encodeCode(id: Uint8Array, events: Uint8Array[]): string {
     bytes.set(event, offset + 4);
     offset += 4 + event.length;
   }
-  return toBase64(bytes);
+  return toBase64(await pipe(bytes, new CompressionStream("deflate-raw")));
 }
 
-function decodeCode(code: string): { id: Uint8Array; events: Uint8Array[] } {
+async function decodeCode(
+  code: string,
+): Promise<{ id: Uint8Array; events: Uint8Array[] }> {
   try {
-    const bytes = fromBase64(code);
+    const bytes = await pipe(
+      fromBase64(code.trim()),
+      new DecompressionStream("deflate-raw"),
+    );
     const view = new DataView(bytes.buffer);
     const events: Uint8Array[] = [];
     let offset = 32;
@@ -115,24 +128,42 @@ export class AccountService {
   }
 
   /**
-   * What someone needs to share documents with the account: its roster and the
-   * prekeys of its devices.
+   * What someone needs to share documents with the account: its roster and one
+   * prekey of each device. Not `eventsForAgent`: that also carries the key
+   * operations of every document the account can reach, so it grows with them.
    */
   async code(account: Account): Promise<string> {
     const events = await this.local.queue.run(async () => {
       const keyhive = this.local.keyhive();
       const principal = await keyhive.getPrincipal(account.id);
+      const membership = [
+        ...(await keyhive.membershipOpsForAgent(principal)).values(),
+      ];
       const events: Uint8Array[] = [];
-      for (const event of (await keyhive.eventsForAgent(principal)).values()) {
-        events.push(event as Uint8Array);
+      const delegations = new Set<string>();
+      for (const event of membership) {
+        const delegation = event.asSignedDelegation();
+        if (delegation?.subjectId?.toString() !== account.id.toString()) continue;
+        delegations.add(toHex(delegation.id));
+        events.push(event.toBytes());
+      }
+      for (const event of membership) {
+        const revocation = event.asSignedRevocation()?.revocation;
+        if (!revocation || !delegations.has(toHex(revocation.revoked))) continue;
+        events.push(event.toBytes());
+      }
+      for (const member of await account.members()) {
+        const device = await keyhive.getPrincipal(member.who);
+        const [prekey] = (await device.keyOps()).values();
+        if (prekey) events.push(prekey);
       }
       return events;
     });
-    return encodeCode(account.id.toBytes(), events);
+    return await encodeCode(account.id.toBytes(), events);
   }
 
   async receive(code: string): Promise<Account> {
-    const { id, events } = decodeCode(code);
+    const { id, events } = await decodeCode(code);
     await this.local.queue.run(() =>
       this.local.keyhive().ingestEventsBytes(events),
     );
