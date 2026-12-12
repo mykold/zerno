@@ -63,6 +63,7 @@ export function AddByCodeView(props: ViewProps) {
             id="account-code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
+            placeholder="0747OfiCv/O8B9Ez5V6f6Gg4cD449p3r6..."
             autoComplete="off"
           />
         </div>

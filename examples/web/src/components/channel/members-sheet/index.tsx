@@ -15,11 +15,13 @@ import { useAppContext } from "@/app-context"
 import type { ZernoChannel } from "@/service"
 
 import { MembersView } from "./members"
+import { MemberView } from "./member"
 import { InvitesView, InviteView, NewInviteView } from "./invites"
 import { AddByCodeView, AddFromContactsView } from "./add-member"
 
 export type View =
   | { name: "members" }
+  | { name: "member"; id: string }
   | { name: "invites" }
   | { name: "new-invite" }
   | { name: "invite"; id: string }
@@ -38,6 +40,11 @@ const HEADERS: Record<
   members: {
     title: "Members",
     description: "Who can see this channel",
+  },
+  member: {
+    title: "Member",
+    description: "What they can do in this channel",
+    parent: { name: "members" },
   },
   invites: {
     title: "Invite links",
@@ -135,6 +142,8 @@ function ViewBody({ view, ...props }: ViewProps & { view: View }) {
   switch (view.name) {
     case "members":
       return <MembersView {...props} />
+    case "member":
+      return <MemberView {...props} id={view.id} />
     case "invites":
       return <InvitesView {...props} />
     case "new-invite":

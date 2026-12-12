@@ -10,6 +10,7 @@ import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
 import { List, ListButton, SheetBody } from "./layout"
+import { useCanManage } from "./member"
 
 // MARK: MembersView
 
@@ -20,6 +21,7 @@ export function MembersView({ url, setView }: ViewProps) {
     channel.owner
   )
   const canGrant = usePower(url)?.atLeast(Power.edit()) ?? false
+  const canManage = useCanManage(url)
 
   let waiting = 0
   for (const invite of Object.values(channel.invites ?? {})) {
@@ -65,7 +67,16 @@ export function MembersView({ url, setView }: ViewProps) {
             {members.length} {members.length === 1 ? "member" : "members"}
           </h3>
           {members.map((member) => (
-            <MemberRow key={member.id} member={member} owner={channel.owner} />
+            <MemberRow
+              key={member.id}
+              member={member}
+              owner={channel.owner}
+              onClick={
+                canManage(member)
+                  ? () => setView({ name: "member", id: member.id })
+                  : undefined
+              }
+            />
           ))}
         </section>
       </SheetBody>

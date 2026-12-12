@@ -264,6 +264,31 @@ export class WorkspaceService {
     })
   }
 
+  /** They stop getting new content; what they already synced stays with them */
+  async removeMember(args: {
+    channel: DocHandle<ZernoChannel>
+    member: string /* Account id */
+  }) {
+    await this.zerno.groups.revoke({
+      group: args.channel.fullDoc().group,
+      member: args.member,
+    })
+  }
+
+  /** A grant never lowers a power, so the member is revoked and granted again */
+  async changeMemberPower(args: {
+    channel: DocHandle<ZernoChannel>
+    member: string /* Account id */
+    power: Power
+  }) {
+    await this.removeMember(args)
+    await this.grantChannel({
+      channel: args.channel,
+      member: { account: args.member },
+      power: args.power,
+    })
+  }
+
   /** A link that lets one person join the channel */
   async createInvite(args: {
     workspace: DocHandle<ZernoWorkspace>

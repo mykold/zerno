@@ -193,7 +193,10 @@ function LoadedChannel({
               <CopyIcon />
               Copy URL
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setIsChannelGranting(true)}>
+            <DropdownMenuItem
+              variant="info"
+              onClick={() => setIsChannelGranting(true)}
+            >
               <UsersIcon />
               Members
             </DropdownMenuItem>

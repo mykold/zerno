@@ -42,9 +42,9 @@ export function PowerSelect({
   )?.value
 
   useEffect(() => {
-    if (!presetValue) return
+    if (!presetValue || value) return
     onValueChange(presetValue)
-  }, [presetValue, onValueChange])
+  }, [presetValue, value, onValueChange])
 
   const selected = POWERS.find((power) => power.value === value)
 
