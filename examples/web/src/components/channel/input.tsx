@@ -1,6 +1,7 @@
 import React, { Fragment, useId } from "react"
 import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
 import { flushSync } from "react-dom"
+import { useNavigate } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
 import { Power, usePower, useDocHandle, useDocText } from "zerno-react"
@@ -22,6 +23,7 @@ import { ContactLabel } from "@/components/identifier"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { MentionLabels } from "@/components/mention"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
+import { EmojiText } from "@/components/emoji"
 import type { ZernoChannel } from "@/service"
 
 // MARK: ChannelInputSkeleton
@@ -32,6 +34,37 @@ export function ChannelInputSkeleton() {
       <div className="flex gap-2">
         <Skeleton className="min-h-10 w-full rounded-xl" />
       </div>
+    </footer>
+  )
+}
+
+// MARK: NoAccessNotice
+
+function NoAccessNotice({ url, name }: { url: AutomergeUrl; name: string }) {
+  const { service, workspace } = useAppContext()
+  const navigate = useNavigate()
+
+  const close = async () => {
+    await service.workspaces.closeChannel({ workspace, channelId: url })
+    navigate("/")
+  }
+
+  return (
+    <footer className="flex shrink-0 flex-col items-center gap-2 bg-background px-3 pt-1 pb-3 text-center text-sm md:px-6">
+      <p>
+        You no longer have access to{" "}
+        <span className="font-medium">
+          #<EmojiText text={name} />
+        </span>
+        .
+      </p>
+      <p className="text-muted-foreground">
+        You keep the messages you already have, but new ones no longer reach
+        you.
+      </p>
+      <Button variant="outline" size="sm" onClick={close}>
+        Close channel
+      </Button>
     </footer>
   )
 }
@@ -73,7 +106,17 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     composerRef
   )
 
-  if (!myPower?.atLeast(Power.edit())) return null
+  if (myPower === undefined) return null
+  if (myPower === null) {
+    return <NoAccessNotice url={selectedChannelUrl} name={channel.fullDoc().name} />
+  }
+  if (!myPower.atLeast(Power.edit())) {
+    return (
+      <footer className="shrink-0 bg-background px-3 pt-1 pb-3 text-center text-sm text-muted-foreground md:px-6">
+        You can read this channel, but not write in it.
+      </footer>
+    )
+  }
 
   const handleSendMessage = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
