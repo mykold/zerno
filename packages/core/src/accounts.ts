@@ -128,38 +128,51 @@ export class AccountService {
   }
 
   /**
-   * What someone needs to share documents with the account: its roster and one
-   * prekey of each device. Not `eventsForAgent`: that also carries the key
-   * operations of every document the account can reach, so it grows with them.
+   * What someone needs to share documents with the account: the delegations of
+   * its current devices and one prekey of each. Not `eventsForAgent`, which
+   * also carries the key operations of every document the account reaches, and
+   * not the history of linked and removed devices: both only grow.
    */
   async code(account: Account): Promise<string> {
-    const events = await this.local.queue.run(async () => {
+    return await encodeCode(account.id.toBytes(), await this.events(account));
+  }
+
+  /** The keyhive events of {@link code}: what another keyhive needs to add the account */
+  async events(account: Account): Promise<Uint8Array[]> {
+    return await this.local.queue.run(async () => {
       const keyhive = this.local.keyhive();
       const principal = await keyhive.getPrincipal(account.id);
       const membership = [
         ...(await keyhive.membershipOpsForAgent(principal)).values(),
       ];
-      const events: Uint8Array[] = [];
-      const delegations = new Set<string>();
-      for (const event of membership) {
-        const delegation = event.asSignedDelegation();
-        if (delegation?.subjectId?.toString() !== account.id.toString()) continue;
-        delegations.add(toHex(delegation.id));
-        events.push(event.toBytes());
-      }
+      const revoked = new Set<string>();
       for (const event of membership) {
         const revocation = event.asSignedRevocation()?.revocation;
-        if (!revocation || !delegations.has(toHex(revocation.revoked))) continue;
+        if (revocation) revoked.add(toHex(revocation.revoked));
+      }
+
+      const members = await account.members();
+      const current = new Set([account.id.toString()]);
+      for (const member of members) current.add(member.who.toString());
+
+      const events: Uint8Array[] = [];
+      for (const event of membership) {
+        const signed = event.asSignedDelegation();
+        const delegation = signed?.delegation;
+        if (!signed || !delegation) continue;
+        if (signed.subjectId?.toString() !== account.id.toString()) continue;
+        if (revoked.has(toHex(signed.id))) continue;
+        if (!current.has(delegation.delegate.toString())) continue;
+        if (!current.has(delegation.issuer.toString())) continue;
         events.push(event.toBytes());
       }
-      for (const member of await account.members()) {
+      for (const member of members) {
         const device = await keyhive.getPrincipal(member.who);
         const [prekey] = (await device.keyOps()).values();
         if (prekey) events.push(prekey);
       }
       return events;
     });
-    return await encodeCode(account.id.toBytes(), events);
   }
 
   async receive(code: string): Promise<Account> {
