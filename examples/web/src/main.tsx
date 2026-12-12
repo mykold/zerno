@@ -41,6 +41,7 @@ import { DeleteDataDialog } from "@/components/delete-data-dialog.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { useSettleInvites } from "@/hooks/use-settle-invites"
+import { useJoinNotifications } from "@/hooks/use-join-notifications"
 import { useInstallToast } from "@/hooks/use-install-toast.tsx"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
@@ -132,6 +133,7 @@ export function AppProvider({
 
 function InviteSettler() {
   useSettleInvites()
+  useJoinNotifications()
   return null
 }
 
