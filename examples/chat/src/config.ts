@@ -6,18 +6,15 @@ export const CONFIG = {
   ZERNO: {
     DIR: ZERNO_DIR,
 
-    STORAGE: {
-      DIR: join(ZERNO_DIR, "storage"),
-      REPO: join(ZERNO_DIR, "storage", "repo"),
-      KEYHIVE: join(ZERNO_DIR, "storage", "keyhive"),
-    },
+    STORAGE: join(ZERNO_DIR, "storage"),
 
     WORKSPACE_URL: join(ZERNO_DIR, "workspace-url"),
-    PEER_ID: join(ZERNO_DIR, "peer-id"),
   },
 
-  // NOTE: This file contains the Subduction server identity and connection endpoints.
-  // Generate `syncServer` using `pnpm scripts:get-sync-server-selection > sync-server.json` with the
-  // Subduction server's private key when using a custom server.
-  SYNC_SERVER_FILE: "./sync-server.json",
+  // The relay's websocket endpoint and verifying key (base64, from its server.key)
+  RELAY: {
+    URL: process.env.RELAY_URL ?? "wss://subduction.mykold.xyz",
+    KEY:
+      process.env.RELAY_KEY ?? "9oSVb+XUi65JmXgrTZuxiD1YTf/VLOUgFpxKWNgt5mI=",
+  },
 } as const;

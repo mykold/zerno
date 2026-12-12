@@ -48,7 +48,7 @@ export function Channel({ channelId }: ChannelProps): React.JSX.Element {
         <Text dimColor>members</Text>
         <Box flexDirection="column">
           {members.map((member) => {
-            const role = member.access.toString().toLowerCase();
+            const role = member.power.toString().toLowerCase();
             return (
               <Box
                 key={member.id}

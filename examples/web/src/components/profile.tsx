@@ -37,12 +37,12 @@ import type { ZernoChannel, ZernoMessageList } from "@/service"
 import { formatDay, shrinkIdentifier } from "@/utilities"
 
 export function Profile({ id }: { id: string }) {
-  const { workspace, account, service } = useAppContext()
+  const { account, service } = useAppContext()
   const contact = useContact(id)
   const addressBook = useAddressBook()
 
   const isSelf = account === id
-  const code = addressBook.get(id)
+  const isKnown = isSelf || addressBook.includes(id)
 
   const copy = async (text: string, what: string) => {
     await navigator.clipboard.writeText(text)
@@ -51,9 +51,7 @@ export function Profile({ id }: { id: string }) {
 
   const copyAccountCode = async () => {
     try {
-      let text = code
-      if (isSelf) text = await service.workspaces.accountCode(workspace)
-      await copy(text!, "Account code")
+      await copy(await service.workspaces.accountCode(id), "Account code")
     } catch (e) {
       toast.error("Could not copy account code", {
         description: (e as Error).message,
@@ -105,7 +103,7 @@ export function Profile({ id }: { id: string }) {
                     Copy name
                   </DropdownMenuItem>
                 )}
-                {(isSelf || code) && (
+                {isKnown && (
                   <DropdownMenuItem onSelect={copyAccountCode}>
                     Copy account code
                   </DropdownMenuItem>
@@ -264,7 +262,7 @@ function MutualChannel({
   lastMessageAt,
   id,
 }: MutualChannelProps) {
-  const members = useGroupMembers(channel.groupUrl)
+  const members = useGroupMembers(channel.group)
 
   const member = members.find((member) => member.id === id)
   if (!member) return null

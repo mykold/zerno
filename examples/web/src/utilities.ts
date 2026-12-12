@@ -1,4 +1,4 @@
-import { hexToUint8Array } from "@automerge/automerge-repo-keyhive/dist/utilities.js"
+import { fromHex } from "zerno-core"
 
 // MARK: formatMessageTimestamp
 
@@ -71,7 +71,7 @@ export function shrinkIdentifier(
 // MARK: identifierColor
 
 export function identifierColor(identifier: string, dimColor = false): string {
-  const bytes = hexToUint8Array(identifier)
+  const bytes = fromHex(identifier)
 
   let hash = 2166136261
 

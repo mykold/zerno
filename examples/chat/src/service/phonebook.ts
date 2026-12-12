@@ -1,12 +1,9 @@
-import { uint8ArrayToHex } from "@automerge/automerge-repo-keyhive";
-import { Identifier } from "@automerge/automerge-repo-keyhive";
-import { ContactCard } from "@automerge/automerge-repo-keyhive";
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
-import { Zerno } from "zerno-core";
+import { ContactCard, Identifier, toHex, Zerno } from "zerno-core";
+import type { AutomergeUrl, DocHandle } from "zerno-core";
 
 function key(identifier: Identifier | string): string {
   if (typeof identifier === "string") return identifier;
-  return uint8ArrayToHex(identifier.toBytes());
+  return toHex(identifier.toBytes());
 }
 
 export type ZernoPhonebook = Record<string, Uint8Array>;
@@ -36,7 +33,7 @@ export class PhonebookService {
     identifier: Identifier | string;
   }): Promise<ContactCard> {
     const handle = await this.find(args.phonebookId);
-    const bytes = handle.doc()[key(args.identifier)] as Uint8Array | undefined;
+    const bytes = handle.fullDoc()[key(args.identifier)] as Uint8Array | undefined;
     if (!bytes)
       throw new Error(
         `Contact card not found for identifier: ${args.identifier}`,
@@ -50,7 +47,7 @@ export class PhonebookService {
   }): Promise<void> {
     const handle = await this.find(args.phonebookId);
     const bytes = args.contactCard.toBytes();
-    handle.change((d) => (d[key(args.contactCard.id)] = bytes));
+    await handle.change((d) => (d[key(args.contactCard.id)] = bytes));
   }
 
   async delete(args: {
@@ -58,6 +55,6 @@ export class PhonebookService {
     identifier: Identifier | string;
   }): Promise<void> {
     const handle = await this.find(args.phonebookId);
-    handle.change((d) => delete d[key(args.identifier)]);
+    await handle.change((d) => delete d[key(args.identifier)]);
   }
 }

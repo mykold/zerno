@@ -1,47 +1,32 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import readline from "node:readline";
 
-import "@automerge/automerge-subduction";
+import "@automerge/subduction";
 import { isValidAutomergeUrl, Repo } from "@automerge/automerge-repo";
-import type {
-  AutomergeUrl,
-  DocHandle,
-  PeerId,
-} from "@automerge/automerge-repo";
-import { NodeFSStorageAdapter } from "@automerge/automerge-repo-storage-nodefs";
 import {
-  initializeAutomergeRepoKeyhive,
-  uint8ArrayToHex,
+  initKeyhiveWasm,
+  KeyhiveBackend,
 } from "@automerge/automerge-repo-keyhive";
-import type { SyncServerIdentity } from "@automerge/automerge-repo-keyhive";
-import { ContactCard, Power, Zerno } from "zerno-core";
-import { hexToUint8Array } from "@automerge/automerge-repo-keyhive/dist/utilities.js";
+import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket";
+import {
+  decodeContactCard,
+  fromBase64,
+  Power,
+  toHex,
+  Zerno,
+} from "zerno-core";
+import type { AutomergeUrl, DocHandle } from "zerno-core";
+import { NodeFSStorageAdapter } from "zerno-core/node";
 
 import { colorize, colors } from "./colorize.js";
 
 const ZERNO_DIR = process.env.ZERNO_DIR ?? ".zerno";
 const ZERNO_STORAGE = `${ZERNO_DIR}/storage`;
 const ZERNO_DOCUMENT_URL = `${ZERNO_DIR}/document-url`;
-const ZERNO_PEER_ID = `${ZERNO_DIR}/peer-id`;
-// NOTE: This file contains the Subduction server identity and connection endpoints.
-// Generate `syncServer` using `pnpm scripts:get-sync-server-selection > sync-server.json` with the
-// Subduction server's private key when using a custom server.
-const SYNC_SERVER_FILE = "./sync-server.json";
-
-const storage = new NodeFSStorageAdapter(ZERNO_STORAGE);
-
-async function getPeerId(): Promise<PeerId> {
-  let peerId: string;
-  try {
-    peerId = await readFile(ZERNO_PEER_ID, "utf-8");
-  } catch (err) {
-    peerId = crypto.randomUUID();
-    await mkdir(ZERNO_DIR, { recursive: true });
-    await writeFile(ZERNO_PEER_ID, peerId, "utf-8");
-  }
-  return peerId as PeerId;
-}
-const ZERNO_PEER = await getPeerId();
+// The relay's websocket endpoint and verifying key (base64, from its server.key)
+const RELAY_URL = process.env.RELAY_URL ?? "wss://subduction.mykold.xyz";
+const RELAY_KEY =
+  process.env.RELAY_KEY ?? "9oSVb+XUi65JmXgrTZuxiD1YTf/VLOUgFpxKWNgt5mI=";
 
 async function getDocument(
   zd: ZernoDocument,
@@ -58,36 +43,15 @@ async function getDocument(
   return await zerno.documents.find<ZernoDocument>(id as AutomergeUrl);
 }
 
-const { syncServer, subductionWebsocketEndpoints } = await (async () => {
-  const content = await readFile(SYNC_SERVER_FILE, "utf-8");
-  const { syncServer, subductionWebsocketEndpoints } = JSON.parse(content) as {
-    syncServer: { peerId: PeerId; contactCard: string };
-    subductionWebsocketEndpoints: string[];
-  };
-  return {
-    syncServer: {
-      peerId: syncServer.peerId,
-      contactCard: hexToUint8Array(syncServer.contactCard),
-    } satisfies SyncServerIdentity,
-    subductionWebsocketEndpoints,
-  };
-})();
-
-const { hive, repo } = await initializeAutomergeRepoKeyhive({
-  createRepo: (config) => new Repo(config),
-  storage,
-  peerIdSuffix: ZERNO_PEER,
-  automaticArchiveIngestion: true,
-  cachingMode: "periodic",
-  syncServer,
-  repo: {
-    storage,
-    subductionWebsocketEndpoints,
-    enableRemoteHeadsGossiping: true,
-  },
+initKeyhiveWasm();
+const backend = await KeyhiveBackend.load({
+  storage: new NodeFSStorageAdapter(ZERNO_STORAGE),
+  network: [new WebSocketNetworkAdapter(RELAY_URL)],
+  relays: [fromBase64(RELAY_KEY)],
 });
+const repo = new Repo({ backend });
 
-const zerno = new Zerno({ repo, hive });
+const zerno = new Zerno({ repo, backend });
 
 interface ZernoDocument {
   title: string;
@@ -131,18 +95,14 @@ interface ZernoDocument {
       }
       case "me": {
         const id = zerno.identity.id("string");
-        const contactCard = zerno.identity.contactCard("string");
+        const contactCard = await zerno.identity.contactCard("string");
         switch (args[1]) {
           default: {
-            console.log(colorize({ id, ZERNO_PEER, contactCard }));
+            console.log(colorize({ id, contactCard }));
             break;
           }
           case "id": {
             console.log(colorize(id));
-            break;
-          }
-          case "peer-id": {
-            console.log(colorize(ZERNO_PEER));
             break;
           }
           case "contact-card": {
@@ -161,7 +121,7 @@ interface ZernoDocument {
           case "title": {
             switch (args[2]) {
               default: /* title */ {
-                const zd = handle.doc();
+                const zd = handle.fullDoc();
                 console.log(colorize(zd.title));
                 break;
               }
@@ -174,7 +134,7 @@ interface ZernoDocument {
                   );
                   break;
                 }
-                handle.change((d) => {
+                await handle.change((d) => {
                   d.title = value;
                 });
                 console.log(colorize("INFO: +"));
@@ -188,10 +148,8 @@ interface ZernoDocument {
             members.forEach((member) => {
               console.log(
                 colorize({
-                  id: member.id,
-                  power: member.access.toString(),
-                  isSelf: member.isSelf,
-                  isSyncServer: member.isSyncServer,
+                  id: toHex(member.id.toBytes()),
+                  power: member.power.toString(),
                 }),
               );
             });
@@ -241,9 +199,7 @@ interface ZernoDocument {
               console.log(colorize("ERROR: contact card is not provided"));
               break;
             }
-            const decodedContactCard = ContactCard.fromBytes(
-              hexToUint8Array(contactCard),
-            );
+            const decodedContactCard = decodeContactCard(contactCard);
 
             try {
               await zerno.power.grant({
@@ -259,9 +215,7 @@ interface ZernoDocument {
 
             console.log(
               colorize(
-                `INFO: Power granted to user '${uint8ArrayToHex(
-                  decodedContactCard.id.toBytes(),
-                )}'`,
+                `INFO: Power granted to user '${toHex(decodedContactCard.id.toBytes())}'`,
               ),
             );
             break;
@@ -275,7 +229,6 @@ interface ZernoDocument {
         console.log(colorize("ERROR:  clear"));
         console.log(colorize("ERROR:  me"));
         console.log(colorize("ERROR:  me id"));
-        console.log(colorize("ERROR:  me peer-id"));
         console.log(colorize("ERROR:  me contact-card"));
         console.log(colorize("ERROR:  doc"));
         console.log(colorize("ERROR:  doc title"));
@@ -297,6 +250,7 @@ interface ZernoDocument {
   stdin.on("close", async () => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     await repo.flush();
+    await repo.shutdown();
 
     process.exit(0);
   });

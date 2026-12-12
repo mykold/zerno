@@ -73,11 +73,11 @@ function ThemeTooltip() {
 // MARK: CopyAccountCodeTooltip
 
 function CopyAccountCodeTooltip() {
-  const { workspace, service } = useAppContext()
+  const { account, service } = useAppContext()
 
   const onCopyAccountCodeClick = async () => {
     try {
-      const code = await service.workspaces.accountCode(workspace)
+      const code = await service.workspaces.accountCode(account)
       await navigator.clipboard.writeText(code)
       toast.success("Account code copied to clipboard")
     } catch (e) {

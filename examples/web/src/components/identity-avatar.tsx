@@ -1,7 +1,7 @@
 import { memo } from "react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { hexToUint8Array } from "@automerge/automerge-repo-keyhive/dist/utilities.js"
+import { fromHex } from "zerno-react"
 import { identifierColor } from "@/utilities"
 
 export interface IdentityAvatarProps {
@@ -13,7 +13,7 @@ export const IdentityAvatar = memo(function IdentityAvatar({
   id,
   className,
 }: IdentityAvatarProps) {
-  const bytes = hexToUint8Array(id)
+  const bytes = fromHex(id)
   const color = identifierColor(id)
 
   const cells = []

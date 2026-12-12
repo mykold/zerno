@@ -1,5 +1,5 @@
 import { updateText } from "@automerge/automerge-repo"
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
+import type { AutomergeUrl, DocHandle } from "zerno-core"
 
 import type { ZernoWorkspace } from "./workspaces.js"
 
@@ -48,7 +48,7 @@ export class DraftService {
 
   /** After sending: an edit in progress stays */
   clear(args: DraftArgs): void {
-    if (!args.workspace.doc().drafts?.[args.channelUrl]) return
+    if (!args.workspace.fullDoc().drafts?.[args.channelUrl]) return
     args.workspace.change((d) => {
       const draft = draftOf(d, args.channelUrl)
       if (!draft.edit) {
@@ -68,7 +68,7 @@ export class DraftService {
   }
 
   stopEdit(args: DraftArgs): void {
-    if (!args.workspace.doc().drafts?.[args.channelUrl]?.edit) return
+    if (!args.workspace.fullDoc().drafts?.[args.channelUrl]?.edit) return
     args.workspace.change((d) => {
       delete draftOf(d, args.channelUrl).edit
     })

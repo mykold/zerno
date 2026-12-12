@@ -1,5 +1,5 @@
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo";
-import { Power } from "zerno-core";
+import type { AutomergeUrl, DocHandle } from "zerno-core";
+import { Power, toHex } from "zerno-core";
 import type { Zerno } from "zerno-core";
 
 import type { ZernoMessageList } from "./messages.js";
@@ -36,7 +36,7 @@ export class ChannelService {
     content: string;
   }) {
     const author = this.zerno.identity.id("string");
-    let messageListId = args.channel.doc().messages[author];
+    let messageListId = args.channel.fullDoc().messages[author];
 
     let messageList: DocHandle<ZernoMessageList>;
     if (!messageListId) {
@@ -50,7 +50,7 @@ export class ChannelService {
       messageListId = messageList.url;
     }
 
-    messageList.change((d) =>
+    await messageList.change((d) =>
       d.messages.push({
         author,
         content: args.content,
@@ -60,8 +60,8 @@ export class ChannelService {
 
     const members = await this.zerno.power.members(args.channel.url);
     for (const member of members) {
-      if (member.isSyncServer) continue;
-      if (member.id === author) continue;
+      if (!member.power.atLeast(Power.read())) continue;
+      if (toHex(member.id.toBytes()) === author) continue;
 
       // Skip if the member already has power
       const hasPower = await this.zerno.power.hasAtLeast({
@@ -72,7 +72,7 @@ export class ChannelService {
       if (hasPower) continue;
 
       const contactCard = await this.phonebooks.resolve({
-        phonebookId: args.channel.doc().phonebookId,
+        phonebookId: args.channel.fullDoc().phonebookId,
         identifier: member.id,
       });
       await this.zerno.power.grant({
@@ -82,11 +82,8 @@ export class ChannelService {
       });
     }
 
-    // Flush capability grants immediately so peers get decryption keys ASAP.
-    this.zerno.syncKeyhive();
-
-    if (!args.channel.doc().messages[author]) {
-      args.channel.change((d) => (d.messages[author] = messageList.url));
+    if (!args.channel.fullDoc().messages[author]) {
+      await args.channel.change((d) => (d.messages[author] = messageList.url));
     }
   }
 }

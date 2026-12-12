@@ -1,15 +1,18 @@
 import { useSyncExternalStore } from "react"
-import { useRepo } from "@automerge/react/slim"
 
-/** Whether the repo has a live connection to the relay */
+import { useAppContext } from "@/app-context"
+
+/** Whether one of the relay endpoints has a live connection */
 export function useRelayConnected() {
-  const repo = useRepo()
+  const { service } = useAppContext()
 
   return useSyncExternalStore(
     (onChange) => {
-      repo.on("subduction-connection", onChange)
-      return () => repo.off("subduction-connection", onChange)
+      const unsubscribes = service.relays.map((relay) =>
+        relay.subscribe(() => onChange())
+      )
+      return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
     },
-    () => repo.isSubductionConnected()
+    () => service.relays.some((relay) => relay.status === "connected")
   )
 }

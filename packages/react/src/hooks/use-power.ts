@@ -1,8 +1,8 @@
-import { useKeyhiveUpdates } from "@automerge/keyhive-react";
 import type { Power, AutomergeUrl } from "zerno-core";
 
 import { useZerno } from "../ZernoProvider.js";
 import { useAsyncEffect } from "./use-async-effect.js";
+import { useKeyhiveVersion } from "./use-keyhive-version.js";
 
 /**
  * The current user's power over a document — gate UI on it, e.g.
@@ -16,7 +16,7 @@ import { useAsyncEffect } from "./use-async-effect.js";
  */
 export function usePower(id: AutomergeUrl | undefined): Power | undefined {
   const zerno = useZerno();
-  const version = useKeyhiveUpdates(zerno.hive);
+  const version = useKeyhiveVersion();
 
   return useAsyncEffect<Power | undefined>(
     () => {

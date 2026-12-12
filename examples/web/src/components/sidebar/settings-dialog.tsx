@@ -11,11 +11,7 @@ import {
   Trash2Icon,
   type LucideIcon,
 } from "lucide-react"
-import {
-  ContactCard,
-  type KeyhiveLogLevel,
-  type SyncServerIdentity,
-} from "@automerge/automerge-repo-keyhive"
+import type { KeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
 
 import {
   Dialog,
@@ -64,7 +60,7 @@ import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { useDevices, useDocSelector } from "zerno-react"
+import { fromBase64, useDevices, useDocSelector } from "zerno-react"
 import { toast } from "sonner"
 import { useAppContext } from "@/app-context"
 import type { ZernoDevice } from "@/service"
@@ -91,13 +87,12 @@ const KEYHIVE_LOG_LEVELS: KeyhiveLogLevel[] = [
   "silent",
   "error",
   "warn",
-  "info",
   "debug",
 ]
 
 interface Form {
   endpoints: string[]
-  identity: string
+  key: string
   keyhiveLogs: KeyhiveLogLevel
   repoLogs: string
   sound: boolean
@@ -105,13 +100,13 @@ interface Form {
 
 interface FormErrors {
   endpoint?: { index: number; message: string }
-  identity?: string
+  key?: string
 }
 
 function toForm(settings: Settings): Form {
   return {
-    endpoints: settings.relay.subductionWebsocketEndpoints,
-    identity: JSON.stringify(settings.relay.syncServer, null, 2),
+    endpoints: settings.relay.endpoints,
+    key: settings.relay.key,
     keyhiveLogs: settings.keyhiveLogs,
     repoLogs: settings.repoLogs,
     sound: settings.sound,
@@ -129,18 +124,11 @@ function checkEndpoints(endpoints: string[]): FormErrors["endpoint"] {
   }
 }
 
-function parseIdentity(text: string): SyncServerIdentity {
-  const parsed = JSON.parse(text)
-  if (typeof parsed.peerId !== "string") throw new Error("No peerId")
-  ContactCard.fromJson(parsed.contactCardJson)
-  return parsed
-}
-
-function peerIdOf(identity: string) {
+function isRelayKey(key: string) {
   try {
-    return String(JSON.parse(identity).peerId ?? "")
+    return fromBase64(key).length === 32
   } catch {
-    return ""
+    return false
   }
 }
 
@@ -205,22 +193,18 @@ function SettingsForm() {
   const save = () => {
     const endpointError = checkEndpoints(form.endpoints)
 
-    let syncServer: SyncServerIdentity | undefined
-    let identityError: string | undefined
-    try {
-      syncServer = parseIdentity(form.identity)
-    } catch {
-      identityError =
-        "Paste the syncServer { peerId, contactCardJson } printed by scripts:get-sync-server-selection"
+    let keyError: string | undefined
+    if (!isRelayKey(form.key)) {
+      keyError = "Paste the relay's verifying key, 32 bytes in base64"
     }
 
-    if (endpointError || !syncServer) {
-      setErrors({ endpoint: endpointError, identity: identityError })
+    if (endpointError || keyError) {
+      setErrors({ endpoint: endpointError, key: keyError })
       return
     }
 
     changeSettings({
-      relay: { syncServer, subductionWebsocketEndpoints: form.endpoints },
+      relay: { key: form.key, endpoints: form.endpoints },
       keyhiveLogs: form.keyhiveLogs,
       repoLogs: form.repoLogs,
       sound: form.sound,
@@ -382,7 +366,7 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
   const connected = useRelayConnected()
   const defaults = toForm(defaultSettings)
 
-  let isDefault = form.identity === defaults.identity
+  let isDefault = form.key === defaults.key
   if (JSON.stringify(form.endpoints) !== JSON.stringify(defaults.endpoints)) {
     isDefault = false
   }
@@ -392,7 +376,7 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
 
   let status = "reconnecting"
   if (connected) status = "connected"
-  if (settings.relay.subductionWebsocketEndpoints.length === 0) {
+  if (settings.relay.endpoints.length === 0) {
     status = "offline"
   }
 
@@ -411,7 +395,7 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
   }
 
   const reset = () => {
-    onChange({ endpoints: defaults.endpoints, identity: defaults.identity })
+    onChange({ endpoints: defaults.endpoints, key: defaults.key })
   }
 
   return (
@@ -422,7 +406,7 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
           {name}, {status}
         </span>
       }
-      forceOpen={Boolean(errors.endpoint || errors.identity)}
+      forceOpen={Boolean(errors.endpoint || errors.key)}
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -488,10 +472,10 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
           )}
         </div>
 
-        <IdentityField
-          value={form.identity}
-          error={errors.identity}
-          onChange={(identity) => onChange({ identity })}
+        <KeyField
+          value={form.key}
+          error={errors.key}
+          onChange={(key) => onChange({ key })}
         />
 
         {!isDefault && (
@@ -510,15 +494,15 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
   )
 }
 
-// MARK: IdentityField
+// MARK: KeyField
 
-interface IdentityFieldProps {
+interface KeyFieldProps {
   value: string
   error?: string
   onChange: (value: string) => void
 }
 
-function IdentityField({ value, error, onChange }: IdentityFieldProps) {
+function KeyField({ value, error, onChange }: KeyFieldProps) {
   const [open, setOpen] = useState(false)
 
   let toggle = "Edit"
@@ -528,13 +512,13 @@ function IdentityField({ value, error, onChange }: IdentityFieldProps) {
     <Collapsible open={open || Boolean(error)} onOpenChange={setOpen}>
       <div className="flex items-center gap-2">
         <Label
-          htmlFor="settings-relay-sync-server"
+          htmlFor="settings-relay-key"
           className={`shrink-0 ${FIELD_LABEL}`}
         >
-          Sync server
+          Key
         </Label>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-          {peerIdOf(value)}
+          {value}
         </span>
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="xs" className="shrink-0">
@@ -545,11 +529,11 @@ function IdentityField({ value, error, onChange }: IdentityFieldProps) {
       <CollapsibleContent className={COLLAPSIBLE_CONTENT}>
         <div className="flex flex-col gap-2 pt-2">
           <Textarea
-            id="settings-relay-sync-server"
+            id="settings-relay-key"
             aria-invalid={Boolean(error)}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="max-h-60 min-h-24 font-mono text-xs break-all"
+            onChange={(e) => onChange(e.target.value.trim())}
+            className="min-h-12 font-mono text-xs break-all"
           />
           {error && <FieldError className="text-xs">{error}</FieldError>}
         </div>

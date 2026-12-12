@@ -124,7 +124,7 @@ export function ChannelMessageList({
 
   // Read once, so the divider stays put while the channel is open
   const [readUntil] = useState(
-    () => workspace.doc().lastRead[selectedChannelUrl] ?? {}
+    () => workspace.fullDoc().lastRead[selectedChannelUrl] ?? {}
   )
 
   const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =

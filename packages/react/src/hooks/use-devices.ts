@@ -1,12 +1,12 @@
-import { useKeyhiveUpdates } from "@automerge/keyhive-react";
-import { uint8ArrayToHex } from "@automerge/automerge-repo-keyhive";
+import { toHex } from "zerno-core";
 
 import { useZerno } from "../ZernoProvider.js";
 import { useAsyncEffect } from "./use-async-effect.js";
+import { useKeyhiveVersion } from "./use-keyhive-version.js";
 
 export function useDevices(account: string | undefined): string[] {
   const zerno = useZerno();
-  const version = useKeyhiveUpdates(zerno.hive);
+  const version = useKeyhiveVersion();
 
   return useAsyncEffect<string[]>(
     () => {
@@ -15,7 +15,7 @@ export function useDevices(account: string | undefined): string[] {
         .find(account)
         .then((found) => zerno.accounts.devices(found))
         .then((devices) =>
-          devices.map((device) => uint8ArrayToHex(device.toBytes())),
+          devices.map((device) => toHex(device.toBytes())),
         );
     },
     [],

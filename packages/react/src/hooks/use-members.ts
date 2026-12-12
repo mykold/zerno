@@ -1,9 +1,9 @@
-import { useKeyhiveUpdates } from "@automerge/keyhive-react";
-import { Power } from "zerno-core";
-import type { AutomergeUrl, DocMember } from "zerno-core";
+import { Power, toHex } from "zerno-core";
+import type { AutomergeUrl } from "zerno-core";
 
 import { useZerno } from "../ZernoProvider.js";
 import { useAsyncEffect } from "./use-async-effect.js";
+import { useKeyhiveVersion } from "./use-keyhive-version.js";
 
 /**
  * Lists everyone with at least `power` on a document, e.g. rendering a
@@ -17,17 +17,25 @@ import { useAsyncEffect } from "./use-async-effect.js";
 export function useMembers(
   id: AutomergeUrl | undefined,
   power: Power = Power.read(),
-): DocMember[] {
+): { id: string; power: Power }[] {
   const zerno = useZerno();
-  const version = useKeyhiveUpdates(zerno.hive);
+  const version = useKeyhiveVersion();
 
-  return useAsyncEffect<DocMember[]>(
+  return useAsyncEffect<{ id: string; power: Power }[]>(
     () => {
       if (!id) return undefined;
-      return zerno.power.membersWithPower({ id, power }).catch((err) => {
-        console.error("Failed to fetch Keyhive members:", err);
-        throw err;
-      });
+      return zerno.power
+        .membersWithPower({ id, power })
+        .then((members) =>
+          members.map((member) => ({
+            id: toHex(member.id.toBytes()),
+            power: member.power,
+          })),
+        )
+        .catch((err) => {
+          console.error("Failed to fetch Keyhive members:", err);
+          throw err;
+        });
     },
     [],
     [id, zerno],

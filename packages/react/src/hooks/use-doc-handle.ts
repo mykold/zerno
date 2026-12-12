@@ -1,8 +1,8 @@
-import { useDocHandle as automergeUseDocHandle } from "@automerge/react/slim";
-import type { AnyDocumentId } from "@automerge/react/slim";
-import type { DocHandle } from "@automerge/automerge-repo/slim";
+import { useMemo, useSyncExternalStore } from "react";
+import type { AutomergeUrl, DocHandle } from "zerno-core";
 
-import { useProgressUpdates } from "./use-progress-updates.js";
+import { useZerno } from "../ZernoProvider.js";
+import { findReady } from "./find-ready.js";
 
 export interface UseDocHandleSuspendingParams {
   suspense: true;
@@ -13,17 +13,18 @@ export interface UseDocHandleSynchronousParams {
 }
 
 export function useDocHandle<T>(
-  id: AnyDocumentId,
+  id: AutomergeUrl,
   params: UseDocHandleSuspendingParams,
 ): DocHandle<T>;
 
 export function useDocHandle<T>(
-  id?: AnyDocumentId,
+  id?: AutomergeUrl,
   params?: UseDocHandleSynchronousParams,
 ): DocHandle<T> | undefined;
 
 /**
  * Returns a `DocHandle<T>` without subscribing the component to its changes.
+ * Waits while the document is unavailable, e.g. until its keys arrive.
  *
  * Pass this into mutation functions or services (`handle.change(...)`) where
  * you don't want every keystroke or remote edit to re-render the component.
@@ -37,12 +38,21 @@ export function useDocHandle<T>(
  * ```
  */
 export function useDocHandle<T>(
-  id?: AnyDocumentId,
+  id?: AutomergeUrl,
   params?: UseDocHandleSuspendingParams | UseDocHandleSynchronousParams,
 ): DocHandle<T> | undefined {
-  useProgressUpdates([id]);
-  return automergeUseDocHandle<T>(
-    id as AnyDocumentId,
-    params as { suspense: false },
-  ) as DocHandle<T> | undefined;
+  const zerno = useZerno();
+  const query = useMemo(
+    () => (id ? zerno.repo.query<T>(id) : undefined),
+    [zerno, id],
+  );
+  const state = useSyncExternalStore(
+    (onChange) => query?.subscribe(() => onChange()) ?? (() => {}),
+    () => query?.state(),
+  );
+
+  if (state?.status === "ready") return state.handle;
+  if (state?.status === "failed") throw state.error;
+  if (!params?.suspense || !id) return undefined;
+  throw findReady<T>(zerno, id);
 }

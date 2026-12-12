@@ -47,8 +47,8 @@ export function GrantChannelSheet({
   const [contactId, setContactId] = useState<string | undefined>()
 
   const addressBook = useAddressBook()
-  const members = useGroupMembers(channel.doc().groupUrl)
-  const candidates = [...addressBook.keys()].filter(
+  const members = useGroupMembers(channel.fullDoc().group)
+  const candidates = addressBook.filter(
     (id) => !members.some((member) => member.id === id)
   )
 
@@ -58,25 +58,25 @@ export function GrantChannelSheet({
       return
     }
 
-    let code: string
+    let member: { code: string } | { account: string }
     if (tab === "account-code") {
       if (!accountCode.trim()) {
         toast.error("Paste an account code")
         return
       }
-      code = accountCode
+      member = { code: accountCode }
     } else {
       if (!contactId) {
         toast.error("Select a contact")
         return
       }
-      code = addressBook.get(contactId)!
+      member = { account: contactId }
     }
 
     try {
       await service.workspaces.grantChannel({
         channel,
-        code,
+        member,
         power: Power.fromString(power),
       })
     } catch (e) {

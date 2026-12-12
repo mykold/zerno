@@ -3,42 +3,59 @@ import type {
   AutomergeUrl,
   DocHandle,
   Repo,
-  RepoFindOptions,
 } from "@automerge/automerge-repo";
-import type { AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
+import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
 
 /** Upper bound for .find(...) when the caller provides no signal. */
 const DEFAULT_FIND_TIMEOUT_MS = 120_000;
 
 export class DocumentService {
-  constructor(
-    private readonly repo: Repo,
-    private readonly hive: AutomergeRepoKeyhive,
-  ) {}
+  constructor(private readonly repo: Repo<KeyhiveExtensions>) {}
 
-  async create<T>(initialValue: T): Promise<DocHandle<T>> {
-    const handle = await this.repo.create2<T>(initialValue);
-    await this.hive.addSyncServerRelayToDoc(handle.url);
-    return handle;
+  async create<T>(initialValue: T): Promise<DocHandle<T, KeyhiveExtensions>> {
+    return await this.repo.create<T>(initialValue);
   }
 
   /**
-   * Finds a document, retrying while it is unavailable (see
-   * {@link RepoFindOptions.unavailableRetryMs}).
+   * Finds a document, waiting while it is unavailable: a document shared with
+   * us becomes readable only once its keys arrive.
    */
   async find<T>(
     id: AutomergeUrl,
-    options?: RepoFindOptions & AbortOptions,
-  ): Promise<DocHandle<T>> {
-    return await this.repo.find<T>(id, {
-      ...options,
-      signal: options?.signal ?? AbortSignal.timeout(DEFAULT_FIND_TIMEOUT_MS),
-      unavailableRetryMs:
-        options?.unavailableRetryMs ?? DEFAULT_FIND_TIMEOUT_MS,
+    options?: AbortOptions,
+  ): Promise<DocHandle<T, KeyhiveExtensions>> {
+    const signal =
+      options?.signal ?? AbortSignal.timeout(DEFAULT_FIND_TIMEOUT_MS);
+    signal.throwIfAborted();
+
+    return await new Promise((resolve, reject) => {
+      let unsubscribe = () => {};
+      const settle = () => {
+        signal.removeEventListener("abort", abort);
+        queueMicrotask(() => unsubscribe());
+      };
+      const abort = () => {
+        settle();
+        reject(signal.reason);
+      };
+      signal.addEventListener("abort", abort);
+
+      unsubscribe = this.repo.query<T>(id).subscribe((state) => {
+        if (state.status === "ready") {
+          settle();
+          resolve(state.handle);
+        } else if (state.status === "failed") {
+          settle();
+          reject(state.error);
+        } else if (state.status === "deleted") {
+          settle();
+          reject(new Error(`Document ${id} was deleted`));
+        }
+      });
     });
   }
 
   async delete(id: AutomergeUrl) {
-    this.repo.delete(id);
+    await this.repo.delete(id);
   }
 }

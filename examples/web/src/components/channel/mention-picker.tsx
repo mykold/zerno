@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { DocHandle } from "@automerge/automerge-repo/slim"
+import type { DocHandle } from "zerno-react"
 import { useDocSelector, useGroupMembers } from "zerno-react"
 
 import { IdentityAvatar } from "@/components/identity-avatar"
@@ -30,7 +30,7 @@ export function useMentionPicker(
   textarea: React.RefObject<HTMLTextAreaElement | null>
 ) {
   const { service, workspace, account: myId } = useAppContext()
-  const members = useGroupMembers(channel.doc().groupUrl)
+  const members = useGroupMembers(channel.fullDoc().group)
   const contacts = useDocSelector(workspace, (d) => d.contacts)
 
   const [caret, setCaret] = useState(0)
@@ -102,7 +102,7 @@ export function useMentionPicker(
 
   /** The message to send: picked labels become `@<identifier>` */
   const toMessage = (draft: string) => {
-    const mentions = workspace.doc().drafts?.[channel.url]?.mentions ?? {}
+    const mentions = workspace.fullDoc().drafts?.[channel.url]?.mentions ?? {}
     let message = draft
     for (const [label, id] of Object.entries(mentions)) {
       message = message.split(`@${label}`).join(`@${id}`)

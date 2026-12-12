@@ -1,19 +1,20 @@
 import { StrictMode, Suspense, useCallback, useState } from "react"
 import { createRoot } from "react-dom/client"
 
-import "@automerge/automerge-subduction"
+import "./forget-v2.ts"
+import "@automerge/subduction"
+import "@keyhive/keyhive"
 import { initializeWasm } from "@automerge/automerge/slim"
 import automergeWasmUrl from "@automerge/automerge/automerge.wasm?url"
-import keyhiveWasmUrl from "@keyhive/keyhive/keyhive_wasm.wasm?url"
 import { RepoContext } from "@automerge/react/slim"
 import { Repo, type AutomergeUrl } from "@automerge/automerge-repo"
 import {
-  initKeyhiveWasmFrom,
-  initializeAutomergeRepoKeyhive,
+  KeyhiveBackend,
   setKeyhiveLogLevel,
 } from "@automerge/automerge-repo-keyhive"
-import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-storage-indexeddb"
-import { Zerno } from "zerno-core"
+import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
+import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
+import { Zerno, fromBase64 } from "zerno-core"
 
 import "./index.css"
 import {
@@ -41,40 +42,41 @@ import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { useInstallToast } from "@/hooks/use-install-toast.tsx"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
-const KEYHIVE_STORAGE_KEY = "keyhive"
-const REPO_STORAGE_KEY = "repo"
+const STORAGE_KEY = "zerno"
 const WORKSPACE_STORAGE_KEY = "zerno-web.workspace-url"
 
-// Started on import, so both download and compile while storage is cleaned up
-const wasmReady = Promise.all([
-  initializeWasm(automergeWasmUrl),
-  initKeyhiveWasmFrom(keyhiveWasmUrl),
-])
+// Started on import, so it downloads and compiles while storage is cleaned up
+const wasmReady = initializeWasm(automergeWasmUrl)
 
 if (import.meta.env.ENVIRONMENT === "production") {
   registerServiceWorker().catch(console.error)
+}
+
+// Held until the page closes
+function holdStorageLock() {
+  return new Promise<boolean>((resolve) => {
+    navigator.locks.request(STORAGE_KEY, { ifAvailable: true }, (lock) => {
+      resolve(lock !== null)
+      if (lock) return new Promise<never>(() => {})
+    })
+  })
 }
 
 async function createKeyhiveRepo() {
   await wasmReady
   setKeyhiveLogLevel(settings.keyhiveLogs)
 
-  const { hive, repo } = await initializeAutomergeRepoKeyhive({
-    createRepo: (config) => new Repo(config),
-    storage: new IndexedDBStorageAdapter(KEYHIVE_STORAGE_KEY),
-    peerIdSuffix: "zerno-web",
-    automaticArchiveIngestion: true,
-    cachingMode: "periodic",
-    syncServer: settings.relay.syncServer,
-    repo: {
-      storage: new IndexedDBStorageAdapter(REPO_STORAGE_KEY),
-      subductionWebsocketEndpoints: settings.relay.subductionWebsocketEndpoints,
-      enableRemoteHeadsGossiping: true,
-    },
-    shareConfigDebounceMs: 50,
+  const relays = settings.relay.endpoints.map(
+    (url) => new WebSocketNetworkAdapter(url)
+  )
+  const backend = await KeyhiveBackend.load({
+    storage: new IndexedDBStorageAdapter({ database: STORAGE_KEY }),
+    network: relays,
+    relays: [fromBase64(settings.relay.key)],
   })
+  const repo = new Repo({ backend })
 
-  return { hive, repo }
+  return { backend, repo, relays }
 }
 
 export interface AppProviderProps {
@@ -183,7 +185,23 @@ async function main() {
     throw settingsError
   }
 
-  await deletePendingStorage(KEYHIVE_STORAGE_KEY, REPO_STORAGE_KEY)
+  // automerge-repo 3 takes one live backend per database, a second tab would
+  // corrupt it
+  if (!(await holdStorageLock())) {
+    root.render(
+      <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+        <StartupError
+          title="Zerno is open in another tab"
+          error="Close it, then reload this one."
+          resetLabel="Reload"
+          onReset={() => location.reload()}
+        />
+      </ThemeProvider>
+    )
+    return
+  }
+
+  await deletePendingStorage(STORAGE_KEY)
   let created: Awaited<ReturnType<typeof createKeyhiveRepo>>
   try {
     created = await createKeyhiveRepo()
@@ -200,13 +218,13 @@ async function main() {
     )
     throw e
   }
-  const { hive, repo } = created
+  const { backend, repo, relays } = created
 
-  const zerno = new Zerno({ repo, hive })
+  const zerno = new Zerno({ repo, backend })
 
   const workspaces = new WorkspaceService(zerno)
   const channels = new ChannelService(zerno)
-  const service = new Service(zerno, workspaces, channels)
+  const service = new Service(zerno, workspaces, channels, relays)
 
   root.render(
     <StrictMode>

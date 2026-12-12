@@ -13,7 +13,6 @@ import {
   Power,
   useDocument,
   useDocumentProgress,
-  useGroupReconcile,
   usePower,
 } from "zerno-react"
 
@@ -136,7 +135,6 @@ function LoadedChannel({
   onChannelCopyUrl,
   onChannelClose,
 }: LoadedChannelProps) {
-  useGroupReconcile(channel.groupUrl)
   const canGrant = usePower(url)?.atLeast(Power.edit()) ?? false
   const unread = useUnread(url, channel)
   const hasUnread = !isSelected && unread.count > 0

@@ -1,15 +1,12 @@
-import type {
-  KeyhiveLogLevel,
-  SyncServerIdentity,
-} from "@automerge/automerge-repo-keyhive"
+import type { KeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
 
-import { SYNC_SERVER } from "./sync-server.ts"
+import { RELAY } from "./sync-server.ts"
 
 const SETTINGS_KEY = "zerno-web.settings"
 
 export interface Relay {
-  syncServer: SyncServerIdentity
-  subductionWebsocketEndpoints: string[]
+  key: string /* base64 verifying key */
+  endpoints: string[]
 }
 
 export interface Settings {
@@ -20,7 +17,7 @@ export interface Settings {
 }
 
 export const defaultSettings: Settings = {
-  relay: SYNC_SERVER,
+  relay: RELAY,
   keyhiveLogs: "warn",
   repoLogs: "",
   sound: true,
@@ -80,16 +77,11 @@ function loadSettings(): Settings {
 }
 
 function checkRelay(relay: Relay) {
-  if (typeof relay.syncServer?.peerId !== "string") {
-    throw new Error("relay has no syncServer.peerId")
+  if (typeof relay.key !== "string") throw new Error("relay has no key")
+  if (!Array.isArray(relay.endpoints)) {
+    throw new Error("relay has no endpoints")
   }
-  if (typeof relay.syncServer.contactCardJson !== "string") {
-    throw new Error("relay has no syncServer.contactCardJson")
-  }
-  if (!Array.isArray(relay.subductionWebsocketEndpoints)) {
-    throw new Error("relay has no subductionWebsocketEndpoints")
-  }
-  for (const url of relay.subductionWebsocketEndpoints) {
+  for (const url of relay.endpoints) {
     if (typeof url !== "string") throw new Error(`bad endpoint ${url}`)
   }
 }

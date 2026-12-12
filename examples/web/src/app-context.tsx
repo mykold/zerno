@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect } from "react"
-import type { AutomergeUrl, DocHandle } from "@automerge/react"
+import type { AutomergeUrl, DocHandle } from "zerno-react"
 
 import type { Service, ZernoWorkspace } from "@/service"
 import { useDocHandle, useDocSelector } from "zerno-react"
