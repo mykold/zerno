@@ -19,6 +19,8 @@ export interface ZernoInvite {
   created: number /* ms */
   creator: string /* Account id */
   joined?: string /* Account id */
+  note?: string
+  expires?: number /* ms */
 }
 
 export class ChannelService {

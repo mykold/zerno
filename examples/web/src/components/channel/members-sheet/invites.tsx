@@ -4,6 +4,7 @@ import {
   ClockIcon,
   CopyIcon,
   Share2Icon,
+  TimerOffIcon,
   UserCheckIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -13,6 +14,8 @@ import { SheetFooter } from "@/components/ui/sheet"
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { QrCode } from "@/components/qr-code"
 import {
   ContactLabel,
@@ -23,19 +26,40 @@ import { MessageTimestamp } from "@/components/message-timestamp"
 import { PowerBadge } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
-import type { ZernoChannel } from "@/service"
+import type { ZernoChannel, ZernoInvite } from "@/service"
 
 import type { ViewProps } from "./index"
 import { Detail, Details, List, ListButton, SheetBody } from "./layout"
 
+const HOUR = 60 * 60 * 1000 /* ms */
+
+const LIFETIMES = [
+  { value: "never", label: "Never", ms: 0 },
+  { value: "hour", label: "1 hour", ms: HOUR },
+  { value: "day", label: "1 day", ms: 24 * HOUR },
+  { value: "week", label: "7 days", ms: 7 * 24 * HOUR },
+]
+
+function isExpired(invite: ZernoInvite): boolean {
+  return !invite.joined && !!invite.expires && invite.expires <= Date.now()
+}
+
 // MARK: InviteStatus
 
-function InviteStatus({ joined }: { joined?: string }) {
-  if (joined) {
+function InviteStatus({ invite }: { invite: ZernoInvite }) {
+  if (invite.joined) {
     return (
       <span className="flex items-center gap-1.5">
         <UserCheckIcon className="size-4 text-muted-foreground" />
         Joined
+      </span>
+    )
+  }
+  if (isExpired(invite)) {
+    return (
+      <span className="flex items-center gap-1.5">
+        <TimerOffIcon className="size-4 text-muted-foreground" />
+        Expired
       </span>
     )
   }
@@ -78,11 +102,13 @@ export function InvitesView({ url, setView }: ViewProps) {
                       </span>
                     </span>
                   ) : (
-                    <InviteStatus />
+                    <InviteStatus invite={invite} />
                   )}
                 </ItemTitle>
-                <ItemDescription>
-                  <MessageTimestamp timestamp={invite.created} />
+                <ItemDescription className="truncate">
+                  {invite.note ?? (
+                    <MessageTimestamp timestamp={invite.created} />
+                  )}
                 </ItemDescription>
               </ListButton>
             ))}
@@ -104,16 +130,21 @@ export function NewInviteView({ url, setView }: ViewProps) {
   const { workspace, service } = useAppContext()
   const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
   const [power, setPower] = useState<string | undefined>()
+  const [lifetime, setLifetime] = useState("week")
+  const [note, setNote] = useState("")
   const [creating, setCreating] = useState(false)
 
   const create = async () => {
     if (!power) return
     setCreating(true)
+    const ms = LIFETIMES.find((l) => l.value === lifetime)!.ms
     try {
       const id = await service.workspaces.createInvite({
         workspace,
         channel,
         power,
+        note,
+        expires: ms ? Date.now() + ms : undefined,
       })
       setView({ name: "invite", id })
     } catch (e) {
@@ -126,14 +157,51 @@ export function NewInviteView({ url, setView }: ViewProps) {
 
   return (
     <>
-      <SheetBody className="gap-3">
-        <Label>Power</Label>
-        <PowerSelect
-          url={url}
-          value={power}
-          onValueChange={setPower}
-          forPerson
-        />
+      <SheetBody>
+        <div className="grid gap-2">
+          <Label>Power</Label>
+          <PowerSelect
+            url={url}
+            value={power}
+            onValueChange={setPower}
+            forPerson
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label>Expires after</Label>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={0}
+            value={lifetime}
+            onValueChange={(v) => v && setLifetime(v)}
+            className="w-full"
+          >
+            {LIFETIMES.map((l) => (
+              <ToggleGroupItem key={l.value} value={l.value} className="flex-1">
+                {l.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <p className="text-sm text-muted-foreground">
+            {lifetime === "never"
+              ? "The link works until someone joins or you revoke it."
+              : "Zerno revokes the link once it expires and the app is open on one of your devices. Until then it still works."}
+          </p>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="invite-note">Note</Label>
+          <Textarea
+            id="invite-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="e.g. For Bob from work"
+            className="min-h-16"
+          />
+          <p className="text-sm text-muted-foreground">
+            Everyone in the channel sees it.
+          </p>
+        </div>
       </SheetBody>
       <SheetFooter>
         <Button onClick={create} disabled={!power || creating}>
@@ -154,6 +222,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
   const [revoking, setRevoking] = useState(false)
   const [copied, setCopied] = useState(false)
   const invite = doc.invites?.[id]
+  const [note, setNote] = useState(invite?.note ?? "")
 
   // Revoked here or on another device
   useEffect(() => {
@@ -169,6 +238,19 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
   if (!invite) return null
 
   const canRevoke = invite.creator === account || doc.owner === account
+  const isUsable = !invite.joined && !isExpired(invite)
+
+  const saveNote = async () => {
+    try {
+      await service.workspaces.editInviteNote({ channel, id, note })
+    } catch (e) {
+      toast.error("Could not save the note", {
+        description: (e as Error).message,
+      })
+      return
+    }
+    toast.success("Note saved")
+  }
 
   const copy = async (link: string) => {
     try {
@@ -204,13 +286,13 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
       setRevoking(false)
       return
     }
-    toast.success(invite.joined ? "Removed from the list" : "Link revoked")
+    toast.success(isUsable ? "Link revoked" : "Removed from the list")
   }
 
   return (
     <>
       <SheetBody>
-        {!invite.joined && link && (
+        {isUsable && link && (
           <div className="grid justify-items-center gap-3">
             <QrCode
               value={link}
@@ -235,7 +317,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
           </div>
         )}
 
-        {!invite.joined && !link && (
+        {isUsable && !link && (
           <p className="text-sm text-muted-foreground">
             Only the person who created it has this link.
           </p>
@@ -243,7 +325,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
 
         <Details>
           <Detail label="Status">
-            <InviteStatus joined={invite.joined} />
+            <InviteStatus invite={invite} />
           </Detail>
           {invite.joined && (
             <Detail label="Joined">
@@ -257,20 +339,60 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
           <Detail label="Created">
             <MessageTimestamp timestamp={invite.created} />
           </Detail>
+          {!invite.joined && (
+            <Detail label="Expires">
+              {invite.expires ? (
+                <MessageTimestamp timestamp={invite.expires} />
+              ) : (
+                <span className="text-xs text-muted-foreground">Never</span>
+              )}
+            </Detail>
+          )}
+          {!canRevoke && invite.note && (
+            <Detail label="Note">
+              <span className="min-w-0 break-words">{invite.note}</span>
+            </Detail>
+          )}
           <Detail label="Created by">
             <IdentifierAvatar id={invite.creator} className="size-5" />
             <Identifier id={invite.creator} className="min-w-0" />
           </Detail>
         </Details>
+
+        {canRevoke && (
+          <div className="grid gap-2">
+            <Label htmlFor="invite-note">Note</Label>
+            <Textarea
+              id="invite-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. For Bob from work"
+              className="min-h-16"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">
+                Everyone in the channel sees it.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={saveNote}
+                disabled={note.trim() === (invite.note ?? "")}
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        )}
       </SheetBody>
       {canRevoke && (
         <SheetFooter>
           <Button
-            variant={invite.joined ? "outline" : "destructive"}
+            variant={isUsable ? "destructive" : "outline"}
             onClick={revoke}
             disabled={revoking}
           >
-            {invite.joined ? "Remove from list" : "Revoke link"}
+            {isUsable ? "Revoke link" : "Remove from list"}
           </Button>
         </SheetFooter>
       )}

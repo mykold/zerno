@@ -40,6 +40,7 @@ import { BuildVersion } from "@/components/build-version.tsx"
 import { DeleteDataDialog } from "@/components/delete-data-dialog.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
+import { useSettleInvites } from "@/hooks/use-settle-invites"
 import { useInstallToast } from "@/hooks/use-install-toast.tsx"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
@@ -124,8 +125,14 @@ export function AppProvider({
       {children}
       <LinkDeviceDialog />
       <JoinChannelDialog />
+      <InviteSettler />
     </AppContextProvider>
   )
+}
+
+function InviteSettler() {
+  useSettleInvites()
+  return null
 }
 
 interface StartupErrorProps {

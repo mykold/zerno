@@ -8,7 +8,7 @@ import { fromHex, toHex } from "zerno-core"
 
 // The secret goes after "#", so it never reaches the server
 const MARK = "#invite="
-const VERSION = 1
+const VERSION = 2
 const POWERS = ["relay", "read", "edit", "admin"]
 
 export interface InviteLink {
@@ -17,6 +17,7 @@ export interface InviteLink {
   power: string /* "relay" | "read" | "edit" | "admin" */
   secret: Uint8Array
   name: string /* the channel's name when the invite was created */
+  expires?: number /* ms */
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -36,7 +37,7 @@ export function inviteLink(invite: InviteLink): string {
   const group = fromHex(invite.group)
   const name = new TextEncoder().encode(invite.name)
   const bytes = new Uint8Array(
-    4 + doc.length + group.length + invite.secret.length + name.length
+    8 + doc.length + group.length + invite.secret.length + name.length
   )
   let at = 0
   bytes[at++] = VERSION
@@ -46,6 +47,12 @@ export function inviteLink(invite: InviteLink): string {
   bytes.set(group, at)
   at += group.length
   bytes[at++] = POWERS.indexOf(invite.power)
+  // Seconds, 0 for never
+  new DataView(bytes.buffer).setUint32(
+    at,
+    Math.ceil((invite.expires ?? 0) / 1000)
+  )
+  at += 4
   bytes[at++] = invite.secret.length
   bytes.set(invite.secret, at)
   at += invite.secret.length
@@ -65,6 +72,8 @@ export function openedInvite(hash = location.hash): InviteLink | undefined {
   const group = toHex(bytes.slice(at, at + 32))
   at += 32
   const power = POWERS[bytes[at++]]
+  const expires = new DataView(bytes.buffer).getUint32(at) * 1000
+  at += 4
   const secretLength = bytes[at++]
   const secret = bytes.slice(at, at + secretLength)
   at += secretLength
@@ -77,6 +86,7 @@ export function openedInvite(hash = location.hash): InviteLink | undefined {
     power,
     secret,
     name: new TextDecoder().decode(bytes.slice(at)),
+    ...(expires && { expires }),
   }
 }
 

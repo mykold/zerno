@@ -1,5 +1,5 @@
 import type { AutomergeUrl, DocHandle, NetworkAdapter } from "zerno-core"
-import { Power, accountId, decodeContactCard } from "zerno-core"
+import { Power, accountId, decodeContactCard, toHex } from "zerno-core"
 import type { Account, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
@@ -294,8 +294,11 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
     power: string
+    note?: string
+    expires?: number /* ms */
   }): Promise<string /* Invite identity */> {
     const { group, name } = args.channel.fullDoc()
+    const note = args.note?.trim()
     const invite = await this.zerno.invites.create({
       group,
       power: Power.fromString(args.power),
@@ -306,6 +309,7 @@ export class WorkspaceService {
       power: args.power,
       secret: invite.secret,
       name,
+      expires: args.expires,
     })
     await args.workspace.change((d) => {
       d.invites ??= {}
@@ -317,9 +321,24 @@ export class WorkspaceService {
         power: args.power,
         created: Date.now(),
         creator: args.workspace.fullDoc().account,
+        ...(note && { note }),
+        ...(args.expires && { expires: args.expires }),
       }
     })
     return invite.id
+  }
+
+  async editInviteNote(args: {
+    channel: DocHandle<ZernoChannel>
+    id: string
+    note: string
+  }): Promise<void> {
+    const note = args.note.trim()
+    await args.channel.change((d) => {
+      const invite = d.invites![args.id]!
+      if (note) invite.note = note
+      else delete invite.note
+    })
   }
 
   async revokeInvite(args: {
@@ -327,33 +346,36 @@ export class WorkspaceService {
     channel: DocHandle<ZernoChannel>
     id: string
   }): Promise<void> {
-    // A used invite is revoked already, so this only removes it from the list
-    if (!args.channel.fullDoc().invites?.[args.id]?.joined) {
-      await this.zerno.groups.revoke({
-        group: args.channel.fullDoc().group,
-        member: args.id,
-      })
+    // A used or expired invite is revoked already, so this only removes it
+    // from the list
+    const { group } = args.channel.fullDoc()
+    const members = await this.zerno.groups.members(group)
+    if (members.some((member) => toHex(member.id.toBytes()) === args.id)) {
+      await this.zerno.groups.revoke({ group, member: args.id })
     }
     await args.channel.change((d) => delete d.invites?.[args.id])
     await args.workspace.change((d) => delete d.invites?.[args.id])
   }
 
   /**
-   * Marks who joined through the invites this account created, and revokes
-   * those invites: a used invite cannot let anyone else in
+   * Revokes the invites this account created that were used or expired: a
+   * used invite cannot let anyone else in
    */
   async settleInvites(args: {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
     const { group, invites } = args.channel.fullDoc()
-    const me = args.workspace.fullDoc().account
+    const links = args.workspace.fullDoc().invites ?? {}
     for (const [id, invite] of Object.entries(invites ?? {})) {
-      if (invite.creator !== me || invite.joined) continue
+      // Only the creator has the link, and loses it once it is settled
+      if (!links[id]) continue
       const joined = await this.zerno.invites.joinedBy({ group, id })
-      if (!joined) continue
+      if (!joined && (!invite.expires || invite.expires > Date.now())) continue
       await this.zerno.groups.revoke({ group, member: id })
-      await args.channel.change((d) => (d.invites![id]!.joined = joined))
+      if (joined) {
+        await args.channel.change((d) => (d.invites![id]!.joined = joined))
+      }
       await args.workspace.change((d) => delete d.invites?.[id])
     }
   }

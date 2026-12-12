@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { ChevronLeftIcon } from "lucide-react"
-import { useDocHandle, useKeyhiveVersion } from "zerno-react"
 
 import {
   Sheet,
@@ -11,8 +10,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
-import { useAppContext } from "@/app-context"
-import type { ZernoChannel } from "@/service"
 
 import { MembersView } from "./members"
 import { MemberView } from "./member"
@@ -100,17 +97,7 @@ export function MembersSheet({
 
 // Mounted only while the sheet is open, so every open starts on Members
 function MembersSheetViews({ url }: { url: AutomergeUrl }) {
-  const { workspace, service } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const version = useKeyhiveVersion()
   const [view, setView] = useState<View>({ name: "members" })
-
-  // Who joined through this account's invites; a used invite stops working
-  useEffect(() => {
-    service.workspaces
-      .settleInvites({ workspace, channel })
-      .catch((e) => console.error("Could not settle invites", e))
-  }, [service, workspace, channel, version])
 
   const { title, description, parent } = HEADERS[view.name]
 

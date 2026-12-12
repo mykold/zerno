@@ -25,6 +25,7 @@ export function JoinChannelDialog() {
   const [invite, forget] = useInviteLink()
   const [isJoining, setIsJoining] = useState(false)
   const isOnline = useRelayConnected()
+  const isExpired = !!invite?.expires && invite.expires <= Date.now()
 
   const join = async () => {
     if (!invite) return
@@ -73,16 +74,18 @@ export function JoinChannelDialog() {
         <DialogHeader>
           <DialogTitle>Join #{invite?.name}?</DialogTitle>
           <DialogDescription>
-            {isOnline
-              ? `You will be able to ${invite?.power} this channel.`
-              : "You're offline. Connect to the internet to join."}
+            {isExpired
+              ? "This link expired. Ask for a new one."
+              : isOnline
+                ? `You will be able to ${invite?.power} this channel.`
+                : "You're offline. Connect to the internet to join."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={forget} disabled={isJoining}>
             Cancel
           </Button>
-          <Button onClick={join} disabled={isJoining || !isOnline}>
+          <Button onClick={join} disabled={isJoining || !isOnline || isExpired}>
             {isJoining ? "Joining..." : "Join"}
           </Button>
         </DialogFooter>
