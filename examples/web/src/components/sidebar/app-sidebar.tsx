@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { useLocation } from "react-router"
 import {
   SquarePenIcon,
@@ -6,12 +6,9 @@ import {
   Link2Icon,
   SunIcon,
   MoonIcon,
-  Trash2Icon,
 } from "lucide-react"
 import { useDocSelector } from "zerno-react"
 import { toast } from "sonner"
-import { ContactCard } from "@automerge/automerge-repo-keyhive"
-import { uint8ArrayToHex } from "@automerge/automerge-repo-keyhive/dist/utilities.js"
 
 import {
   SidebarTrigger,
@@ -30,27 +27,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { useAppContext } from "@/app-context"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
 import { Identifier } from "@/components/identifier"
-import { identifierColor } from "@/utilities"
 import { useTheme } from "@/components/theme-provider"
-import { requestStorageDeletion } from "@/storage"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
+import { SettingsDialog } from "./settings-dialog"
 
 // MARK: ThemeTooltip
 
@@ -83,12 +70,21 @@ function ThemeTooltip() {
   )
 }
 
-// MARK: CopyContactCardTooltip
+// MARK: CopyAccountCodeTooltip
 
-function CopyContactCardTooltip({ contactCard }: { contactCard: ContactCard }) {
-  const onCopyContactCardClick = async () => {
-    await navigator.clipboard.writeText(uint8ArrayToHex(contactCard.toBytes()))
-    toast.success("Contact card copied to clipboard")
+function CopyAccountCodeTooltip() {
+  const { workspace, service } = useAppContext()
+
+  const onCopyAccountCodeClick = async () => {
+    try {
+      const code = await service.workspaces.accountCode(workspace)
+      await navigator.clipboard.writeText(code)
+      toast.success("Account code copied to clipboard")
+    } catch (e) {
+      toast.error("Could not copy account code", {
+        description: (e as Error).message,
+      })
+    }
   }
 
   return (
@@ -98,90 +94,36 @@ function CopyContactCardTooltip({ contactCard }: { contactCard: ContactCard }) {
           variant="ghost"
           size="icon"
           className="h-7 w-7 text-muted-foreground hover:text-foreground"
-          aria-label="Copy contact card"
-          onClick={onCopyContactCardClick}
+          aria-label="Copy account code"
+          onClick={onCopyAccountCodeClick}
         >
           <CopyIcon className="size-4" />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top" className="text-xs">
-        Copy contact card
+        Copy account code
       </TooltipContent>
     </Tooltip>
-  )
-}
-
-// MARK: DeleteDataTooltip
-
-function DeleteDataTooltip() {
-  return (
-    <Dialog>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
-              aria-label="Delete all data"
-            >
-              <Trash2Icon className="size-4" />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="text-xs">
-          Delete all data
-        </TooltipContent>
-      </Tooltip>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Delete all data?</DialogTitle>
-          <DialogDescription>
-            Everything stored on this device is deleted for good and cannot be
-            recovered.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button variant="destructive" onClick={requestStorageDeletion}>
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
 
 // MARK: AppSidebarFooter
 
 function AppSidebarFooter() {
-  const { service } = useAppContext()
-
-  const [id] = useState(() => service.zerno.identity.id("string"))
-  const [contactCard] = useState(() => service.zerno.identity.contactCard())
+  const { account: id } = useAppContext()
 
   return (
     <SidebarFooter className="bg-sidebar-accent/50">
       <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-        <Avatar className="h-6 w-6">
-          <AvatarFallback
-            aria-hidden
-            className="text-xs font-medium text-white"
-            style={{ backgroundColor: identifierColor(id) }}
-          >
-            {id.substring(0, 2).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
+        <IdentityAvatar id={id} className="h-6 w-6" />
         <Identifier
           id={id}
           className="text-xs group-data-[collapsible=icon]:hidden"
         />
         <div className="ml-auto flex items-center gap-1 group-data-[collapsible=icon]:hidden">
           <ThemeTooltip />
-          <CopyContactCardTooltip contactCard={contactCard} />
-          <DeleteDataTooltip />
+          <CopyAccountCodeTooltip />
+          <SettingsDialog />
         </div>
       </div>
     </SidebarFooter>
@@ -205,40 +147,47 @@ export function AppSidebar() {
   return (
     <Sidebar
       collapsible={isInline ? "none" : "icon"}
-      className="max-md:h-dvh max-md:w-full"
+      className="overflow-hidden whitespace-nowrap max-md:h-dvh max-md:w-full"
     >
       <SidebarHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-2 group-data-[collapsible=icon]:justify-center">
-        <p className="truncate text-base font-semibold group-data-[collapsible=icon]:hidden">
+        <a
+          href="https://github.com/mykold/zerno"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="truncate rounded-sm text-base font-semibold group-data-[collapsible=icon]:hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
           zerno-web
-        </p>
+        </a>
         {!isInline && (
           <SidebarTrigger className="ml-auto group-data-[collapsible=icon]:ml-0" />
         )}
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <CreateChannelPopover>
-                <SidebarMenuButton className="hover:bg-sidebar-accent">
-                  <SquarePenIcon />
-                  Create channel
-                </SidebarMenuButton>
-              </CreateChannelPopover>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <OpenChannelPopover>
-                <SidebarMenuButton className="hover:bg-sidebar-accent">
-                  <Link2Icon />
-                  Open channel
-                </SidebarMenuButton>
-              </OpenChannelPopover>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
-        <nav aria-label="Channels">
-          <Channels urls={channels ?? []} />
-        </nav>
+        <ScrollArea className="min-h-0 flex-1">
+          <SidebarGroup>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <CreateChannelPopover>
+                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                    <SquarePenIcon />
+                    Create channel
+                  </SidebarMenuButton>
+                </CreateChannelPopover>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <OpenChannelPopover>
+                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                    <Link2Icon />
+                    Open channel
+                  </SidebarMenuButton>
+                </OpenChannelPopover>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+          <nav aria-label="Channels">
+            <Channels urls={channels ?? []} />
+          </nav>
+        </ScrollArea>
       </SidebarContent>
       <AppSidebarFooter />
     </Sidebar>

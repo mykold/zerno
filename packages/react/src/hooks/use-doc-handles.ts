@@ -2,7 +2,7 @@ import { useDocHandles as automergeUseDocHandles } from "@automerge/react/slim";
 import type { DocHandle } from "@automerge/automerge-repo/slim";
 import type { AutomergeUrl } from "zerno-core";
 
-import { useRetryUnavailableDocs } from "./use-retry-unavailable-docs.js";
+import { useProgressUpdates } from "./use-progress-updates.js";
 
 export type DocHandleMap<T> = Map<AutomergeUrl, DocHandle<T> | undefined>;
 
@@ -24,6 +24,6 @@ export function useDocHandles<T>(
   ids: AutomergeUrl[],
   options?: UseDocHandlesParams,
 ): DocHandleMap<T> {
-  useRetryUnavailableDocs(ids);
+  useProgressUpdates(ids);
   return automergeUseDocHandles<T>(ids, options) as DocHandleMap<T>;
 }

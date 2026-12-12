@@ -1,15 +1,16 @@
 import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
 import { ImmutableString } from "@automerge/automerge-repo"
+import { uint8ArrayToHex } from "@automerge/automerge-repo-keyhive"
 import { Power } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
-import type { ZernoMessageList } from "./messages.js"
+import { PAGE_SIZE, type ZernoMessageList } from "./messages.js"
 
 export interface ZernoChannel {
   name: string
   groupUrl: AutomergeUrl /* Group */
-  phonebookId: AutomergeUrl
-  messages: Record<string /* Identifier */, AutomergeUrl /* ZernoMessageList */>
+  owner: string /* Account id */
+  messages: Record<string /* Device Identifier */, AutomergeUrl /* ZernoMessageList */>
 }
 
 export class ChannelService {
@@ -30,56 +31,134 @@ export class ChannelService {
     })
   }
 
+  /** This device's newest message list in `channel`, created on first use */
+  private async myMessageList(
+    channel: DocHandle<ZernoChannel>,
+    author: string
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const device = this.zerno.identity.id("string")
+
+    const messageListId = channel.doc().messages[device]
+    if (messageListId) {
+      return await this.zerno.documents.find<ZernoMessageList>(messageListId)
+    }
+    return await this.startMessageList(channel, {
+      author,
+      messages: [],
+      reactions: {},
+      clock: 0,
+    })
+  }
+
+  private async startMessageList(
+    channel: DocHandle<ZernoChannel>,
+    initial: ZernoMessageList
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const messageList =
+      await this.zerno.documents.create<ZernoMessageList>(initial)
+
+    // Members of the group get power over the new message list, including
+    // the ones that join later
+    const group = await this.zerno.groups.find(channel.doc().groupUrl)
+    await this.zerno.groups.addDocument({
+      group,
+      id: messageList.url,
+      power: Power.read(),
+    })
+
+    const device = this.zerno.identity.id("string")
+    channel.change((d) => (d.messages[device] = messageList.url))
+    return messageList
+  }
+
   async sendMessage(args: {
     channel: DocHandle<ZernoChannel>
+    author: string
     content: string
+    replyTo?: string
+    after: number
   }) {
-    const author = this.zerno.identity.id("string")
+    let messageList = await this.myMessageList(args.channel, args.author)
 
-    let messageList: DocHandle<ZernoMessageList>
-
-    const messageListId = args.channel.doc().messages[author]
-    if (!messageListId) {
-      messageList = await this.zerno.documents.create<ZernoMessageList>({
+    if (messageList.doc().messages.length >= PAGE_SIZE) {
+      const reactions: ZernoMessageList["reactions"] = {}
+      for (const [id, emoji] of Object.entries(messageList.doc().reactions)) {
+        reactions[id] = [...emoji]
+      }
+      messageList = await this.startMessageList(args.channel, {
+        author: args.author,
         messages: [],
+        reactions,
+        clock: messageList.doc().clock,
+        previous: messageList.url,
       })
-
-      // Members of the group get power over the new message list, including
-      // the ones that join later
-      const group = await this.zerno.groups.find(args.channel.doc().groupUrl)
-      await this.zerno.groups.addDocument({
-        group,
-        id: messageList.url,
-        power: Power.read(),
-      })
-    } else {
-      messageList =
-        await this.zerno.documents.find<ZernoMessageList>(messageListId)
     }
 
-    messageList.change((d) =>
+    const clock = Math.max(args.after, messageList.doc().clock) + 1
+    messageList.change((d) => {
+      d.clock = clock
       d.messages.push({
         id: crypto.randomUUID(), // TODO
-        author,
+        author: args.author,
         content: new ImmutableString(args.content),
+        clock,
         createdAt: Date.now(),
+        ...(args.replyTo && { replyTo: args.replyTo }),
       })
-    )
+    })
 
     // Flush capability grants immediately so peers get decryption keys ASAP.
     this.zerno.syncKeyhive()
-
-    if (!args.channel.doc().messages[author]) {
-      args.channel.change((d) => (d.messages[author] = messageList.url))
-    }
   }
 
-  editMessage(args: {
-    messageList: DocHandle<ZernoMessageList>
+  /** Adds your `emoji` to message `id`, or takes it back from all your devices */
+  async toggleReaction(args: {
+    channel: DocHandle<ZernoChannel>
+    id: string
+    emoji: string
+    author: string
+  }) {
+    const account = await this.zerno.accounts.find(args.author)
+    const mine: DocHandle<ZernoMessageList>[] = []
+    for (const device of await this.zerno.accounts.devices(account)) {
+      const url = args.channel.doc().messages[uint8ArrayToHex(device.toBytes())]
+      if (url) mine.push(await this.zerno.documents.find<ZernoMessageList>(url))
+    }
+
+    const isReacted = mine.some((list) =>
+      list.doc().reactions[args.id]?.includes(args.emoji)
+    )
+    if (isReacted) {
+      for (const list of mine) {
+        list.change((d) => {
+          const emojis = d.reactions[args.id]
+          if (!emojis) return
+          const index = emojis.indexOf(args.emoji)
+          if (index !== -1) emojis.splice(index, 1)
+          if (emojis.length === 0) delete d.reactions[args.id]
+        })
+      }
+    } else {
+      const list = await this.myMessageList(args.channel, args.author)
+      list.change((d) => {
+        // Read back after assigning: the assigned [] is not the document's list
+        d.reactions[args.id] ??= []
+        d.reactions[args.id].push(args.emoji)
+      })
+    }
+
+    this.zerno.syncKeyhive()
+  }
+
+  async editMessage(args: {
+    messageList: AutomergeUrl
     id: string
     content: string
-  }): void {
-    args.messageList.change((d) => {
+  }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.messageList
+    )
+    messageList.change((d) => {
       const message = d.messages.find((message) => message.id === args.id)
       if (!message) throw new Error("Message not found")
       const content = args.content.trim()
@@ -89,11 +168,11 @@ export class ChannelService {
     })
   }
 
-  deleteMessage(args: {
-    messageList: DocHandle<ZernoMessageList>
-    id: string
-  }): void {
-    args.messageList.change((d) => {
+  async deleteMessage(args: { messageList: AutomergeUrl; id: string }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.messageList
+    )
+    messageList.change((d) => {
       const index = d.messages.findIndex((message) => message.id === args.id)
       if (index === -1) throw new Error("Message not found")
       d.messages.splice(index, 1)

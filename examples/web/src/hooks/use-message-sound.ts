@@ -2,6 +2,7 @@ import useSound from "use-sound"
 
 import { useNewMessage } from "@/hooks/use-new-message"
 import type { ZernoMessage } from "@/service"
+import { settings } from "@/settings"
 
 export function useNewMessageSound(
   messages: ZernoMessage[],
@@ -12,6 +13,7 @@ export function useNewMessageSound(
 
   useNewMessage(messages, myId, () => {
     if (!document.hidden && document.hasFocus()) return
+    if (!settings.sound) return
     play()
   })
 }

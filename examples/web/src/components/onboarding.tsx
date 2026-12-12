@@ -1,0 +1,156 @@
+import { useEffect, useState } from "react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { QrCode } from "@/components/qr-code"
+import { useLinkedCode } from "@/hooks/use-linked-code"
+import { useLinkedWorkspace } from "@/hooks/use-linked-workspace"
+import { deviceLink } from "@/lib/device-link"
+import type { Service } from "@/service"
+
+export interface OnboardingProps {
+  service: Service
+  onCreate: () => Promise<void>
+  onLinked: (url: AutomergeUrl) => void
+}
+
+export function Onboarding({ service, onCreate, onLinked }: OnboardingProps) {
+  const [isCreating, setIsCreating] = useState(false)
+  const [isLinking, setIsLinking] = useState(false)
+  const [linkedCode] = useLinkedCode()
+
+  const handleCreate = async () => {
+    setIsCreating(true)
+    try {
+      await onCreate()
+    } catch (e) {
+      toast.error("Could not create account", {
+        description: (e as Error).message,
+      })
+      setIsCreating(false)
+    }
+  }
+
+  if (isLinking) {
+    return (
+      <OnboardingFrame>
+        <LinkAccount
+          service={service}
+          onBack={() => setIsLinking(false)}
+          onLinked={onLinked}
+        />
+      </OnboardingFrame>
+    )
+  }
+
+  return (
+    <OnboardingFrame>
+      {/* iOS keeps a home screen app apart from Safari, so a scanned link can
+          land here */}
+      {linkedCode && (
+        <p className="text-center text-sm text-muted-foreground">
+          To link a device, open this link where your account is, or paste it in
+          Settings, then Devices
+        </p>
+      )}
+      <Button onClick={handleCreate} disabled={isCreating}>
+        Create account
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() => setIsLinking(true)}
+        disabled={isCreating}
+      >
+        Link to an account
+      </Button>
+    </OnboardingFrame>
+  )
+}
+
+export function OnboardingSkeleton() {
+  return (
+    <OnboardingFrame>
+      <Button disabled>Create account</Button>
+      <Button variant="outline" disabled>
+        Link to an account
+      </Button>
+    </OnboardingFrame>
+  )
+}
+
+function OnboardingFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-dvh w-full flex-col items-center justify-center gap-6 bg-background px-4 text-foreground">
+      <div className="flex flex-col items-center gap-3">
+        <img src="/favicon.svg" alt="" className="size-12" />
+        <h1 className="text-xl font-semibold">zerno-web</h1>
+      </div>
+      <div className="flex w-full max-w-xs flex-col gap-2">{children}</div>
+    </div>
+  )
+}
+
+interface LinkAccountProps {
+  service: Service
+  onBack: () => void
+  onLinked: (url: AutomergeUrl) => void
+}
+
+function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
+  const [link] = useState(() =>
+    deviceLink(service.zerno.identity.contactCard("string"))
+  )
+  const url = useLinkedWorkspace(service)
+
+  useEffect(() => {
+    if (url) onLinked(url)
+  }, [url, onLinked])
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(link)
+    toast.success("Device link copied to clipboard")
+  }
+
+  const share = async () => {
+    try {
+      await navigator.share({ url: link })
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return
+      toast.error("Could not share", { description: (e as Error).message })
+    }
+  }
+
+  return (
+    <>
+      <QrCode value={link} label="Device link" className="w-full" />
+      <p className="text-center text-sm text-muted-foreground">
+        Scan this code with the camera of a device where your account is
+      </p>
+      <div className="flex gap-2">
+        <Button variant="outline" className="flex-1" onClick={copy}>
+          <CopyIcon />
+          Copy link
+        </Button>
+        {"share" in navigator && (
+          <Button variant="outline" className="flex-1" onClick={share}>
+            <Share2Icon />
+            Share link
+          </Button>
+        )}
+      </div>
+      <p className="text-center text-sm text-muted-foreground">
+        No camera? Send it the link and open it there, or paste it in Settings,
+        then Devices
+      </p>
+      <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2Icon className="size-4 animate-spin" />
+        Waiting for your other device
+      </p>
+      <Button variant="ghost" onClick={onBack}>
+        Back
+      </Button>
+    </>
+  )
+}

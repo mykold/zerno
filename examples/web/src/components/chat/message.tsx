@@ -1,14 +1,26 @@
-import { memo, useState, type KeyboardEvent } from "react"
-import type { DocHandle } from "@automerge/automerge-repo"
+import { memo, useRef, useState, type KeyboardEvent } from "react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
+import { useDocText } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
+import { useLongPress } from "@/hooks/use-long-press"
 import { identifierColor, formatMessageTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { MessageTimestamp } from "@/components/message-timestamp"
-import { Identifier } from "@/components/identifier"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import {
+  ContactLabel,
+  Identifier,
+  IdentifierAvatar,
+} from "@/components/identifier"
+import {
+  MentionLabels,
+  linkMentions,
+  mentionComponents,
+} from "@/components/mention"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
@@ -20,13 +32,16 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
-import type { ZernoMessage, ZernoMessageList } from "@/service"
+import type { ZernoMessage } from "@/service"
 import type { ChatTimelineEntry } from "./timeline"
 import {
   getMessageActions,
   MessageActionButtons,
   MessageActionMenuItems,
 } from "./actions"
+import { MessageSheet } from "./message-sheet"
+import { ReactionPicker, Reactions } from "./reactions"
+import type { Reaction } from "@/hooks/use-reactions"
 
 // TODO: Make this configurable
 const MESSAGE_PREVIEW_LENGTH = 2000
@@ -52,6 +67,15 @@ function DayDivider({ date }: DayDividerProps) {
   )
 }
 
+function UnreadDivider() {
+  return (
+    <div className="flex items-center gap-2 py-1.5 text-xs font-medium text-red-500">
+      <span className="h-px flex-1 bg-red-500/60" />
+      New messages
+    </div>
+  )
+}
+
 // MARK: MessageExpandableContent
 
 interface MessageExpandableContentProps {
@@ -62,13 +86,19 @@ function MessageExpandableContent({ content }: MessageExpandableContentProps) {
   const [isExpanded, setIsExpanded] = useState(false)
 
   if (isExpanded || content.length <= MESSAGE_PREVIEW_LENGTH) {
-    return <Markdown>{content}</Markdown>
+    return (
+      <Markdown components={mentionComponents}>
+        {linkMentions(content)}
+      </Markdown>
+    )
   }
 
   return (
     <>
       <div className="relative max-h-64 overflow-hidden">
-        <Markdown>{content.slice(0, MESSAGE_PREVIEW_LENGTH)}</Markdown>
+        <Markdown components={mentionComponents}>
+          {linkMentions(content.slice(0, MESSAGE_PREVIEW_LENGTH))}
+        </Markdown>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-bubble to-transparent" />
       </div>
       <Button
@@ -87,7 +117,7 @@ function MessageExpandableContent({ content }: MessageExpandableContentProps) {
 
 interface MessageInlineEditorProps {
   message: ZernoMessage
-  messageList: DocHandle<ZernoMessageList> | undefined
+  messageList: AutomergeUrl | undefined
   onClose: () => void
 }
 
@@ -96,19 +126,30 @@ function MessageInlineEditor({
   messageList,
   onClose,
 }: MessageInlineEditorProps) {
-  const { service } = useAppContext()
+  const { service, workspace } = useAppContext()
+  const { channelUrl } = useMessageEditing()
   const isTouch = useIsTouch()
-  const [draft, setDraft] = useState(message.content.val)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [draft, setDraft] = useDocText(
+    workspace,
+    ["drafts", channelUrl, "edit", "content"],
+    textareaRef
+  )
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!messageList) return
     if (!draft.trim()) return
-    service.channels.editMessage({
-      messageList,
-      id: message.id,
-      content: draft.trim(),
-    })
     onClose()
+    try {
+      await service.channels.editMessage({
+        messageList,
+        id: message.id,
+        content: draft.trim(),
+      })
+    } catch (e) {
+      const message = (e as Error).message
+      toast.error("Could not edit message", { description: message })
+    }
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -132,6 +173,7 @@ function MessageInlineEditor({
     <Bubble variant="outline" className="max-w-[min(80%,40rem)]">
       <BubbleContent className="py-1">
         <Textarea
+          ref={textareaRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -165,26 +207,71 @@ function MessageInlineEditor({
   )
 }
 
+// MARK: ReplyQuote
+
+interface ReplyQuoteProps {
+  /** `null` when the message was deleted or its list is still encrypted */
+  message: ZernoMessage | null
+  onJumpTo: (id: string) => void
+}
+
+// Discord style: a spine from the avatar up to the replied message
+function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
+  return (
+    <div className="relative mb-1 flex min-w-0 ps-10 text-xs">
+      <span className="absolute start-4 top-1/2 -bottom-1 w-5 rounded-tl-md border-s-2 border-t-2 border-muted-foreground/40" />
+      {message ? (
+        <button
+          type="button"
+          onClick={() => onJumpTo(message.id)}
+          className="group/quote flex max-w-[min(80%,40rem)] min-w-0 cursor-pointer items-center gap-1.5 text-start"
+        >
+          <IdentityAvatar id={message.author} className="size-4" />
+          <span
+            className="shrink-0 font-medium"
+            style={{ color: identifierColor(message.author, true) }}
+          >
+            <ContactLabel id={message.author} />
+          </span>
+          <span className="min-w-0 truncate text-muted-foreground group-hover/quote:text-foreground">
+            <MentionLabels content={message.content.val} />
+          </span>
+        </button>
+      ) : (
+        <p className="text-muted-foreground italic">
+          Original message is unavailable
+        </p>
+      )}
+    </div>
+  )
+}
+
 // MARK: MessageBubble
 
 interface MessageBubbleProps {
   message: ZernoMessage
   canDelete: boolean
+  canWrite: boolean
   isOwn: boolean
   isAuthorLead: boolean
   isRunTail: boolean
   onEdit: () => void
   onDelete: () => void
+  onReply: () => void
+  onReact: (emoji: string) => void
 }
 
 function MessageBubble({
   message,
   canDelete,
+  canWrite,
   isOwn,
   isAuthorLead,
   isRunTail,
   onEdit,
   onDelete,
+  onReply,
+  onReact,
 }: MessageBubbleProps) {
   const handleCopy = async () => {
     await navigator.clipboard.writeText(message.content.val)
@@ -194,16 +281,22 @@ function MessageBubble({
   const actions = getMessageActions({
     isOwn,
     canDelete,
+    canReply: canWrite,
+    onReply,
     onCopy: handleCopy,
     onEdit,
     onDelete,
   })
 
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const longPress = useLongPress(() => setIsSheetOpen(true))
+
   return (
     <ContextMenu>
       <ContextMenuTrigger
         asChild
-        className="select-text pointer-coarse:select-none"
+        {...longPress}
+        className="select-text pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
       >
         <Bubble variant="chat" className="max-w-[min(80%,40rem)]">
           {!isAuthorLead && (
@@ -222,12 +315,21 @@ function MessageBubble({
               <span className="text-xs text-muted-foreground"> (edited)</span>
             )}
           </BubbleContent>
-          <MessageActionButtons actions={actions} />
+          <MessageActionButtons actions={actions}>
+            {canWrite && <ReactionPicker onReact={onReact} />}
+          </MessageActionButtons>
         </Bubble>
       </ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
         <MessageActionMenuItems actions={actions} />
       </ContextMenuContent>
+      <MessageSheet
+        open={isSheetOpen}
+        setOpen={setIsSheetOpen}
+        actions={actions}
+        canReact={canWrite}
+        onReact={onReact}
+      />
     </ContextMenu>
   )
 }
@@ -235,9 +337,19 @@ function MessageBubble({
 // MARK: ChatMessageEntry
 
 export interface ChatMessageEntryProps extends ChatTimelineEntry {
-  messageList: DocHandle<ZernoMessageList> | undefined
+  messageList: AutomergeUrl | undefined
+  /** The replied message, `null` when it is unavailable */
+  replyTo: ZernoMessage | null | undefined
+  reactions: Reaction[] | undefined
+  myId: string
+  canWrite: boolean
+  onReply: (message: ZernoMessage) => void
+  onReact: (id: string, emoji: string) => void
+  onJumpTo: (id: string) => void
   isFresh: boolean
   isEditing: boolean
+  /** Blinks after a reply jumped to it */
+  isJumpedTo: boolean
   startEditing: (id: string) => void
   stopEditing: () => void
   startDeleting: (id: string) => void
@@ -246,13 +358,23 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
 export const ChatMessageEntry = memo(function ChatMessageEntry({
   message,
   messageList,
+  replyTo,
+  reactions,
+  myId,
+  canWrite,
+  onReply,
+  onReact,
+  onJumpTo,
   isOwn,
   isAuthorLead,
   dateLabel,
   bottomSpacing,
   isRunTail,
+  isMention,
+  isFirstUnread,
   isFresh,
   isEditing,
+  isJumpedTo,
   startEditing,
   stopEditing,
   startDeleting,
@@ -263,22 +385,20 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
         "group/row transition-colors",
         bottomSpacingClass[bottomSpacing],
         isFresh && "animate-in duration-200 fade-in slide-in-from-bottom-2",
-        isEditing && "-mx-3 rounded-md bg-amber-500/10 px-3 md:-mx-6 md:px-6"
+        isMention &&
+          "-mx-3 bg-blue-500/10 px-3 shadow-[inset_2px_0_0] shadow-blue-500 md:-mx-6 md:px-6",
+        isEditing && "-mx-3 rounded-md bg-amber-500/10 px-3 md:-mx-6 md:px-6",
+        isJumpedTo &&
+          "-mx-3 animate-jump-flash rounded-md px-3 md:-mx-6 md:px-6"
       )}
     >
       {dateLabel && <DayDivider date={dateLabel} />}
+      {isFirstUnread && <UnreadDivider />}
+      {replyTo !== undefined && (
+        <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
+      )}
       <Message>
-        {isAuthorLead && (
-          <Avatar>
-            <AvatarFallback
-              aria-hidden
-              className="text-xs font-medium text-white"
-              style={{ backgroundColor: identifierColor(message.author) }}
-            >
-              {message.author.substring(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-        )}
+        {isAuthorLead && <IdentifierAvatar id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
             <MessageHeader className="gap-2">
@@ -304,8 +424,19 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
               isOwn={isOwn}
               isAuthorLead={isAuthorLead}
               isRunTail={isRunTail}
+              canWrite={canWrite}
               onEdit={() => startEditing(message.id)}
               onDelete={() => startDeleting(message.id)}
+              onReply={() => onReply(message)}
+              onReact={(emoji) => onReact(message.id, emoji)}
+            />
+          )}
+          {reactions && reactions.length > 0 && (
+            <Reactions
+              reactions={reactions}
+              myId={myId}
+              canWrite={canWrite}
+              onReact={(emoji) => onReact(message.id, emoji)}
             />
           )}
         </MessageContent>

@@ -29,6 +29,7 @@ export function usePower(id: AutomergeUrl | undefined): Power | undefined {
         });
     },
     undefined,
-    [version, id, zerno],
+    [id, zerno],
+    version,
   );
 }

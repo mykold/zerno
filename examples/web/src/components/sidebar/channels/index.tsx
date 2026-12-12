@@ -6,10 +6,23 @@ import {
   SidebarMenu,
   SidebarGroup,
   SidebarGroupLabel,
+  SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { Channel } from "./channel"
+
+// SidebarMenuSkeleton picks a random width on every mount, so remounts
+// during startup made the bars jump
+export function ChannelItemSkeleton() {
+  return (
+    <SidebarMenuItem className="flex h-8 items-center gap-2 px-2">
+      <Skeleton className="size-4 rounded-md" />
+      <Skeleton className="h-4 w-3/5" />
+    </SidebarMenuItem>
+  )
+}
 
 export interface ChannelsProps {
   urls: AutomergeUrl[]
@@ -23,10 +36,10 @@ export function Channels({ urls }: ChannelsProps) {
 
   return (
     <>
-      <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+      <SidebarGroup>
         <SidebarGroupLabel>Channels</SidebarGroupLabel>
         {urls.length === 0 && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">
+          <p className="px-2 py-1 text-xs whitespace-normal text-muted-foreground group-data-[collapsible=icon]:hidden">
             No channels yet. Create or open one above.
           </p>
         )}

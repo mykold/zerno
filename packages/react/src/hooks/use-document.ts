@@ -6,7 +6,6 @@ import type {
 import type { ChangeFn, ChangeOptions, Doc } from "@automerge/automerge/slim";
 
 import { useDocumentProgress } from "./use-document-progress.js";
-import { useRetryUnavailableDocs } from "./use-retry-unavailable-docs.js";
 
 export type UseDocumentChangeFn<T> = (
   changeFn: ChangeFn<T>,
@@ -45,7 +44,6 @@ export function useDocument<T>(
   params?: UseDocumentSynchronousParams | { suspense: true },
 ): [Doc<T>, UseDocumentChangeFn<T>] | [undefined, () => void] {
   useDocumentProgress(id);
-  useRetryUnavailableDocs([id]);
 
   if (params?.suspense === true) {
     return automergeUseDocument<T>(id!, params);

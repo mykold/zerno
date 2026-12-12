@@ -8,10 +8,14 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
-import { useDocHandle, useDocuments } from "zerno-react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { Power, useDocHandle, usePower } from "zerno-react"
+import { toast } from "sonner"
+import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
-import { MessageCircleIcon } from "lucide-react"
+import { LockIcon, MessageCircleIcon } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,7 +28,8 @@ import {
 } from "@/components/ui/dialog"
 
 import { useAppContext } from "@/app-context"
-import { useMessages } from "@/hooks/use-messages"
+import { useMessagePages } from "@/hooks/use-message-pages"
+import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
 import { useMessageEditing } from "@/hooks/use-message-editing"
@@ -36,12 +41,14 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
-import type { ZernoChannel, ZernoMessageList } from "@/service"
+import type { ZernoChannel } from "@/service"
 import { buildTimelineEntries } from "./timeline"
 import { ChatMessageEntry } from "./message"
 
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
+const FIRST_ITEM_INDEX = 1_000_000
 
 const VirtuosoList = forwardRef<
   HTMLDivElement,
@@ -57,6 +64,31 @@ function VirtuosoTopSpacer() {
 }
 
 const skeletonWidths = ["w-64", "w-96", "w-48", "w-80", "w-72", "w-56"]
+
+// MARK: EncryptedListsNotice
+
+function EncryptedListsNotice({ count }: { count: number }) {
+  const visible = count > 0
+
+  return (
+    <div
+      aria-hidden={!visible}
+      className={cn(
+        "pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3 transition-all duration-300 ease-out",
+        visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+      )}
+    >
+      <Badge
+        variant="outline"
+        className="h-auto shrink gap-1.5 bg-background px-3 py-1 text-xs font-normal whitespace-normal shadow-xs"
+      >
+        <LockIcon className="size-3 text-muted-foreground" />
+        {count === 1 ? "1 member's" : `${count} members'`} messages are still
+        encrypted. They arrive once their author comes online.
+      </Badge>
+    </div>
+  )
+}
 
 export function ChannelMessageListSkeleton() {
   return (
@@ -80,51 +112,99 @@ export function ChannelMessageListSkeleton() {
 }
 
 export interface ChannelMessageListProps {
+  selectedChannelUrl: AutomergeUrl
   selectedChannel: ZernoChannel
 }
 
 export function ChannelMessageList({
+  selectedChannelUrl,
   selectedChannel,
 }: ChannelMessageListProps) {
-  const { service } = useAppContext()
+  const { service, workspace, account: myId } = useAppContext()
 
-  const [myId] = useState(() => service.zerno.identity.id("string"))
-
-  const messageListUrls = useMemo(() => {
-    if (!selectedChannel?.messages) return []
-    return Object.values(selectedChannel.messages)
-  }, [selectedChannel.messages])
-  const [messageLists] = useDocuments<ZernoMessageList>(messageListUrls, {
-    suspense: false,
-  })
-
-  // Editing and deleting only ever touch our own message list
-  const myMessageList = useDocHandle<ZernoMessageList>(
-    selectedChannel.messages[myId],
-    { suspense: false }
+  // Read once, so the divider stays put while the channel is open
+  const [readUntil] = useState(
+    () => workspace.doc().lastRead[selectedChannelUrl] ?? {}
   )
 
-  const messages = useMessages(messageLists)
+  const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =
+    useMessagePages(selectedChannel)
+  const reactions = useReactions(pages, selectedChannel.messages)
+  const messagesById = useMemo(
+    () => new Map(messages.map((message) => [message.id, message])),
+    [messages]
+  )
+
+  const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
+    suspense: true,
+  })
+  const canWrite = !!usePower(selectedChannelUrl)?.atLeast(Power.edit())
+
+  const toggleReaction = useCallback(
+    async (id: string, emoji: string) => {
+      try {
+        await service.channels.toggleReaction({
+          channel,
+          id,
+          emoji,
+          author: myId,
+        })
+      } catch (e) {
+        const message = (e as Error).message
+        toast.error("Could not react", { description: message })
+      }
+    },
+    [service, channel, myId]
+  )
 
   // TODO: Make this configurable
   useNewMessageSound(messages, myId, NEW_MESSAGE_SOUND_PATH)
   useNewMessageTitle(messages, myId)
 
   const entries = useMemo(
-    () => buildTimelineEntries(messages, myId),
-    [messages, myId]
+    () => buildTimelineEntries(messages, myId, readUntil),
+    [messages, myId, readUntil]
   )
 
-  const { editingId, startEditing, stopEditing, lastOwnMessageIdRef } =
-    useMessageEditing()
+  const firstId = entries[0]?.message.id
+  const [first, setFirst] = useState({ id: firstId, index: FIRST_ITEM_INDEX })
+  if (first.id !== firstId) {
+    const prepended = entries.findIndex(
+      (entry) => entry.message.id === first.id
+    )
+    setFirst({ id: firstId, index: first.index - Math.max(prepended, 0) })
+  }
+
+  const firstUnreadIndex = entries.findIndex((entry) => entry.isFirstUnread)
+
+  const {
+    editingId,
+    startEditing,
+    stopEditing,
+    startReplying,
+    replyToId,
+    showReplyingTo,
+    messagesByIdRef,
+    lastOwnMessageIdRef,
+  } = useMessageEditing()
+
+  const replyingTo =
+    replyToId === undefined ? undefined : (messagesById.get(replyToId) ?? null)
+  useEffect(() => {
+    messagesByIdRef.current = messagesById
+    showReplyingTo(replyingTo)
+  }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo])
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const handleDelete = () => {
-    if (!myMessageList || !deletingId) return
-    service.channels.deleteMessage({
-      messageList: myMessageList,
-      id: deletingId,
-    })
+  const handleDelete = async () => {
+    const messageList = deletingId && pageOf.get(deletingId)
+    if (!messageList) return
+    try {
+      await service.channels.deleteMessage({ messageList, id: deletingId })
+    } catch (e) {
+      const message = (e as Error).message
+      toast.error("Could not delete message", { description: message })
+    }
   }
   const lastOwnMessageId =
     entries.findLast((entry) => entry.isOwn)?.message.id ?? null
@@ -137,6 +217,30 @@ export function ChannelMessageList({
   // Keeps the newest messages in view when the viewport shrinks, e.g. when
   // the on-screen keyboard opens
   const atBottomRef = useRef(true)
+  // Virtuoso reports it on mount, after the jump to the first unread
+  const [isAtBottom, setIsAtBottom] = useState(false)
+  // Newest message per author: what scrolling to the bottom has shown
+  const latestByAuthor = useMemo(() => {
+    const latest: Record<string, number> = {}
+    for (const message of messages) latest[message.author] = message.clock
+    return latest
+  }, [messages])
+
+  // Read means seen: the newest message is on screen in a visible tab
+  useEffect(() => {
+    if (!isAtBottom) return
+    const markRead = () => {
+      if (document.visibilityState !== "visible") return
+      service.workspaces.markRead({
+        workspace,
+        channelUrl: selectedChannelUrl,
+        until: latestByAuthor,
+      })
+    }
+    markRead()
+    document.addEventListener("visibilitychange", markRead)
+    return () => document.removeEventListener("visibilitychange", markRead)
+  }, [isAtBottom, latestByAuthor, service, workspace, selectedChannelUrl])
   const resizeObserverRef = useRef<ResizeObserver>(null)
   const scrollerRef = useCallback((el: HTMLElement | Window | null) => {
     resizeObserverRef.current?.disconnect()
@@ -147,6 +251,38 @@ export function ChannelMessageList({
     })
     resizeObserverRef.current.observe(el)
   }, [])
+  const [jumpedId, setJumpedId] = useState<string | null>(null)
+  const jumpTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const jumpTo = useCallback(
+    (id: string) => {
+      const index = entries.findIndex((entry) => entry.message.id === id)
+      if (index < 0) return
+      virtuosoRef.current?.scrollToIndex({
+        index,
+        align: "center",
+        behavior: "smooth",
+      })
+      // Cleared first, so jumping to the same message blinks again
+      setJumpedId(null)
+      clearTimeout(jumpTimerRef.current)
+      requestAnimationFrame(() => setJumpedId(id))
+      jumpTimerRef.current = setTimeout(() => setJumpedId(null), 1500)
+    },
+    [entries]
+  )
+  // Search links to a message with `?message=`, jump once it has loaded
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get("message")
+  useEffect(() => {
+    if (!linkedId) return
+    if (!entries.some((entry) => entry.message.id === linkedId)) {
+      if (hasOlder) loadOlder()
+      return
+    }
+    jumpTo(linkedId)
+    setSearchParams({}, { replace: true })
+  }, [linkedId, entries, jumpTo, setSearchParams, hasOlder, loadOlder])
+
   useEffect(() => {
     if (!editingId) return
     const index = entries.findIndex((entry) => entry.message.id === editingId)
@@ -155,52 +291,80 @@ export function ChannelMessageList({
   }, [editingId, entries])
 
   if (messages.length === 0) {
-    if (messageLists.size < messageListUrls.length) {
-      return <ChannelMessageListSkeleton />
-    }
     return (
-      <Empty className="flex-1">
-        <EmptyHeader className="max-w-md">
-          <EmptyMedia variant="icon" className="size-10">
-            <MessageCircleIcon className="size-5" />
-          </EmptyMedia>
-          <EmptyTitle className="text-lg">No messages yet</EmptyTitle>
-          <EmptyDescription className="text-sm">
-            Start the conversation by sending your first message.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <EncryptedListsNotice count={encryptedCount} />
+        {encryptedCount > 0 ? (
+          <ChannelMessageListSkeleton />
+        ) : (
+          <Empty className="flex-1">
+            <EmptyHeader className="max-w-md">
+              <EmptyMedia variant="icon" className="size-10">
+                <MessageCircleIcon className="size-5" />
+              </EmptyMedia>
+              <EmptyTitle className="text-lg">No messages yet</EmptyTitle>
+              <EmptyDescription className="text-sm">
+                Start the conversation by sending your first message.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <EncryptedListsNotice count={encryptedCount} />
       <Virtuoso
         ref={virtuosoRef}
         scrollerRef={scrollerRef}
         atBottomStateChange={(atBottom) => {
           atBottomRef.current = atBottom
+          setIsAtBottom(atBottom)
         }}
-        className="flex-1 animate-in overflow-x-hidden overscroll-y-contain duration-200 fade-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="flex-1 animate-in duration-200 fade-in"
         tabIndex={0}
         aria-label="Messages"
         data={entries}
-        components={{ List: VirtuosoList, Header: VirtuosoTopSpacer }}
+        firstItemIndex={first.index}
+        startReached={loadOlder}
+        components={{
+          Scroller: VirtuosoScroller,
+          List: VirtuosoList,
+          Header: VirtuosoTopSpacer,
+        }}
         followOutput={(atBottom) =>
           atBottom &&
           (matchMedia("(prefers-reduced-motion: reduce)").matches
             ? "auto"
             : "smooth")
         }
-        initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+        initialTopMostItemIndex={
+          firstUnreadIndex >= 0
+            ? { index: firstUnreadIndex, align: "start" }
+            : { index: "LAST", align: "end" }
+        }
         alignToBottom
         computeItemKey={(_, entry) => entry.message.id}
         itemContent={(_, entry) => (
           <ChatMessageEntry
             {...entry}
-            messageList={myMessageList}
+            messageList={pageOf.get(entry.message.id)}
+            replyTo={
+              entry.message.replyTo
+                ? (messagesById.get(entry.message.replyTo) ?? null)
+                : undefined
+            }
+            reactions={reactions.get(entry.message.id)}
+            myId={myId}
+            canWrite={canWrite}
+            onReply={startReplying}
+            onReact={toggleReaction}
+            onJumpTo={jumpTo}
             isFresh={Date.now() - entry.message.createdAt < 1000}
             isEditing={editingId === entry.message.id}
+            isJumpedTo={jumpedId === entry.message.id}
             startEditing={startEditing}
             stopEditing={stopEditing}
             startDeleting={setDeletingId}
@@ -230,6 +394,6 @@ export function ChannelMessageList({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   )
 }

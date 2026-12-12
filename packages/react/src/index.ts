@@ -8,7 +8,11 @@ export {
   useDocuments,
   useDocHandle,
   useDocHandles,
+  useDevices,
   useDocSelector,
+  useDocText,
+  useGroupMembers,
+  useGroupReconcile,
   useMembers,
   usePower,
 } from "./hooks/index.js";

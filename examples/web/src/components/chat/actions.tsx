@@ -1,4 +1,4 @@
-import { CopyIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import { CopyIcon, PencilIcon, ReplyIcon, Trash2Icon } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,8 @@ export interface MessageAction {
 interface MessageActionsArgs {
   isOwn: boolean
   canDelete: boolean
+  canReply: boolean
+  onReply: () => void
   onCopy: () => void
   onEdit: () => void
   onDelete: () => void
@@ -25,17 +27,25 @@ interface MessageActionsArgs {
 export function getMessageActions({
   isOwn,
   canDelete,
+  canReply,
+  onReply,
   onCopy,
   onEdit,
   onDelete,
 }: MessageActionsArgs): MessageAction[] {
-  const actions: MessageAction[] = [
-    {
-      label: "Copy",
-      icon: CopyIcon,
-      onSelect: onCopy,
-    },
-  ]
+  const actions: MessageAction[] = []
+  if (canReply) {
+    actions.push({
+      label: "Reply",
+      icon: ReplyIcon,
+      onSelect: onReply,
+    })
+  }
+  actions.push({
+    label: "Copy",
+    icon: CopyIcon,
+    onSelect: onCopy,
+  })
   if (isOwn) {
     actions.push(
       {
@@ -62,12 +72,16 @@ interface MessageActionsProps {
   actions: MessageAction[]
 }
 
-export function MessageActionButtons({ actions }: MessageActionsProps) {
+export function MessageActionButtons({
+  actions,
+  children,
+}: MessageActionsProps & { children?: React.ReactNode }) {
   return (
     <div
       className={messageActionsClass}
       onContextMenu={(e) => e.stopPropagation()}
     >
+      {children}
       {actions.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
         <Button
           key={label}

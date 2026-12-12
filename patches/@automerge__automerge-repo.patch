@@ -21,7 +21,7 @@ index 15d4ca65aa613fb567335f09c8fcb8cb9c4a954a..d6b00fd4fc48b34395c83baee1db1df0
  export type { SyncInfo } from "./DocHandle.js";
  export type DeleteDocumentPayload = {
 diff --git a/dist/Repo.js b/dist/Repo.js
-index adfddd9b3926510604274217c42f97f104e119a3..ee0836ab456693cbdeef23d084850205cb58bed9 100644
+index adfddd9b3926510604274217c42f97f104e119a3..41bb23747acae65a0ace7cdc31aff6054281b3bb 100644
 --- a/dist/Repo.js
 +++ b/dist/Repo.js
 @@ -22,6 +22,13 @@ import { hasAtLeastOneKey } from "./helpers/has-at-least-one-key.js";
@@ -48,35 +48,26 @@ index adfddd9b3926510604274217c42f97f104e119a3..ee0836ab456693cbdeef23d084850205
              initialDoc = Automerge.from(initialValue);
          }
          else {
-@@ -528,12 +536,35 @@ export class Repo extends EventEmitter {
+@@ -528,12 +536,36 @@ export class Repo extends EventEmitter {
       * load. An aborted wait rejects with `signal.reason`.
       */
      async find(id, options = {}) {
 -        const { signal } = options;
 +        const { signal, unavailableRetryMs } = options;
          signal?.throwIfAborted();
--        // `findWithProgress` already applies any path suffix (`/a/@0/b`) and
--        // fixed heads (`#h1|h2`) from the URL, so the ready handle is correctly
--        // scoped and/or view-pinned.
--        return this.findWithProgress(id).whenReady({ signal });
 +        const documentId = interpretAsDocumentId(id);
 +        const deadline = Date.now() +
 +            (typeof unavailableRetryMs === "number"
 +                ? unavailableRetryMs
 +                : DEFAULT_UNAVAILABLE_RETRY_MS);
+         // `findWithProgress` already applies any path suffix (`/a/@0/b`) and
+         // fixed heads (`#h1|h2`) from the URL, so the ready handle is correctly
+         // scoped and/or view-pinned.
+-        return this.findWithProgress(id).whenReady({ signal });
++        const progress = this.findWithProgress(id);
 +        for (;;) {
-+            // A query that settled to "unavailable" is dead: it rejects every
-+            // future waiter even though the reason it failed (e.g. decryption
-+            // keys not yet arrived) may be long gone. Evict it so this attempt
-+            // starts a fresh query.
-+            if (this.#queries[documentId]?.peek()?.state === "unavailable") {
-+                await this.removeFromCache(documentId);
-+            }
 +            try {
-+                // `findWithProgress` already applies any path suffix (`/a/@0/b`) and
-+                // fixed heads (`#h1|h2`) from the URL, so the ready handle is correctly
-+                // scoped and/or view-pinned.
-+                return await this.findWithProgress(id).whenReady({ signal });
++                return await progress.whenReady({ signal });
 +            }
 +            catch (e) {
 +                if (signal?.aborted) throw e;
@@ -84,13 +75,20 @@ index adfddd9b3926510604274217c42f97f104e119a3..ee0836ab456693cbdeef23d084850205
 +                if (!message.includes("unavailable") || Date.now() >= deadline)
 +                    throw e;
 +                await new Promise(resolve => setTimeout(resolve, FIND_RETRY_DELAY_MS));
++                // An "unavailable" query becomes ready once a source finds the
++                // data, and others may already hold it (useDocumentProgress), so
++                // it is retried in place. Replacing it would leave them watching
++                // a query that never changes again.
++                if (this.#queries[documentId]?.peek()?.state === "unavailable") {
++                    this.#subductionSource?.retry(documentId);
++                }
 +            }
 +        }
      }
      /**
       * @deprecated Alias for {@link Repo.find}. Will be removed in the next major release
 diff --git a/dist/subduction/source.js b/dist/subduction/source.js
-index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7294ea2d4 100644
+index 2934f2cf253ac9da4dadf856c3d942cacc992e32..0abb7284703207042780b98c9afded5d7d55b4ce 100644
 --- a/dist/subduction/source.js
 +++ b/dist/subduction/source.js
 @@ -3,6 +3,7 @@ import { BlobMeta, CommitId, CommitInput, Fragment, FragmentInput, LooseCommit,
@@ -117,23 +115,39 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
  export class SubductionSource {
      #subduction;
      #storage;
-@@ -457,7 +467,27 @@ export class SubductionSource {
+@@ -463,7 +473,43 @@ export class SubductionSource {
          })();
          this.#scheduleRecompute(this.#entries.get(sidStr));
      }
 -    detach(_documentId) { }
++    /**
++     * Starts a document's first load over, as a fresh query would, without
++     * replacing the query. `Repo.find` uses it while the query is "unavailable".
++     * Only a load that finished with nothing is retried; one still waiting on
++     * a connection or a peer carries on by itself.
++     */
++    retry(documentId) {
++        const entry = this.#entries.get(toSedimentreeId(documentId).toString());
++        if (entry === undefined || entry.syncInFlight || entry.blobLoadInFlight)
++            return;
++        if (entry.syncState !== "running" || entry.lastSyncResult !== "succeeded")
++            return;
++        entry.syncState = "initializing";
++        entry.lastSyncResult = null;
++        this.#scheduleRecompute(entry);
++    }
 +    detach(documentId) {
 +        // Drop the entry so a later `attach()` for the same sedimentree binds
-+        // to the fresh query/handle. `Repo.removeFromCache()` calls this when
-+        // a dead query is evicted; the subsequent `find()` creates a new
-+        // DocHandle, and without this detach the entry would stay bound to
++        // to the fresh query/handle. `Repo.removeFromCache()` calls this; the
++        // subsequent `find()` creates a new DocHandle, and without this
++        // detach the entry would stay bound to
 +        // the orphaned handle — local changes made through the new handle
 +        // would never be saved to Subduction, and inbound sync data would
 +        // never reach the new handle.
 +        //
 +        // Not resetting heal state here: it's keyed by sedimentreeId, so
-+        // detaching doesn't invalidate it. The 500ms read-retry evicts faster
-+        // than the heal scheduler's 2s backoff — resetting on every detach
++        // detaching doesn't invalidate it. Evictions can come faster than
++        // the heal scheduler's 2s backoff — resetting on every detach
 +        // canceled the heal timer before it fired, leaving documents stuck
 +        // "unavailable" while their grant was still propagating.
 +        const sidStr = toSedimentreeId(documentId).toString();
@@ -146,7 +160,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
      shareConfigChanged() {
          for (const entry of this.#entries.values()) {
              // A share-config change can flip a previously-denied fetch to
-@@ -480,7 +510,7 @@ export class SubductionSource {
+@@ -486,7 +532,7 @@ export class SubductionSource {
              // now make them transformable, so re-transform locally. Defer the local
              // re-transform during an in-flight sync to avoid racing with its handle
              // update.
@@ -155,19 +169,19 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
                  const empty = Automerge.getHeads(entry.handle.fullDoc()).length === 0;
                  if (entry.syncInFlight) {
                      entry.retryTransformAfterSync = true;
-@@ -611,6 +641,11 @@ export class SubductionSource {
+@@ -617,6 +663,11 @@ export class SubductionSource {
              case "initializing": {
                  // After a successful sync, batch-load blobs into the handle
                  if (entry.lastSyncResult === "succeeded" && !entry.blobLoadInFlight) {
 +                    // Mark pending before the async blob load: loadBlobsAndTransition
-+                    // only clears "unavailable" after it resolves, and the 500ms
-+                    // read-retry can evict this entry in that gap, discarding a
-+                    // sync that just succeeded (observed: 1600+ evict-before-load cycles).
++                    // only clears "unavailable" after it resolves, and an eviction
++                    // in that gap discards a sync that just succeeded (observed:
++                    // 1600+ evict-before-load cycles).
 +                    entry.query.sourcePending("subduction");
                      entry.blobLoadInFlight = true;
                      void this.#loadBlobsAndTransition(entry);
                      return;
-@@ -625,6 +660,15 @@ export class SubductionSource {
+@@ -631,6 +682,15 @@ export class SubductionSource {
                          entry.syncInFlight = true;
                          void this.#doSync(entry);
                      }
@@ -183,7 +197,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
                      else if (Automerge.getHeads(entry.handle.fullDoc()).length === 0 &&
                          !this.#anyConnectionManagerConnecting()) {
                          // All connections settled and sync failed — give up.
-@@ -662,7 +706,28 @@ export class SubductionSource {
+@@ -668,7 +728,28 @@ export class SubductionSource {
              entry.flushSave.flush();
              await entry.saveSettled;
              this.#log.debug(`doSync ${sid} (state=${entry.syncState})`);
@@ -213,7 +227,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
              const results = peerResultMap.entries();
              const anySuccess = results.some(r => r.success);
              this.#log.debug(`doSync ${sid}: ${results.length} peer(s), success=${anySuccess}`);
-@@ -699,8 +764,22 @@ export class SubductionSource {
+@@ -705,8 +786,22 @@ export class SubductionSource {
                  this.#scheduler.scheduleHealSync(entry.sedimentreeId);
              }
              else {
@@ -238,7 +252,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
              }
          }
          catch (e) {
-@@ -894,6 +973,17 @@ export class SubductionSource {
+@@ -900,6 +995,17 @@ export class SubductionSource {
      /**
       * Debounced re-run of the bulk blob transform after a content blob that
       * could not be transformed landed.
@@ -256,7 +270,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
       */
      #scheduleTransformRetry(entry) {
          if (this.#shuttingDown || entry.transformRetryScheduled)
-@@ -902,13 +992,35 @@ export class SubductionSource {
+@@ -908,13 +1014,35 @@ export class SubductionSource {
          void (async () => {
              try {
                  await yieldToMacrotask();
@@ -268,7 +282,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
 +                    if (this.#shuttingDown)
 +                        return;
 +                    // The entry may have been detached and re-created while we
-+                    // waited (a fresh find evicts the dead query); stop here —
++                    // waited (`Repo.removeFromCache`); stop here —
 +                    // the replacement entry runs its own retry cycle.
 +                    if (this.#entries.get(entry.sedimentreeId.toString()) !== entry)
 +                        return;
@@ -296,7 +310,7 @@ index 4692619444edfae0ef5f111cef6ce29499507afa..7ce105e7752e9eb9873a330af2654ae7
              }
          })();
      }
-@@ -1321,6 +1433,34 @@ export class SubductionSource {
+@@ -1327,6 +1455,34 @@ export class SubductionSource {
              return;
          this.#scheduler.resetHealState(sid);
          entry.lastSyncResult = null;

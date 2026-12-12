@@ -1,0 +1,76 @@
+import { updateText } from "@automerge/automerge-repo"
+import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
+
+import type { ZernoWorkspace } from "./workspaces.js"
+
+// What you were writing in a channel, the same on all your devices
+export interface ZernoDraft {
+  content: string // Automerge text
+  mentions?: Record<string /* label */, string /* Identifier */>
+  replyTo?: string /* message id */
+  edit?: ZernoDraftEdit
+}
+
+export interface ZernoDraftEdit {
+  id: string /* message id */
+  content: string // Automerge text
+}
+
+interface DraftArgs {
+  workspace: DocHandle<ZernoWorkspace>
+  channelUrl: AutomergeUrl
+}
+
+// Workspaces created before drafts have no `drafts`
+function draftOf(d: ZernoWorkspace, channelUrl: AutomergeUrl): ZernoDraft {
+  d.drafts ??= {}
+  d.drafts[channelUrl] ??= { content: "" }
+  return d.drafts[channelUrl]
+}
+
+export class DraftService {
+  mention(args: DraftArgs & { label: string; id: string }): void {
+    args.workspace.change((d) => {
+      const draft = draftOf(d, args.channelUrl)
+      draft.mentions ??= {}
+      draft.mentions[args.label] = args.id
+    })
+  }
+
+  /** `undefined` stops replying */
+  reply(args: DraftArgs & { replyTo: string | undefined }): void {
+    args.workspace.change((d) => {
+      const draft = draftOf(d, args.channelUrl)
+      if (args.replyTo) draft.replyTo = args.replyTo
+      else delete draft.replyTo
+    })
+  }
+
+  /** After sending: an edit in progress stays */
+  clear(args: DraftArgs): void {
+    if (!args.workspace.doc().drafts?.[args.channelUrl]) return
+    args.workspace.change((d) => {
+      const draft = draftOf(d, args.channelUrl)
+      if (!draft.edit) {
+        delete d.drafts[args.channelUrl]
+        return
+      }
+      updateText(d, ["drafts", args.channelUrl, "content"], "")
+      delete draft.mentions
+      delete draft.replyTo
+    })
+  }
+
+  edit(args: DraftArgs & { id: string; content: string }): void {
+    args.workspace.change((d) => {
+      draftOf(d, args.channelUrl).edit = { id: args.id, content: args.content }
+    })
+  }
+
+  stopEdit(args: DraftArgs): void {
+    if (!args.workspace.doc().drafts?.[args.channelUrl]?.edit) return
+    args.workspace.change((d) => {
+      delete draftOf(d, args.channelUrl).edit
+    })
+  }
+}

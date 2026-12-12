@@ -1,7 +1,7 @@
 import { HashIcon, UsersIcon } from "lucide-react"
-import { useMembers } from "zerno-react"
+import { useGroupMembers } from "zerno-react"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { EmojiText } from "@/components/emoji"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { Identifier } from "@/components/identifier"
-import { identifierColor } from "@/utilities"
+import { Identifier, IdentifierAvatar } from "@/components/identifier"
+import { ChannelSearch } from "@/components/channel/search"
+import { useAppContext } from "@/app-context"
 import type { ZernoChannel } from "@/service"
 import { useMemo } from "react"
 
@@ -21,14 +22,20 @@ export interface ChannelHeaderProps {
 }
 
 export function ChannelHeader({ channel }: ChannelHeaderProps) {
-  const members = useMembers(channel.groupUrl)
+  const { account } = useAppContext()
+  const members = useGroupMembers(channel.groupUrl)
+  const owner = channel.owner
 
   const sortedMembers = useMemo(
     () =>
       [...members].sort(
-        (a, b) => b.access.level - a.access.level || a.id.localeCompare(b.id)
+        (a, b) =>
+          Number(b.id === account) - Number(a.id === account) ||
+          Number(b.id === owner) - Number(a.id === owner) ||
+          b.power.level - a.power.level ||
+          a.id.localeCompare(b.id)
       ),
-    [members]
+    [members, owner, account]
   )
 
   return (
@@ -36,8 +43,11 @@ export function ChannelHeader({ channel }: ChannelHeaderProps) {
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <HashIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
-        <span className="truncate">{channel.name}</span>
+        <span className="truncate">
+          <EmojiText text={channel.name} />
+        </span>
       </div>
+      <ChannelSearch channel={channel} />
       <Popover>
         <PopoverTrigger asChild>
           <Button
@@ -65,23 +75,18 @@ export function ChannelHeader({ channel }: ChannelHeaderProps) {
                   key={member.id}
                   className="flex items-center gap-2 px-2 py-1.5"
                 >
-                  <Avatar className="size-6">
-                    <AvatarFallback
-                      aria-hidden
-                      className="text-[10px] font-medium text-white"
-                      style={{ backgroundColor: identifierColor(member.id) }}
-                    >
-                      {member.id.substring(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="min-w-0 flex-1 truncate text-sm font-normal">
-                    <Identifier id={member.id} />
-                    {member.isSelf && (
-                      <span className="text-muted-foreground"> (you)</span>
+                  <IdentifierAvatar id={member.id} className="size-6" />
+                  <span className="flex min-w-0 flex-1 gap-1 text-sm font-normal">
+                    <Identifier id={member.id} className="min-w-0" />
+                    {member.id === account && (
+                      <span className="text-muted-foreground">(you)</span>
                     )}
                   </span>
+                  {member.id === owner && (
+                    <Badge variant="secondary">owner</Badge>
+                  )}
                   <Badge variant="outline">
-                    {member.access.toString().toLowerCase()}
+                    {member.power.toString().toLowerCase()}
                   </Badge>
                 </div>
               )

@@ -255,3 +255,21 @@
     @apply font-sans;
   }
 }
+
+@theme {
+  --animate-jump-flash: jump-flash 1.5s ease-out;
+
+  /* Blinks twice on the message a reply jumped to */
+  @keyframes jump-flash {
+    0%,
+    50% {
+      background-color: --alpha(var(--color-amber-500) / 25%);
+    }
+    25% {
+      background-color: --alpha(var(--color-amber-500) / 5%);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+}

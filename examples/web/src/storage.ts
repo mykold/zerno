@@ -5,7 +5,7 @@ const DELETE_KEY = "zerno-web.delete"
 export function requestStorageDeletion() {
   localStorage.clear()
   localStorage.setItem(DELETE_KEY, "1")
-  location.reload()
+  location.replace("/")
 }
 
 export async function deletePendingStorage(...databases: string[]) {

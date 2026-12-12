@@ -1,15 +1,19 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo";
-import { Power, Identifier } from "@automerge/automerge-repo-keyhive";
+import {
+  Access as Power,
+  ContactCard,
+  Identifier,
+  docIdFromAutomergeUrl,
+} from "@automerge/automerge-repo-keyhive";
 import type {
   AutomergeRepoKeyhive,
-  ContactCard,
   DocMember,
 } from "@automerge/automerge-repo-keyhive";
+import type { Account } from "./accounts.js";
 import {
   hexToUint8Array,
   uint8ArrayToHex,
 } from "@automerge/automerge-repo-keyhive/dist/utilities.js";
-import { TtlCache } from "./cache.js";
 
 export function sanitazeIdentifier(
   identifier: Identifier | string,
@@ -18,29 +22,43 @@ export function sanitazeIdentifier(
   return new Identifier(hexToUint8Array(identifier));
 }
 
-const POWER_TTL = 60_000; /* ms */
-
 function cacheKey(id: AutomergeUrl, member: Identifier): string {
   return `${id}:${uint8ArrayToHex(member.toBytes())}`;
 }
 
 export class PowerService {
-  private readonly powerCache = new TtlCache<string, Power | undefined>(
-    POWER_TTL,
-  );
-  private readonly membersCache = new TtlCache<AutomergeUrl, DocMember[]>(
-    POWER_TTL,
-  );
+  private readonly powerCache = new Map<string, Power | undefined>();
+  private readonly membersCache = new Map<AutomergeUrl, DocMember[]>();
 
-  constructor(private readonly hive: AutomergeRepoKeyhive) {}
+  constructor(private readonly hive: AutomergeRepoKeyhive) {
+    const clear = () => {
+      this.powerCache.clear();
+      this.membersCache.clear();
+    };
+    hive.emitter.on("update", clear);
+    hive.networkAdapter.on("ingest-remote", clear);
+  }
 
-  /** Grants a contact card power over a document */
+  /** Grants a contact card or an account power over a document */
   async grant(args: {
     id: AutomergeUrl;
-    member: ContactCard;
+    member: ContactCard | Account;
     power: Power;
   }): Promise<void> {
-    await this.hive.addMemberToDoc(args.id, args.member, args.power);
+    if (args.member instanceof ContactCard) {
+      await this.hive.addMemberToDoc(args.id, args.member, args.power);
+    } else {
+      const doc = await this.hive.keyhive.getDocument(
+        docIdFromAutomergeUrl(args.id),
+      );
+      if (!doc) throw new Error("Document not found");
+      await this.hive.keyhive.addMember(
+        args.member.toAgent(),
+        doc.toMembered(),
+        args.power,
+        [],
+      );
+    }
     this.powerCache.delete(cacheKey(args.id, args.member.id));
     this.membersCache.delete(args.id);
   }
@@ -92,6 +110,26 @@ export class PowerService {
     const power = await this.hive.accessForDoc(member, args.id);
     this.powerCache.set(key, power);
     return power;
+  }
+
+  /** Returns true if `member` holds power over a document through a delegation signed by `issuer` */
+  async isGrantedBy(args: {
+    id: AutomergeUrl;
+    member: Identifier | string;
+    issuer: Identifier | string;
+  }): Promise<boolean> {
+    const member = uint8ArrayToHex(sanitazeIdentifier(args.member).toBytes());
+    const issuer = uint8ArrayToHex(sanitazeIdentifier(args.issuer).toBytes());
+    const doc = await this.hive.keyhive.getDocument(
+      docIdFromAutomergeUrl(args.id),
+    );
+    if (!doc) return false;
+
+    return (await doc.members()).some(
+      (capability) =>
+        uint8ArrayToHex(capability.who.id.toBytes()) === member &&
+        uint8ArrayToHex(capability.proof.verifyingKey) === issuer,
+    );
   }
 
   /** Returns true if the current user has at least the given power */

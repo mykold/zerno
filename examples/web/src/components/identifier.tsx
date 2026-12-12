@@ -1,11 +1,15 @@
 import type { CSSProperties } from "react"
-import { toast } from "sonner"
 
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { IdentityAvatar } from "@/components/identity-avatar"
+import { Profile } from "@/components/profile"
+import { EmojiText } from "@/components/emoji"
+import { useContact } from "@/hooks/use-contact"
 import { cn } from "cn"
 import { shrinkIdentifier } from "@/utilities"
 
@@ -15,30 +19,78 @@ export interface IdentifierProps {
   style?: CSSProperties
 }
 
+/** Opens the profile of `id` */
 export function Identifier({ id, className, style }: IdentifierProps) {
-  const onClick = async () => {
-    await navigator.clipboard.writeText(id)
-    toast.success("Identifier copied to clipboard")
-  }
-
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
+    <ProfileDialog id={id}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                "cursor-pointer truncate hover:underline",
+                className
+              )}
+              style={style}
+            >
+              <ContactLabel id={id} />
+            </button>
+          </DialogTrigger>
+        </TooltipTrigger>
+        <FullIdentifier id={id} />
+      </Tooltip>
+    </ProfileDialog>
+  )
+}
+
+export function IdentifierAvatar({ id, className }: IdentifierProps) {
+  return (
+    <ProfileDialog id={id}>
+      <DialogTrigger asChild>
         <button
           type="button"
-          onClick={onClick}
-          className={cn("cursor-pointer truncate hover:underline", className)}
-          style={style}
+          tabIndex={-1}
+          aria-hidden
+          className="shrink-0 cursor-pointer self-start rounded-full"
         >
-          {shrinkIdentifier(id)}
+          <IdentityAvatar id={id} className={className} />
         </button>
-      </TooltipTrigger>
-      <TooltipContent
-        side="top"
-        className="max-w-125 text-center font-mono text-xs break-all select-all"
-      >
-        {id}
-      </TooltipContent>
-    </Tooltip>
+      </DialogTrigger>
+    </ProfileDialog>
+  )
+}
+
+function ProfileDialog({
+  id,
+  children,
+}: {
+  id: string
+  children: React.ReactNode
+}) {
+  return (
+    <Dialog>
+      {children}
+      <DialogContent className="sm:max-w-sm">
+        <Profile id={id} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** The name you gave `id`, or its short form */
+export function ContactLabel({ id }: { id: string }) {
+  const contact = useContact(id)
+  return <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
+}
+
+export function FullIdentifier({ id }: { id: string }) {
+  return (
+    <TooltipContent
+      side="top"
+      className="max-w-125 text-center font-mono text-xs break-all select-all"
+    >
+      {id}
+    </TooltipContent>
   )
 }

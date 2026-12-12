@@ -30,6 +30,7 @@ export function useMembers(
       });
     },
     [],
-    [version, id, zerno],
+    [id, zerno],
+    version,
   );
 }

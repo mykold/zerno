@@ -38,6 +38,10 @@ export function formatDay(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }
 
+export function formatDate(timestamp: number): string {
+  return formats.dayYear.format(timestamp)
+}
+
 export function formatMessageTimestamp(timestamp: number): {
   date?: string
   time: string
@@ -78,7 +82,7 @@ export function identifierColor(identifier: string, dimColor = false): string {
 
   const hue = (hash >>> 0) % 360
 
-  return hslToHex(hue, 65, dimColor ? 40 : 55)
+  return hslToHex(hue, 45, dimColor ? 45 : 62)
 }
 
 function hslToHex(h: number, s: number, l: number): string {
