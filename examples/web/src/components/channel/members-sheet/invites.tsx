@@ -137,6 +137,10 @@ export function NewInviteView({ url, setView }: ViewProps) {
   const create = async () => {
     if (!power) return
     setCreating(true)
+    // Asked here, so it shows up when someone joins while the tab is hidden
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission()
+    }
     const ms = LIFETIMES.find((l) => l.value === lifetime)!.ms
     try {
       const id = await service.workspaces.createInvite({

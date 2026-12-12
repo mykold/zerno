@@ -43,7 +43,7 @@ export function useJoinNotifications() {
               const member = doc.invites![id]!.joined!
               const contact = workspace.fullDoc().contacts[member]
               const name = contact?.name ?? shrinkIdentifier(member)
-              toast.success(`${name} joined #${doc.name}`)
+              notify(`${name} joined #${doc.name}`)
             }
             seen = joined
           }
@@ -57,4 +57,18 @@ export function useJoinNotifications() {
       isMounted = false
       for (const stop of stops) stop()
     }
-  }, [zerno, workspace, account, ur
+  }, [zerno, workspace, account, urls])
+}
+
+function notify(text: string) {
+  // iOS Safari has no Notification outside an installed app
+  if (
+    document.hidden &&
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
+    new Notification(text)
+    return
+  }
+  toast.success(text)
+}
