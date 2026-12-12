@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
     }
   },
   "files": [
@@ -20,11 +24,15 @@
   },
   "peerDependencies": {
     "@automerge/automerge-repo": "catalog:",
-    "@automerge/automerge-repo-keyhive": "catalog:"
+    "@automerge/automerge-repo-keyhive": "catalog:",
+    "@automerge/automerge-repo-subduction": "catalog:",
+    "@keyhive/keyhive": "catalog:"
   },
   "devDependencies": {
     "@automerge/automerge-repo": "catalog:",
     "@automerge/automerge-repo-keyhive": "catalog:",
+    "@automerge/automerge-repo-subduction": "catalog:",
+    "@keyhive/keyhive": "catalog:",
     "@types/node": "^26.4.0",
     "typescript": "^5.9.2"
   }
