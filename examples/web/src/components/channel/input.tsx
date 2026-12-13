@@ -1,7 +1,7 @@
 import React, { useEffect, useId } from "react"
 import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
 import { flushSync } from "react-dom"
-import { useNavigate } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
 import {
@@ -104,6 +104,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     composerRef
   )
   const isTouch = useIsTouch()
+  const [, setSearchParams] = useSearchParams()
   useTypeAnywhere(composerRef, !isTouch)
 
   const formId = useId()
@@ -246,21 +247,28 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
           {replyingTo !== undefined && (
             <div className="mx-1 mt-1 flex min-w-0 items-center gap-2 rounded-xl bg-background/60 py-1 pr-1 pl-2 text-xs text-muted-foreground">
               <span className="h-4 w-0.5 shrink-0 rounded-full bg-primary/60" />
-              <ReplyIcon className="size-3.5 shrink-0" />
-              {replyingTo ? (
-                <>
-                  <span className="shrink-0 font-medium text-foreground">
-                    <ContactLabel id={replyingTo.author} />
-                  </span>
+              <button
+                type="button"
+                aria-label="Show the message you reply to"
+                onClick={() => setSearchParams({ message: replyToId! })}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <ReplyIcon className="size-3.5 shrink-0" />
+                {replyingTo ? (
+                  <>
+                    <span className="shrink-0 font-medium text-foreground">
+                      <ContactLabel id={replyingTo.author} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">
+                      <MentionLabels content={replyingTo.content.val} />
+                    </span>
+                  </>
+                ) : (
                   <span className="min-w-0 flex-1 truncate">
-                    <MentionLabels content={replyingTo.content.val} />
+                    An older message
                   </span>
-                </>
-              ) : (
-                <span className="min-w-0 flex-1 truncate">
-                  An older message
-                </span>
-              )}
+                )}
+              </button>
               <Button
                 type="button"
                 variant="ghost"
