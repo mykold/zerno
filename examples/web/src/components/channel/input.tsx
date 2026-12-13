@@ -1,4 +1,4 @@
-import React, { useId } from "react"
+import React, { useEffect, useId } from "react"
 import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
 import { flushSync } from "react-dom"
 import { useNavigate } from "react-router"
@@ -104,6 +104,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     composerRef
   )
   const isTouch = useIsTouch()
+  useTypeAnywhere(composerRef, !isTouch)
 
   const formId = useId()
   const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
@@ -354,4 +355,32 @@ function Typers({ ids }: { ids: string[] }) {
       <Name id={ids[0]} /> is typing
     </>
   )
+}
+
+// MARK: useTypeAnywhere
+
+// A printable key pressed outside any field starts a message
+function useTypeAnywhere(
+  composerRef: React.RefObject<HTMLTextAreaElement | null>,
+  enabled: boolean
+) {
+  useEffect(() => {
+    if (!enabled) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const composer = composerRef.current
+      if (!composer || e.defaultPrevented || e.isComposing) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
+      // Space presses the focused button
+      if (e.key === " ") return
+      const target = e.target as HTMLElement
+      if (target.closest("input, textarea, select, [contenteditable]")) return
+      if (document.querySelector("[role=dialog], [role=menu]")) return
+      // The key's input goes to the field focused during keydown
+      composer.focus()
+      const end = composer.value.length
+      composer.setSelectionRange(end, end)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [composerRef, enabled])
 }
