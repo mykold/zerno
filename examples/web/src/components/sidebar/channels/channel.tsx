@@ -1,13 +1,4 @@
-import { useState } from "react"
-import {
-  HashIcon,
-  TrashIcon,
-  EditIcon,
-  MoreHorizontalIcon,
-  CopyIcon,
-  UsersIcon,
-  XIcon,
-} from "lucide-react"
+import { HashIcon, MoreHorizontalIcon, XIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { useDocument, useDocumentProgress } from "zerno-react"
 
@@ -17,41 +8,22 @@ import {
   SidebarMenuAction,
   SidebarMenuBadge,
 } from "@/components/ui/sidebar"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import type { ZernoChannel } from "@/service"
 import { useUnread } from "@/hooks/use-unread"
 import { cn } from "cn"
 import { EmojiText } from "@/components/emoji"
-import { EditChannelSheet } from "./edit-channel-sheet"
-import { MembersSheet } from "@/components/channel/members-sheet"
-import { Separator } from "@/components/ui/separator"
+import { ChannelMenu } from "@/components/channel/channel-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 
 export interface ChannelProps {
   url: AutomergeUrl
   isSelected: boolean
   onChannelSelect: () => void
-  onChannelCopyUrl: () => void
   onChannelClose: () => void
 }
 
@@ -127,15 +99,9 @@ function LoadedChannel({
   channel,
   isSelected,
   onChannelSelect,
-  onChannelCopyUrl,
-  onChannelClose,
 }: LoadedChannelProps) {
   const unread = useUnread(url, channel)
   const hasUnread = !isSelected && unread.count > 0
-
-  const [isChannelGranting, setIsChannelGranting] = useState(false)
-  const [isChannelEditing, setIsChannelEditing] = useState(false)
-  const [isChannelClosing, setIsChannelClosing] = useState(false)
 
   return (
     <>
@@ -178,81 +144,16 @@ function LoadedChannel({
             {(unread.count > 99 || unread.hasMore) && "+"}
           </SidebarMenuBadge>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuAction
-              showOnHover
-              aria-label="Channel actions"
-              className="transition-opacity hover:bg-transparent md:after:block"
-            >
-              <MoreHorizontalIcon />
-            </SidebarMenuAction>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="bottom" align="start" className="w-50 p-2">
-            <DropdownMenuItem onClick={onChannelCopyUrl}>
-              <CopyIcon />
-              Copy URL
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="info"
-              onClick={() => setIsChannelGranting(true)}
-            >
-              <UsersIcon />
-              Members
-            </DropdownMenuItem>
-            <Separator className="mt-2 mb-2" />
-            <DropdownMenuItem onClick={() => setIsChannelEditing(true)}>
-              <EditIcon />
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setIsChannelClosing(true)}
-            >
-              <TrashIcon />
-              Close
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ChannelMenu url={url} channel={channel}>
+          <SidebarMenuAction
+            showOnHover
+            aria-label="Channel actions"
+            className="transition-opacity hover:bg-transparent md:after:block"
+          >
+            <MoreHorizontalIcon />
+          </SidebarMenuAction>
+        </ChannelMenu>
       </SidebarMenuItem>
-      <MembersSheet
-        url={url}
-        open={isChannelGranting}
-        setOpen={setIsChannelGranting}
-      />
-      <EditChannelSheet
-        url={url}
-        open={isChannelEditing}
-        setOpen={setIsChannelEditing}
-      />
-      <Dialog open={isChannelClosing} onOpenChange={setIsChannelClosing}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>
-              Close{" "}
-              <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-base font-normal">
-                #<EmojiText text={channel.name} />
-              </span>
-              ?
-            </DialogTitle>
-            <DialogDescription>
-              The channel leaves your sidebar, but you stay a member. Open it
-              again by its URL at any time, as long as you still have power over
-              it.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <DialogClose asChild>
-              <Button variant="destructive" onClick={onChannelClose}>
-                Close channel
-              </Button>
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }
