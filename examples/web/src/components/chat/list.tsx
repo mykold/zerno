@@ -49,6 +49,8 @@ import { ChatMessageEntry } from "./message"
 
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
 const FIRST_ITEM_INDEX = 1_000_000
+const STICK_THRESHOLD = 32
+const UNSTICK_KEYS = ["ArrowUp", "PageUp", "Home"]
 
 const VirtuosoList = forwardRef<
   HTMLDivElement,
@@ -214,9 +216,20 @@ export function ChannelMessageList({
 
   const virtuosoRef = useRef<VirtuosoHandle>(null)
 
-  // Keeps the newest messages in view when the viewport shrinks, e.g. when
-  // the on-screen keyboard opens
-  const atBottomRef = useRef(true)
+  // Whether to keep the newest messages in view. Only scrolling up away from
+  // the bottom unsticks, not the scroll Virtuoso adjusts while heights change:
+  // Virtuoso's own at-bottom state turns false when a shown message grows and
+  // stops following
+  const stickRef = useRef(true)
+  const scrollerElRef = useRef<HTMLElement>(null)
+  // By the rendered height: Virtuoso's scrollToIndex goes by its estimate,
+  // short of the bottom while new messages are still being measured
+  const scrollToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = scrollerElRef.current
+      if (el) el.scrollTop = el.scrollHeight
+    })
+  }, [])
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
   // Newest message per author: what scrolling to the bottom has shown
@@ -241,16 +254,60 @@ export function ChannelMessageList({
     document.addEventListener("visibilitychange", markRead)
     return () => document.removeEventListener("visibilitychange", markRead)
   }, [isAtBottom, latestByAuthor, service, workspace, selectedChannelUrl])
-  const resizeObserverRef = useRef<ResizeObserver>(null)
-  const scrollerRef = useCallback((el: HTMLElement | Window | null) => {
-    resizeObserverRef.current?.disconnect()
-    if (!(el instanceof HTMLElement)) return
-    resizeObserverRef.current = new ResizeObserver(() => {
-      if (!atBottomRef.current) return
-      virtuosoRef.current?.scrollToIndex({ index: "LAST", align: "end" })
-    })
-    resizeObserverRef.current.observe(el)
-  }, [])
+  // Follows the bottom when the viewport shrinks, e.g. when the on-screen
+  // keyboard opens
+  const detachScrollerRef = useRef<() => void>(undefined)
+  const scrollerRef = useCallback(
+    (el: HTMLElement | Window | null) => {
+      detachScrollerRef.current?.()
+      scrollerElRef.current = el instanceof HTMLElement ? el : null
+      if (!(el instanceof HTMLElement)) return
+      let last = { top: el.scrollTop, height: el.scrollHeight }
+      const onScroll = () => {
+        const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+        if (gap <= STICK_THRESHOLD) stickRef.current = true
+        else if (el.scrollTop < last.top && el.scrollHeight === last.height)
+          stickRef.current = false
+        last = { top: el.scrollTop, height: el.scrollHeight }
+      }
+      // A hand scrolling up unsticks even when every scroll it makes comes
+      // with a height change, as Virtuoso measures the messages it reaches
+      const unstick = () => {
+        if (el.scrollHeight > el.clientHeight) stickRef.current = false
+      }
+      const onWheel = (e: WheelEvent) => {
+        if (e.deltaY < 0) unstick()
+      }
+      let touchY = 0
+      const onTouchStart = (e: TouchEvent) => {
+        touchY = e.touches[0].clientY
+      }
+      const onTouchMove = (e: TouchEvent) => {
+        if (e.touches[0].clientY > touchY) unstick()
+      }
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (UNSTICK_KEYS.includes(e.key)) unstick()
+      }
+      el.addEventListener("scroll", onScroll, { passive: true })
+      el.addEventListener("wheel", onWheel, { passive: true })
+      el.addEventListener("touchstart", onTouchStart, { passive: true })
+      el.addEventListener("touchmove", onTouchMove, { passive: true })
+      el.addEventListener("keydown", onKeyDown)
+      const resizeObserver = new ResizeObserver(() => {
+        if (stickRef.current) scrollToBottom()
+      })
+      resizeObserver.observe(el)
+      detachScrollerRef.current = () => {
+        el.removeEventListener("scroll", onScroll)
+        el.removeEventListener("wheel", onWheel)
+        el.removeEventListener("touchstart", onTouchStart)
+        el.removeEventListener("touchmove", onTouchMove)
+        el.removeEventListener("keydown", onKeyDown)
+        resizeObserver.disconnect()
+      }
+    },
+    [scrollToBottom]
+  )
   const [jumpedId, setJumpedId] = useState<string | null>(null)
   const jumpTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const jumpTo = useCallback(
@@ -319,9 +376,9 @@ export function ChannelMessageList({
       <Virtuoso
         ref={virtuosoRef}
         scrollerRef={scrollerRef}
-        atBottomStateChange={(atBottom) => {
-          atBottomRef.current = atBottom
-          setIsAtBottom(atBottom)
+        atBottomStateChange={setIsAtBottom}
+        totalListHeightChanged={() => {
+          if (stickRef.current) scrollToBottom()
         }}
         className="flex-1 animate-in duration-200 fade-in"
         tabIndex={0}
@@ -334,11 +391,8 @@ export function ChannelMessageList({
           List: VirtuosoList,
           Header: VirtuosoTopSpacer,
         }}
-        followOutput={(atBottom) =>
-          atBottom &&
-          (matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth")
+        followOutput={() =>
+          stickRef.current || entries.at(-1)?.isOwn ? "auto" : false
         }
         initialTopMostItemIndex={
           firstUnreadIndex >= 0
