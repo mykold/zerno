@@ -33,11 +33,13 @@ export function ListButton({
   onClick,
   children,
   actions,
+  chevron = true,
 }: {
   icon?: React.ReactNode
   onClick: () => void
   children: React.ReactNode
   actions?: React.ReactNode
+  chevron?: boolean
 }) {
   return (
     <Item
@@ -50,7 +52,7 @@ export function ListButton({
         <ItemContent className="min-w-0">{children}</ItemContent>
         <ItemActions className="text-muted-foreground">
           {actions}
-          <ChevronRightIcon className="size-4" />
+          {chevron && <ChevronRightIcon className="size-4" />}
         </ItemActions>
       </button>
     </Item>

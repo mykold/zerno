@@ -3,9 +3,9 @@ import { flushSync } from "react-dom"
 import {
   ChevronRightIcon,
   MonitorIcon,
+  PencilIcon,
   PlusIcon,
   RotateCcwIcon,
-  SettingsIcon,
   SmartphoneIcon,
   TabletIcon,
   Trash2Icon,
@@ -17,10 +17,10 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import {
   Tooltip,
@@ -55,6 +55,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -137,26 +138,14 @@ function isRelayKey(key: string) {
 
 // MARK: SettingsDialog
 
-export function SettingsDialog() {
+interface DialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export function SettingsDialog({ open, onOpenChange }: DialogProps) {
   return (
-    <Dialog>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-              aria-label="Settings"
-            >
-              <SettingsIcon className="size-4" />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="text-xs">
-          Settings
-        </TooltipContent>
-      </Tooltip>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 sm:max-w-lg"
@@ -273,8 +262,6 @@ function SettingsForm() {
               </ItemActions>
             </Item>
           )}
-
-          <DevicesSection />
 
           <RelaySection form={form} errors={errors} onChange={update} />
 
@@ -589,7 +576,29 @@ const DEVICE_ICONS: Record<ZernoDevice["kind"], LucideIcon> = {
   desktop: MonitorIcon,
 }
 
-function DevicesSection() {
+// MARK: DevicesDialog
+
+export function DevicesDialog({ open, onOpenChange }: DialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        // A phone would open its keyboard for the link field
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-sm"
+      >
+        <DialogHeader>
+          <DialogTitle>Devices</DialogTitle>
+          <DialogDescription>
+            Each device reads and writes as you.
+          </DialogDescription>
+        </DialogHeader>
+        <Devices />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Devices() {
   const { workspace, account, service } = useAppContext()
   const devices = useDevices(account)
   const records = useDocSelector(workspace, (d) => d.devices)
@@ -597,13 +606,11 @@ function DevicesSection() {
   const [code, setCode] = useState("")
   const [isLinking, setIsLinking] = useState(false)
   const [editing, setEditing] = useState<string>()
+  const [removing, setRemoving] = useState<{ id: string; name: string }>()
   const rows = useRef(new Map<string, HTMLButtonElement>())
 
   const link = async () => {
-    if (!code.trim()) {
-      toast.error("Paste a device link")
-      return
-    }
+    if (!code.trim()) return
     setIsLinking(true)
     try {
       await service.workspaces.linkDevice({
@@ -621,6 +628,7 @@ function DevicesSection() {
   }
 
   const unlink = async (device: string) => {
+    setRemoving(undefined)
     try {
       await service.workspaces.unlinkDevice({ workspace, device })
       toast.success("Device removed")
@@ -649,94 +657,136 @@ function DevicesSection() {
   }
 
   return (
-    <Section title="Devices" value={devices.length || undefined}>
-      <div className="flex flex-col gap-1">
-        {devices.map((id) => {
-          const record = records[id]
-          if (record && editing === id) {
+    <>
+      <div className="-mx-4 flex min-h-0 flex-col divide-y overflow-y-auto">
+        {[...devices]
+          .sort((a, b) => Number(b === me) - Number(a === me))
+          .map((id) => {
+            const record = records[id]
+            if (record && editing === id) {
+              return (
+                <div key={id} className="px-4 py-1.5">
+                  <DeviceEditor
+                    device={record}
+                    onCancel={() => stopEditing(id)}
+                    onSave={(kind, name) => save(id, kind, name)}
+                  />
+                </div>
+              )
+            }
+
+            let Icon = MonitorIcon
+            let name = shrinkIdentifier(id)
+            if (record) {
+              Icon = DEVICE_ICONS[record.kind]
+              name = record.name
+            }
+
             return (
-              <DeviceEditor
-                key={id}
-                device={record}
-                onCancel={() => stopEditing(id)}
-                onSave={(kind, name) => save(id, kind, name)}
-              />
-            )
-          }
-
-          let Icon = MonitorIcon
-          let name = shrinkIdentifier(id)
-          if (record) {
-            Icon = DEVICE_ICONS[record.kind]
-            name = record.name
-          }
-
-          return (
-            <div key={id} className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                ref={(button) => {
-                  if (button) rows.current.set(id, button)
-                  else rows.current.delete(id)
-                }}
-                disabled={!record}
-                aria-label={`Edit ${name}`}
-                onClick={() => setEditing(id)}
-                className="-mx-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
-              >
-                <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm">{name}</span>
-                  {record && (
-                    <span className="truncate text-xs text-muted-foreground">
-                      Added {formatDate(record.added)}
+              <div key={id} className="flex min-w-0 items-center gap-2 pr-4">
+                <button
+                  type="button"
+                  ref={(button) => {
+                    if (button) rows.current.set(id, button)
+                    else rows.current.delete(id)
+                  }}
+                  disabled={!record}
+                  aria-label={`Rename ${name}`}
+                  onClick={() => setEditing(id)}
+                  className="group/row flex min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50 disabled:pointer-events-none"
+                >
+                  <Icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                      <span className="truncate">{name}</span>
+                      {record && (
+                        <PencilIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 pointer-coarse:opacity-100" />
+                      )}
                     </span>
-                  )}
-                </span>
-              </button>
-              {id === me ? (
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  This device
-                </span>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Remove ${name}`}
-                      onClick={() => unlink(id)}
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="text-xs">
-                    Remove device
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          )
-        })}
+                    {record && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        Added {formatDate(record.added)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {id === me ? (
+                  <Badge variant="secondary">this device</Badge>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="text-muted-foreground"
+                        aria-label={`Remove ${name}`}
+                        onClick={() => setRemoving({ id, name })}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs">
+                      Remove device
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            )
+          })}
+      </div>
+
+      <section className="grid gap-1.5" aria-label="Link a device">
+        <h3 className="text-xs text-muted-foreground">Link a device</h3>
+        <p className="text-sm text-muted-foreground">
+          On the new device open Zerno and choose Link to an account. Scan its
+          code with the camera of this device, or paste its link here.
+        </p>
         <InputGroup className="mt-1">
           <InputGroupInput
             value={code}
             onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && link()}
             placeholder="Paste a device link"
             aria-label="Device link"
             autoComplete="off"
           />
           <InputGroupAddon align="inline-end">
-            <InputGroupButton size="xs" onClick={link} disabled={isLinking}>
+            <InputGroupButton
+              size="xs"
+              onClick={link}
+              disabled={isLinking || !code.trim()}
+            >
               Link
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <p className="text-xs text-muted-foreground">
-          To add a device, choose Link to an account on it and scan its code
-        </p>
-      </div>
-    </Section>
+      </section>
+
+      <Dialog
+        open={removing !== undefined}
+        onOpenChange={(open) => !open && setRemoving(undefined)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {removing?.name}?</DialogTitle>
+            <DialogDescription>
+              It stops getting new messages. What it already has stays on it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => removing && unlink(removing.id)}
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

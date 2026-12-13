@@ -140,7 +140,7 @@ function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
         )}
       </div>
       <p className="text-center text-sm text-muted-foreground">
-        No camera? Send it the link and open it there, or paste it in Settings,
+        No camera? Send it the link and open it there, or paste it in Account,
         then Devices
       </p>
       <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
