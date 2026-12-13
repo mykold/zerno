@@ -59,7 +59,15 @@ export function ChannelSkeleton() {
   )
 }
 
-function ChannelUnavailable() {
+function ChannelUnavailable({ url }: { url: AutomergeUrl }) {
+  const { service, workspace } = useAppContext()
+  const navigate = useNavigate()
+
+  const close = async () => {
+    await service.workspaces.closeChannel({ workspace, channelId: url })
+    navigate("/")
+  }
+
   return (
     <div className="flex h-dvh w-full flex-col bg-background">
       <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
@@ -75,6 +83,10 @@ function ChannelUnavailable() {
             It appears once it syncs and you have power over it.
           </EmptyDescription>
         </EmptyHeader>
+        <Button variant="destructive" size="sm" onClick={close}>
+          <XIcon />
+          Close
+        </Button>
       </Empty>
     </div>
   )
@@ -130,7 +142,7 @@ export function App() {
       ) : !selectedChannel && power === null ? (
         <ChannelNoAccess url={selectedChannelUrl} />
       ) : !selectedChannel && state === "unavailable" ? (
-        <ChannelUnavailable />
+        <ChannelUnavailable url={selectedChannelUrl} />
       ) : !selectedChannel ? (
         <ChannelSkeleton />
       ) : (
