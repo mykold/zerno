@@ -1,15 +1,27 @@
-import { HashIcon, MoreHorizontalIcon, XIcon } from "lucide-react"
+import {
+  HashIcon,
+  MoreHorizontalIcon,
+  PencilLineIcon,
+  XIcon,
+} from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocument, useDocumentProgress } from "zerno-react"
+import {
+  useDocHandle,
+  useDocSelector,
+  useDocument,
+  useDocumentProgress,
+} from "zerno-react"
 
 import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarMenuAction,
-  SidebarMenuBadge,
 } from "@/components/ui/sidebar"
 import type { ZernoChannel } from "@/service"
 import { useUnread } from "@/hooks/use-unread"
+import { useTypers } from "@/hooks/use-typing"
+import { useAppContext } from "@/app-context"
+import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
 import { EmojiText } from "@/components/emoji"
 import { ChannelMenu } from "@/components/channel/channel-menu"
@@ -100,8 +112,15 @@ function LoadedChannel({
   isSelected,
   onChannelSelect,
 }: LoadedChannelProps) {
+  const { workspace } = useAppContext()
   const unread = useUnread(url, channel)
+  const typers = useTypers(useDocHandle(url))
+  const hasDraft = useDocSelector(workspace, (d) =>
+    Boolean(d.drafts?.[url]?.content.trim())
+  )
+  const isTyping = !isSelected && typers.length > 0
   const hasUnread = !isSelected && unread.count > 0
+  const showsDraft = !isSelected && hasDraft
 
   return (
     <>
@@ -120,6 +139,39 @@ function LoadedChannel({
           <span className={cn("truncate", hasUnread && "font-semibold")}>
             <EmojiText text={channel.name} />
           </span>
+          {(isTyping || showsDraft || hasUnread) && (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0 group-data-[collapsible=icon]:hidden">
+              {isTyping && (
+                <span
+                  role="img"
+                  aria-label={`${typers.length === 1 ? "Someone is" : `${typers.length} people are`} typing`}
+                >
+                  <TypingDots />
+                </span>
+              )}
+              {showsDraft && (
+                <PencilLineIcon
+                  aria-label="Draft"
+                  className="size-3.5 text-muted-foreground"
+                />
+              )}
+              {hasUnread && (
+                <span
+                  aria-label={`${unread.count}${unread.hasMore ? "+" : ""} unread`}
+                  className={cn(
+                    "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums",
+                    unread.isMentioned
+                      ? "bg-red-500 text-white"
+                      : "bg-sidebar-accent text-sidebar-foreground"
+                  )}
+                >
+                  {unread.isMentioned && "@"}
+                  {unread.count > 99 ? 99 : unread.count}
+                  {(unread.count > 99 || unread.hasMore) && "+"}
+                </span>
+              )}
+            </span>
+          )}
         </SidebarMenuButton>
         {hasUnread && (
           <span
@@ -128,21 +180,6 @@ function LoadedChannel({
               unread.isMentioned ? "bg-red-500" : "bg-sidebar-foreground"
             )}
           />
-        )}
-        {hasUnread && (
-          <SidebarMenuBadge
-            aria-label={`${unread.count}${unread.hasMore ? "+" : ""} unread`}
-            className={cn(
-              "rounded-full group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0",
-              unread.isMentioned
-                ? "bg-red-500 text-white peer-hover/menu-button:text-white"
-                : "bg-sidebar-accent"
-            )}
-          >
-            {unread.isMentioned && "@"}
-            {unread.count > 99 ? 99 : unread.count}
-            {(unread.count > 99 || unread.hasMore) && "+"}
-          </SidebarMenuBadge>
         )}
         <ChannelMenu url={url} channel={channel}>
           <SidebarMenuAction

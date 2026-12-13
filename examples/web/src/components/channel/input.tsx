@@ -26,6 +26,7 @@ import { useChannelClock } from "@/hooks/use-channel-clock"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
+import { TypingDots } from "@/components/typing-dots"
 import { useContact } from "@/hooks/use-contact"
 import { ContactLabel } from "@/components/identifier"
 import { useMentionPicker } from "@/components/channel/mention-picker"
@@ -352,19 +353,5 @@ function Typers({ ids }: { ids: string[] }) {
     <>
       <Name id={ids[0]} /> is typing
     </>
-  )
-}
-
-function TypingDots() {
-  return (
-    <span className="flex shrink-0 gap-0.5" aria-hidden>
-      {[0, 150, 300].map((delay) => (
-        <span
-          key={delay}
-          className="size-1 animate-bounce rounded-full bg-muted-foreground motion-reduce:animate-none"
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
-    </span>
   )
 }
