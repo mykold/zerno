@@ -26,22 +26,32 @@ import {
 } from "./settings.ts"
 import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
-import { AppContextProvider } from "@/app-context.tsx"
+import { AppContextProvider, useAppContext } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
 import { Service, ChannelService, WorkspaceService } from "./service"
-import { ZernoProvider } from "zerno-react"
-import { TriangleAlertIcon } from "lucide-react"
+import { ZernoProvider, useDocSelector } from "zerno-react"
+import {
+  AppWindowIcon,
+  RotateCwIcon,
+  SettingsIcon,
+  TriangleAlertIcon,
+  UnplugIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
 import { AppSkeleton } from "@/components/app-skeleton.tsx"
 import { Onboarding, OnboardingSkeleton } from "@/components/onboarding.tsx"
 import { ErrorBoundary } from "@/components/error-boundary.tsx"
-import { BuildVersion } from "@/components/build-version.tsx"
-import { DeleteDataDialog } from "@/components/delete-data-dialog.tsx"
+import { ErrorScreen } from "@/components/error-screen.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
+import { Tour } from "@/components/tour.tsx"
 import { useSettleInvites } from "@/hooks/use-settle-invites"
 import { useJoinNotifications } from "@/hooks/use-join-notifications"
+import {
+  canNotify,
+  useMessageNotifications,
+} from "@/hooks/use-message-notifications"
 import { useInstallToast } from "@/hooks/use-install-toast.tsx"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
@@ -50,6 +60,8 @@ const WORKSPACE_STORAGE_KEY = "zerno-web.workspace-url"
 
 // Started on import, so it downloads and compiles while storage is cleaned up
 const wasmReady = initializeWasm(automergeWasmUrl)
+
+document.documentElement.style.fontSize = `${settings.scale}%`
 
 if (import.meta.env.ENVIRONMENT === "production") {
   registerServiceWorker().catch(console.error)
@@ -127,6 +139,8 @@ export function AppProvider({
       <LinkDeviceDialog />
       <JoinChannelDialog />
       <InviteSettler />
+      <Tour />
+      {settings.notifications && canNotify && <MessageNotifications />}
     </AppContextProvider>
   )
 }
@@ -137,40 +151,19 @@ function InviteSettler() {
   return null
 }
 
-interface StartupErrorProps {
-  title?: string
-  error: unknown
-  resetLabel: string
-  onReset: () => void
+// Per channel, since on a phone the sidebar that loads them is often closed
+function MessageNotifications() {
+  const { workspace } = useAppContext()
+  const urls = useDocSelector(workspace, (d) => d.channels.join(" "))
+  return urls
+    .split(" ")
+    .filter(Boolean)
+    .map((url) => <ChannelNotifications key={url} url={url as AutomergeUrl} />)
 }
 
-// Broken settings fail every start, so the way back has to be offered before
-// the app exists
-function StartupError({
-  title = "Zerno could not start",
-  error,
-  resetLabel,
-  onReset,
-}: StartupErrorProps) {
-  let message = String(error)
-  if (error instanceof Error) message = error.message
-
-  return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center text-foreground">
-      <TriangleAlertIcon className="h-8 w-8 text-destructive" />
-      <p className="text-sm font-medium">{title}</p>
-      <p className="max-w-md text-sm break-words text-muted-foreground">
-        {message}
-      </p>
-      <BuildVersion />
-      <div className="flex gap-2">
-        <Button onClick={onReset}>{resetLabel}</Button>
-        <DeleteDataDialog about="Your account stays only if another device is linked to it.">
-          <Button variant="ghost">Delete all data</Button>
-        </DeleteDataDialog>
-      </div>
-    </div>
-  )
+function ChannelNotifications({ url }: { url: AutomergeUrl }) {
+  useMessageNotifications(url)
+  return null
 }
 
 async function main() {
@@ -186,10 +179,12 @@ async function main() {
   if (settingsError) {
     root.render(
       <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-        <StartupError
+        <ErrorScreen
+          icon={<SettingsIcon />}
+          title="Settings can't be read"
+          description="Something changed them outside the app. Reset them to the defaults; your account and channels stay."
+          actions={<Button onClick={resetSettings}>Reset settings</Button>}
           error={settingsError}
-          resetLabel="Reset settings"
-          onReset={resetSettings}
         />
       </ThemeProvider>
     )
@@ -201,14 +196,21 @@ async function main() {
   if (!(await holdStorageLock())) {
     root.render(
       <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-        <StartupError
+        <ErrorScreen
+          icon={<AppWindowIcon />}
           title="Zerno is open in another tab"
-          error="Close it, then reload this one."
-          resetLabel="Reload"
-          onReset={() => location.reload()}
+          description="It runs in one tab at a time. Keep using the other tab, or close it and this one opens by itself."
+          actions={
+            <Button variant="outline" onClick={() => location.reload()}>
+              <RotateCwIcon />
+              Reload
+            </Button>
+          }
         />
       </ThemeProvider>
     )
+    // The lock frees up once the other tab closes
+    navigator.locks.request(STORAGE_KEY, () => location.reload())
     return
   }
 
@@ -220,10 +222,21 @@ async function main() {
     const resetRelay = () => changeSettings({ relay: defaultSettings.relay })
     root.render(
       <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-        <StartupError
+        <ErrorScreen
+          icon={<UnplugIcon />}
+          title="Zerno could not start"
+          description="Most often the relay in the settings is wrong. Resetting it keeps your account and channels."
+          actions={
+            <>
+              <Button onClick={resetRelay}>Reset relay</Button>
+              <Button variant="outline" onClick={() => location.reload()}>
+                <RotateCwIcon />
+                Reload
+              </Button>
+            </>
+          }
           error={e}
-          resetLabel="Reset relay to default"
-          onReset={resetRelay}
+          canDeleteData
         />
       </ThemeProvider>
     )
@@ -247,11 +260,18 @@ async function main() {
               {/* Anything thrown while rendering ends here, not in a white page */}
               <ErrorBoundary
                 fallback={(error) => (
-                  <StartupError
+                  <ErrorScreen
+                    icon={<TriangleAlertIcon />}
                     title="Something went wrong"
+                    description="The app hit an error it can't recover from. Reload it; everything you sent is kept."
+                    actions={
+                      <Button onClick={() => location.reload()}>
+                        <RotateCwIcon />
+                        Reload
+                      </Button>
+                    }
                     error={error}
-                    resetLabel="Reload"
-                    onReset={() => location.reload()}
+                    canDeleteData
                   />
                 )}
               >

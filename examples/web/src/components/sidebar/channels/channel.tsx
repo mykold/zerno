@@ -1,57 +1,42 @@
 import { useState } from "react"
 import {
   HashIcon,
-  TrashIcon,
-  EditIcon,
   MoreHorizontalIcon,
-  CopyIcon,
-  UsersIcon,
+  PencilLineIcon,
   XIcon,
 } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocument, useDocumentProgress } from "zerno-react"
+import {
+  useDocHandle,
+  useDocSelector,
+  useDocument,
+  useDocumentProgress,
+} from "zerno-react"
 
 import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarMenuAction,
-  SidebarMenuBadge,
 } from "@/components/ui/sidebar"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import type { ZernoChannel } from "@/service"
 import { useUnread } from "@/hooks/use-unread"
+import { useTypers } from "@/hooks/use-typing"
+import { useAppContext } from "@/app-context"
+import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
 import { EmojiText } from "@/components/emoji"
-import { EditChannelSheet } from "./edit-channel-sheet"
-import { MembersSheet } from "@/components/channel/members-sheet"
-import { Separator } from "@/components/ui/separator"
+import { ChannelSheet } from "@/components/channel/channel-sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 
 export interface ChannelProps {
   url: AutomergeUrl
   isSelected: boolean
   onChannelSelect: () => void
-  onChannelCopyUrl: () => void
   onChannelClose: () => void
 }
 
@@ -97,14 +82,14 @@ function PendingChannel({
         <TooltipTrigger asChild>
           <SidebarMenuAction
             showOnHover
-            aria-label="Close channel"
+            aria-label="Close"
             onClick={onChannelClose}
           >
             <XIcon />
           </SidebarMenuAction>
         </TooltipTrigger>
         <TooltipContent side="right" className="text-xs">
-          Close channel
+          Close
         </TooltipContent>
       </Tooltip>
     </SidebarMenuItem>
@@ -127,15 +112,17 @@ function LoadedChannel({
   channel,
   isSelected,
   onChannelSelect,
-  onChannelCopyUrl,
-  onChannelClose,
 }: LoadedChannelProps) {
+  const { workspace } = useAppContext()
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const unread = useUnread(url, channel)
+  const typers = useTypers(useDocHandle(url))
+  const hasDraft = useDocSelector(workspace, (d) =>
+    Boolean(d.drafts?.[url]?.content.trim())
+  )
+  const isTyping = !isSelected && typers.length > 0
   const hasUnread = !isSelected && unread.count > 0
-
-  const [isChannelGranting, setIsChannelGranting] = useState(false)
-  const [isChannelEditing, setIsChannelEditing] = useState(false)
-  const [isChannelClosing, setIsChannelClosing] = useState(false)
+  const showsDraft = !isSelected && hasDraft
 
   return (
     <>
@@ -154,6 +141,39 @@ function LoadedChannel({
           <span className={cn("truncate", hasUnread && "font-semibold")}>
             <EmojiText text={channel.name} />
           </span>
+          {(isTyping || showsDraft || hasUnread) && (
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0 group-data-[collapsible=icon]:hidden">
+              {isTyping && (
+                <span
+                  role="img"
+                  aria-label={`${typers.length === 1 ? "Someone is" : `${typers.length} people are`} typing`}
+                >
+                  <TypingDots />
+                </span>
+              )}
+              {showsDraft && (
+                <PencilLineIcon
+                  aria-label="Draft"
+                  className="size-3.5 text-muted-foreground"
+                />
+              )}
+              {hasUnread && (
+                <span
+                  aria-label={`${unread.count}${unread.hasMore ? "+" : ""} unread`}
+                  className={cn(
+                    "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums",
+                    unread.isMentioned
+                      ? "bg-red-500 text-white"
+                      : "bg-sidebar-accent text-sidebar-foreground"
+                  )}
+                >
+                  {unread.isMentioned && "@"}
+                  {unread.count > 99 ? 99 : unread.count}
+                  {(unread.count > 99 || unread.hasMore) && "+"}
+                </span>
+              )}
+            </span>
+          )}
         </SidebarMenuButton>
         {hasUnread && (
           <span
@@ -163,96 +183,20 @@ function LoadedChannel({
             )}
           />
         )}
-        {hasUnread && (
-          <SidebarMenuBadge
-            aria-label={`${unread.count}${unread.hasMore ? "+" : ""} unread`}
-            className={cn(
-              "rounded-full group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0",
-              unread.isMentioned
-                ? "bg-red-500 text-white peer-hover/menu-button:text-white"
-                : "bg-sidebar-accent"
-            )}
-          >
-            {unread.isMentioned && "@"}
-            {unread.count > 99 ? 99 : unread.count}
-            {(unread.count > 99 || unread.hasMore) && "+"}
-          </SidebarMenuBadge>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuAction
-              showOnHover
-              aria-label="Channel actions"
-              className="transition-opacity hover:bg-transparent md:after:block"
-            >
-              <MoreHorizontalIcon />
-            </SidebarMenuAction>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="bottom" align="start" className="w-50 p-2">
-            <DropdownMenuItem onClick={onChannelCopyUrl}>
-              <CopyIcon />
-              Copy URL
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="info"
-              onClick={() => setIsChannelGranting(true)}
-            >
-              <UsersIcon />
-              Members
-            </DropdownMenuItem>
-            <Separator className="mt-2 mb-2" />
-            <DropdownMenuItem onClick={() => setIsChannelEditing(true)}>
-              <EditIcon />
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setIsChannelClosing(true)}
-            >
-              <TrashIcon />
-              Close
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <SidebarMenuAction
+          showOnHover
+          aria-label="Channel details"
+          className="transition-opacity hover:bg-transparent md:after:block"
+          onClick={() => setIsDetailsOpen(true)}
+        >
+          <MoreHorizontalIcon />
+        </SidebarMenuAction>
+        <ChannelSheet
+          url={url}
+          open={isDetailsOpen}
+          setOpen={setIsDetailsOpen}
+        />
       </SidebarMenuItem>
-      <MembersSheet
-        url={url}
-        open={isChannelGranting}
-        setOpen={setIsChannelGranting}
-      />
-      <EditChannelSheet
-        url={url}
-        open={isChannelEditing}
-        setOpen={setIsChannelEditing}
-      />
-      <Dialog open={isChannelClosing} onOpenChange={setIsChannelClosing}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>
-              Close{" "}
-              <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-base font-normal">
-                #<EmojiText text={channel.name} />
-              </span>
-              ?
-            </DialogTitle>
-            <DialogDescription>
-              The channel leaves your sidebar, but you stay a member. Open it
-              again by its URL at any time, as long as you still have power over
-              it.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <DialogClose asChild>
-              <Button variant="destructive" onClick={onChannelClose}>
-                Close channel
-              </Button>
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

@@ -1,8 +1,13 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useLocation } from "react-router"
 import {
   SquarePenIcon,
+  ChevronsUpDownIcon,
+  CompassIcon,
   CopyIcon,
+  SettingsIcon,
+  SmartphoneIcon,
+  UserIcon,
   Link2Icon,
   SunIcon,
   MoonIcon,
@@ -23,59 +28,39 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { useAppContext } from "@/app-context"
 import { IdentityAvatar } from "@/components/identity-avatar"
-import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
-import { Identifier } from "@/components/identifier"
+import { ContactLabel } from "@/components/identifier"
+import { Profile } from "@/components/profile"
+import { startTour } from "@/components/tour"
 import { useTheme } from "@/components/theme-provider"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
-import { SettingsDialog } from "./settings-dialog"
+import { DevicesDialog, SettingsDialog } from "./settings-dialog"
 
-// MARK: ThemeTooltip
+// MARK: AccountMenu
 
-function ThemeTooltip() {
-  const { theme, setTheme } = useTheme()
+type AccountDialog = "profile" | "devices" | "settings"
 
-  const toggleTheme = () => void setTheme(theme === "dark" ? "light" : "dark")
-  const ThemeIcon = theme === "dark" ? SunIcon : MoonIcon
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Toggle theme"
-          onClick={toggleTheme}
-          className="h-7 w-7 text-muted-foreground hover:text-foreground"
-        >
-          <ThemeIcon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="flex items-center gap-2 text-xs">
-        Toggle theme
-        <kbd className="inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-          D
-        </kbd>
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-// MARK: CopyAccountCodeTooltip
-
-function CopyAccountCodeTooltip() {
+function AccountMenu() {
   const { account, service } = useAppContext()
+  const { theme, setTheme } = useTheme()
+  const [dialog, setDialog] = useState<AccountDialog>()
+  const onOpenChange = (open: boolean) => {
+    if (!open) setDialog(undefined)
+  }
 
-  const onCopyAccountCodeClick = async () => {
+  const copyAccountCode = async () => {
     try {
       const code = await service.workspaces.accountCode(account)
       await navigator.clipboard.writeText(code)
@@ -87,45 +72,86 @@ function CopyAccountCodeTooltip() {
     }
   }
 
+  const ThemeIcon = theme === "dark" ? SunIcon : MoonIcon
+
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 text-muted-foreground hover:text-foreground"
-          aria-label="Copy account code"
-          onClick={onCopyAccountCodeClick}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <SidebarMenuButton
+            aria-label="Account"
+            data-tour="account"
+            className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent"
+          >
+            <IdentityAvatar id={account} className="size-5" />
+            <span className="truncate text-xs font-medium">
+              <ContactLabel id={account} />
+            </span>
+            <ChevronsUpDownIcon className="ml-auto" />
+          </SidebarMenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          side="top"
+          align="start"
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
         >
-          <CopyIcon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="text-xs">
-        Copy account code
-      </TooltipContent>
-    </Tooltip>
+          <DropdownMenuItem onSelect={() => setDialog("profile")}>
+            <UserIcon />
+            Profile
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={copyAccountCode}>
+            <CopyIcon />
+            Copy account code
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog("devices")}>
+            <SmartphoneIcon />
+            Devices
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={(e) => {
+              // Stays open, so the theme can be compared
+              e.preventDefault()
+              setTheme(theme === "dark" ? "light" : "dark")
+            }}
+          >
+            <ThemeIcon />
+            {theme === "dark" ? "Light theme" : "Dark theme"}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={startTour}>
+            <CompassIcon />
+            Show tour
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setDialog("settings")}>
+            <SettingsIcon />
+            Settings
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={dialog === "profile"} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-sm">
+          <Profile id={account} />
+        </DialogContent>
+      </Dialog>
+      <DevicesDialog open={dialog === "devices"} onOpenChange={onOpenChange} />
+      <SettingsDialog
+        open={dialog === "settings"}
+        onOpenChange={onOpenChange}
+      />
+    </>
   )
 }
 
 // MARK: AppSidebarFooter
 
 function AppSidebarFooter() {
-  const { account: id } = useAppContext()
-
   return (
     <SidebarFooter className="bg-sidebar-accent/50">
-      <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-        <IdentityAvatar id={id} className="h-6 w-6" />
-        <Identifier
-          id={id}
-          className="text-xs group-data-[collapsible=icon]:hidden"
-        />
-        <div className="ml-auto flex items-center gap-1 group-data-[collapsible=icon]:hidden">
-          <ThemeTooltip />
-          <CopyAccountCodeTooltip />
-          <SettingsDialog />
-        </div>
-      </div>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <AccountMenu />
+        </SidebarMenuItem>
+      </SidebarMenu>
     </SidebarFooter>
   )
 }
@@ -168,7 +194,10 @@ export function AppSidebar() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <CreateChannelPopover>
-                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                  <SidebarMenuButton
+                    data-tour="create-channel"
+                    className="hover:bg-sidebar-accent"
+                  >
                     <SquarePenIcon />
                     Create channel
                   </SidebarMenuButton>
@@ -176,7 +205,10 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <OpenChannelPopover>
-                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                  <SidebarMenuButton
+                    data-tour="open-channel"
+                    className="hover:bg-sidebar-accent"
+                  >
                     <Link2Icon />
                     Open channel
                   </SidebarMenuButton>

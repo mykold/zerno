@@ -3,12 +3,10 @@ import { SmilePlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/emoji"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { useRecentEmoji } from "@/hooks/use-recent-emoji"
 import { cn } from "cn"
 import type { MessageAction } from "./actions"
 import { EmojiPopover } from "./emoji-popover"
-
-const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+import { useQuickReactions } from "./reactions"
 
 export interface MessageSheetProps {
   open: boolean
@@ -25,8 +23,7 @@ export function MessageSheet({
   canReact,
   onReact,
 }: MessageSheetProps) {
-  const [recentEmoji, rememberRecentEmoji] = useRecentEmoji()
-  const quick = [...new Set([...recentEmoji, ...QUICK_REACTIONS])]
+  const [quick, rememberRecentEmoji] = useQuickReactions()
 
   const react = (emoji: string) => {
     onReact(emoji)
@@ -37,7 +34,6 @@ export function MessageSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
         side="bottom"
-        showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         className="gap-1 rounded-t-xl p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
@@ -45,7 +41,7 @@ export function MessageSheet({
         <SheetTitle className="sr-only">Message</SheetTitle>
         {canReact && (
           <div className="mb-1 flex justify-between border-b pb-2">
-            {quick.slice(0, QUICK_REACTIONS.length).map((emoji) => (
+            {quick.map((emoji) => (
               <Button
                 key={emoji}
                 variant="ghost"

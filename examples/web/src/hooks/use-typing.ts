@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { usePresence } from "@automerge/react/slim"
 import type { DocHandle } from "zerno-react"
 
@@ -56,4 +56,84 @@ export function useTyping(handle: DocHandle<unknown>, draft: string) {
     .filter((id): id is string => typeof id === "string" && id !== myId)
 
   return [...new Set(typers)]
+}
+
+// automerge-repo's Presence wire format, not exported by the package
+const PRESENCE = "__presence"
+// Presence's peer TTL: a peer that sent nothing for this long is gone
+const PEER_TTL_MS = 45_000
+
+type PresenceMessage =
+  | { type: "heartbeat" | "goodbye" }
+  | { type: "update"; channel: string; value: unknown }
+  | { type: "snapshot"; state: { typing?: unknown } }
+
+/**
+ * Who is typing in `handle`, without joining its presence: no heartbeats are
+ * sent, so it costs nothing on a channel nobody has open
+ */
+export function useTypers(handle: DocHandle<unknown> | undefined) {
+  const { account: myId } = useAppContext()
+  const [typing, setTyping] = useState<string[]>([])
+
+  useEffect(() => {
+    if (!handle) return
+    const typers = new Map<string, string>()
+    const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+    const set = (sender: string, id: string | null) => {
+      clearTimeout(timers.get(sender))
+      if (id) {
+        typers.set(sender, id)
+        timers.set(
+          sender,
+          setTimeout(() => set(sender, null), PEER_TTL_MS)
+        )
+      } else if (!typers.delete(sender)) {
+        return
+      }
+      setTyping([...new Set(typers.values())])
+    }
+
+    const onMessage = ({
+      senderId,
+      message,
+    }: {
+      senderId: string
+      message: unknown
+    }) => {
+      if (typeof message !== "object" || message === null) return
+      const presence = (message as Record<string, PresenceMessage>)[PRESENCE]
+      if (!presence) return
+      switch (presence.type) {
+        case "goodbye":
+          set(senderId, null)
+          break
+        case "heartbeat":
+          if (typers.has(senderId)) set(senderId, typers.get(senderId)!)
+          break
+        case "update":
+          if (presence.channel !== "typing") break
+          set(
+            senderId,
+            typeof presence.value === "string" ? presence.value : null
+          )
+          break
+        case "snapshot": {
+          const id = presence.state?.typing
+          set(senderId, typeof id === "string" ? id : null)
+          break
+        }
+      }
+    }
+
+    handle.on("ephemeral-message", onMessage)
+    return () => {
+      handle.off("ephemeral-message", onMessage)
+      timers.forEach(clearTimeout)
+      setTyping([])
+    }
+  }, [handle])
+
+  return typing.filter((id) => id !== myId)
 }

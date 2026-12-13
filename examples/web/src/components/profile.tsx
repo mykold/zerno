@@ -1,9 +1,20 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { CopyIcon, HashIcon } from "lucide-react"
+import {
+  CheckIcon,
+  CopyIcon,
+  HashIcon,
+  KeyRoundIcon,
+  SmartphoneIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocSelector, useDocuments, useGroupMembers } from "zerno-react"
+import {
+  useDevices,
+  useDocSelector,
+  useDocuments,
+  useGroupMembers,
+} from "zerno-react"
 
 import {
   Dialog,
@@ -14,22 +25,19 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
+import { ItemTitle } from "@/components/ui/item"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { EmojiText } from "@/components/emoji"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { FullIdentifier } from "@/components/identifier"
+import { List, ListButton } from "@/components/channel/channel-sheet/layout"
+import { DevicesDialog } from "@/components/sidebar/settings-dialog"
 import { useAppContext } from "@/app-context"
 import { useAddressBook } from "@/hooks/use-address-book"
 import { useContact } from "@/hooks/use-contact"
@@ -44,14 +52,12 @@ export function Profile({ id }: { id: string }) {
   const isSelf = account === id
   const isKnown = isSelf || addressBook.includes(id)
 
-  const copy = async (text: string, what: string) => {
-    await navigator.clipboard.writeText(text)
-    toast.success(`${what} copied to clipboard`)
-  }
-
   const copyAccountCode = async () => {
     try {
-      await copy(await service.workspaces.accountCode(id), "Account code")
+      await navigator.clipboard.writeText(
+        await service.workspaces.accountCode(id)
+      )
+      toast.success("Account code copied to clipboard")
     } catch (e) {
       toast.error("Could not copy account code", {
         description: (e as Error).message,
@@ -60,64 +66,42 @@ export function Profile({ id }: { id: string }) {
   }
 
   return (
-    <div className="grid gap-5">
-      <DialogHeader>
-        <DialogTitle>Profile</DialogTitle>
+    <div className="grid gap-4">
+      <DialogHeader className="flex-row items-center gap-3 pr-8">
+        <AvatarViewer id={id} />
+        <div className="grid min-w-0 gap-0.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DialogTitle className="truncate text-base">
+                  <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
+                </DialogTitle>
+              </TooltipTrigger>
+              <FullIdentifier id={id} />
+            </Tooltip>
+            {isSelf && <Badge variant="secondary">you</Badge>}
+            {!contact?.name && <CopyIdentifier id={id} />}
+          </div>
+          {contact?.name && <CopyIdentifier id={id} short />}
+        </div>
         <DialogDescription className="sr-only">
           What you know about this person
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex items-center gap-4">
-        <AvatarViewer id={id} />
-        <div className="grid min-w-0">
-          <div className="flex min-w-0 items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <p className="truncate text-lg font-medium">
-                  <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
-                </p>
-              </TooltipTrigger>
-              <FullIdentifier id={id} />
-            </Tooltip>
-            {isSelf && <Badge variant="secondary">You</Badge>}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-muted-foreground"
-                  aria-label="Copy"
-                >
-                  <CopyIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => copy(id, "Identifier")}>
-                  Copy identifier
-                </DropdownMenuItem>
-                {contact?.name && (
-                  <DropdownMenuItem
-                    onSelect={() => copy(contact.name!, "Name")}
-                  >
-                    Copy name
-                  </DropdownMenuItem>
-                )}
-                {isKnown && (
-                  <DropdownMenuItem onSelect={copyAccountCode}>
-                    Copy account code
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {contact?.name && (
-            <p className="font-mono text-xs text-muted-foreground">
-              {shrinkIdentifier(id)}
-            </p>
-          )}
-        </div>
-      </div>
+      {isKnown && (
+        <List>
+          <ListButton
+            icon={<KeyRoundIcon />}
+            onClick={copyAccountCode}
+            actions={<CopyIcon className="size-4" />}
+            chevron={false}
+          >
+            <ItemTitle className="font-normal">Copy account code</ItemTitle>
+          </ListButton>
+          {isSelf && <DevicesRow />}
+        </List>
+      )}
 
       {!isSelf && (
         <ContactForm
@@ -130,6 +114,56 @@ export function Profile({ id }: { id: string }) {
 
       <MutualChannels id={id} />
     </div>
+  )
+}
+
+// MARK: CopyIdentifier
+
+/** Copies the whole `id`; `short` also shows its short form */
+function CopyIdentifier({ id, short }: { id: string; short?: boolean }) {
+  const [copied, setCopied] = useState(false)
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(id)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label="Copy identifier"
+      className="flex w-fit shrink-0 items-center gap-1 rounded-sm font-mono text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      {short && shrinkIdentifier(id)}
+      {copied ? (
+        <CheckIcon className="size-3" />
+      ) : (
+        <CopyIcon className="size-3" />
+      )}
+    </button>
+  )
+}
+
+// MARK: DevicesRow
+
+function DevicesRow() {
+  const { account } = useAppContext()
+  const devices = useDevices(account)
+  const [open, setOpen] = useState(false)
+
+  return (
+    <>
+      <ListButton
+        icon={<SmartphoneIcon />}
+        onClick={() => setOpen(true)}
+        actions={<span className="tabular-nums">{devices.length}</span>}
+      >
+        <ItemTitle className="font-normal">Devices</ItemTitle>
+      </ListButton>
+      <DevicesDialog open={open} onOpenChange={setOpen} />
+    </>
   )
 }
 
@@ -162,8 +196,8 @@ function ContactForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-3">
-      <div className="grid gap-2">
-        <Label htmlFor="contact-name">Name</Label>
+      <div className="grid gap-1">
+        <Label className="text-xs font-normal text-muted-foreground" htmlFor="contact-name">Name</Label>
         <Input
           id="contact-name"
           value={nameDraft}
@@ -172,8 +206,8 @@ function ContactForm({
           autoComplete="off"
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="contact-note">Note</Label>
+      <div className="grid gap-1">
+        <Label className="text-xs font-normal text-muted-foreground" htmlFor="contact-note">Note</Label>
         <Textarea
           id="contact-note"
           value={noteDraft}
@@ -183,7 +217,7 @@ function ContactForm({
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Only you see these.</p>
+        <p className="text-xs text-muted-foreground">Only you see these.</p>
         <Button type="submit" disabled={!changed}>
           Save
         </Button>
@@ -239,8 +273,8 @@ function MutualChannels({ id }: { id: string }) {
   // Rows render nothing for channels without `id`, so the section hides
   // itself until one does
   return (
-    <div className="hidden gap-2 has-[li]:grid">
-      <Label>Channels</Label>
+    <div className="hidden gap-1 has-[li]:grid">
+      <h3 className="text-xs text-muted-foreground">Channels</h3>
       <ScrollArea className="-mx-2 max-h-[min(16rem,40dvh)]">
         <ul className="grid gap-1 px-2">
           {rows.map((row) => (
@@ -301,9 +335,9 @@ function AvatarViewer({ id }: { id: string }) {
         <button
           type="button"
           aria-label="Open avatar"
-          className="shrink-0 cursor-zoom-in rounded-full"
+          className="shrink-0 cursor-zoom-in rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <IdentityAvatar id={id} className="size-20" />
+          <IdentityAvatar id={id} className="size-12" />
         </button>
       </DialogTrigger>
       <DialogContent className="w-auto max-w-none border-none bg-transparent p-0 shadow-none sm:max-w-none">

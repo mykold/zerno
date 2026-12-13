@@ -1,205 +1,104 @@
 # `zerno-repl`
 
+An interactive CLI around one shared document, the smallest example of
+[`zerno-core`](../../packages/core).
+
 ## Architecture
 
-This example is built on the Automerge Repo stack. [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo/tree/main/packages/automerge-repo) manages local-first documents and peer synchronization. [`@automerge/automerge-repo-storage-nodefs`](https://github.com/automerge/automerge-repo/tree/main/packages/automerge-repo-storage-nodefs) stores that data on the local filesystem.
+The REPL runs [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo) 3.0
+with keyhive inside the repo: a `KeyhiveBackend` from
+[`@automerge/automerge-repo-keyhive`](https://www.npmjs.com/package/@automerge/automerge-repo-keyhive)
+encrypts every document and decides who may relay, read, edit or administer it,
+using [`@keyhive/keyhive`](https://github.com/inkandswitch/keyhive) for the
+cryptography. Documents sync over [Subduction](https://github.com/inkandswitch/subduction):
+peers exchange encrypted updates through a relay that cannot read them.
 
-[`@automerge/automerge-repo-keyhive`](https://www.npmjs.com/package/@automerge/automerge-repo-keyhive) adds identities and cryptographic capabilities on top of Automerge Repo. It uses [`@keyhive/keyhive`](https://github.com/inkandswitch/keyhive/tree/main/keyhive_wasm) for the underlying cryptography: contact cards, membership, and grants that decide who can relay, read, edit, or administer a document.
+Data is stored on disk by `NodeFSStorageAdapter` from `zerno-core/node`. The
+REPL itself only calls `zerno-core`: `zerno.identity`, `zerno.documents` and
+`zerno.power`.
 
-[`@automerge/automerge-subduction`](https://github.com/inkandswitch/subduction/tree/main/automerge_subduction_wasm) is the sync relay. Peers that are not directly connected exchange encrypted updates through a Subduction server. [`zerno-core`](../../packages/core) sits above all of this and exposes a simpler API for identity, documents, and grants — what the REPL actually calls.
+By default it connects to `wss://subduction.mykold.xyz`. Point it at another
+relay with `RELAY_URL` and the relay's verifying key (base64) in `RELAY_KEY`.
 
 ## Usage
 
-Start two independent peers.
-
-### Peer 1
+Start two independent peers. `ZERNO_DIR` keeps each one's identity, storage and
+opened document apart, so the second acts as a separate client.
 
 ```sh
+# Peer 1
 ZERNO_DIR=".zerno/1" pnpm start
-```
 
-### Peer 2
-
-`ZERNO_DIR` is used here to simulate a separate remote client.
-
-```sh
+# Peer 2
 ZERNO_DIR=".zerno/2" pnpm start
 ```
 
-Each peer stores its own identity, local database, and currently opened document inside `ZERNO_DIR`.
-
 ## Example workflow
 
-By default, a new document is created on the first application start. You can view the document URL using `doc`:
+On first start each peer creates a document. Print Peer 1's document URL:
 
 ```text
 Peer 1> doc
+automerge:smV9hAuz...
 ```
 
-To grant another user power over your document, you first need their identity. Retrieve Peer 2's contact card:
+To grant Peer 2 power, Peer 1 needs Peer 2's contact card:
 
 ```text
 Peer 2> me contact-card
+S0hQAJSrhhkU7ra0OFzopauj9+Co8TFOvy0mA/0+DXAc...
 ```
 
-Grant power from Peer 1:
+Grant it from Peer 1 and check the members. The `relay` member is the relay,
+which may store and forward the document but not read it.
 
 ```text
-Peer 1> doc grant edit eyJSb3RhdGUiOnsicGF5bG9hZCI6...
-```
-
-List the document members. You should now see the Peer 2 identity that was just added.
-
-```text
+Peer 1> doc grant edit S0hQAJSrhhkU7ra0OFzopauj9+Co8TFOvy0mA/0+DXAc...
+INFO: Power granted to user '94ab8619...'
 Peer 1> doc members
+{"id":"94e7a402...","power":"Admin"}
+{"id":"94ab8619...","power":"Edit"}
+{"id":"f684956f...","power":"Relay"}
 ```
 
-On Peer 2, open the document using the URL printed earlier by Peer 1:
+Open the document on Peer 2. The REPL stores the URL and exits; start it again
+to use the document.
 
 ```text
-Peer 2> doc open automerge:...
+Peer 2> doc open automerge:smV9hAuz...
+INFO: document url successfully updated
+INFO: restart the program to apply this change
 ```
 
-Peer 2 will exit. Restart the program to continue using the opened document.
-
-Edit the document:
+Edit on one peer and read on the other:
 
 ```text
 Peer 1> doc title set Hello World
-```
-
-Read the title from the other peer:
-
-```text
 Peer 2> doc title
+Hello World
 ```
 
 ## Commands
 
-### `exit`
+| Command | Description |
+| --- | --- |
+| `exit` | Flush changes and exit. |
+| `clear` | Clear the terminal. |
+| `me` | Print the identity id and contact card. |
+| `me id` | Print the identity id (hex). |
+| `me contact-card` | Print the contact card (base64), for another peer's `doc grant`. |
+| `doc` | Print the opened document's URL. |
+| `doc title` | Print the document title. |
+| `doc title set <value>` | Change the title. |
+| `doc open <url>` | Store another document's URL and exit; it opens on the next start. |
+| `doc members` | List who has power over the document. |
+| `doc grant <power> <contact-card>` | Grant a contact card power over the document. |
 
-Exit the application.
+Powers, each including the ones before it:
 
-```text
-exit
-```
-
-### `clear`
-
-Clear the terminal.
-
-```text
-clear
-```
-
-### `me`
-
-Print information about the current identity.
-
-```text
-me
-```
-
-Example output:
-
-```json
-{
-  "id": "...",
-  "peerId": "...",
-  "contactCard": "..."
-}
-```
-
-### `me id`
-
-Print the current identity ID.
-
-```text
-me id
-```
-
-### `me peer-id`
-
-Print the current peer ID.
-
-```text
-me peer-id
-```
-
-### `me contact-card`
-
-Print the current identity's contact card, encoded as Base64.
-
-This value is intended to be shared with another peer and later passed to `doc grant`.
-
-```text
-me contact-card
-```
-
-### `doc`
-
-Print the currently opened Automerge document URL.
-
-```text
-doc
-```
-
-### `doc title`
-
-Print the document title.
-
-```text
-doc title
-```
-
-### `doc title set <value>`
-
-Update the document title.
-
-```text
-doc title set Hello World
-```
-
-### `doc open <url>`
-
-Open a different document.
-
-If successful, the document URL is stored locally and the application exits. Restart the program to begin using the new document.
-
-```text
-doc open automerge:...
-```
-
-### `doc members`
-
-List all known document members and their powers.
-
-```text
-doc members
-```
-
-Example output:
-
-```json
-{"id":"...","power":"admin","isSelf":true,"isSyncServer":false}
-{"id":"...","power":"edit","isSelf":false,"isSyncServer":false}
-```
-
-### `doc grant <relay|read|edit|admin> <contact-card>`
-
-Grant another identity power over the document.
-
-The contact card must be the Base64 value produced by `me contact-card`.
-
-```text
-doc grant read eyJSb3RhdGUiOnsicGF5bG9hZCI6...
-```
-
-Supported powers:
-
-| Power   | Description                                                                        |
-| ------- | ---------------------------------------------------------------------------------- |
-| `relay` | Can relay encrypted synchronization traffic but cannot read the document contents. |
-| `read`  | Read-only.                                                                         |
-| `edit`  | Read and modify the document.                                                      |
-| `admin` | Full administrative power, including granting powers to others.                    |
+| Power | Description |
+| --- | --- |
+| `relay` | Stores and forwards encrypted updates, cannot read them. |
+| `read` | Reads the document. |
+| `edit` | Reads and changes it. |
+| `admin` | Everything, including granting powers to others. |

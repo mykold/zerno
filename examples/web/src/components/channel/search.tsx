@@ -58,6 +58,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
           variant="ghost"
           size="icon-sm"
           aria-label="Search messages"
+          data-tour="search"
           className="text-muted-foreground"
         >
           <SearchIcon />

@@ -13,7 +13,7 @@ import { Power, useDocHandle, usePower } from "zerno-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
-import { LockIcon, MessageCircleIcon } from "lucide-react"
+import { ArrowDownIcon, LockIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -33,22 +33,18 @@ import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
 import { useMessageEditing } from "@/hooks/use-message-editing"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
 import type { ZernoChannel } from "@/service"
-import { buildTimelineEntries } from "./timeline"
+import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
+import { EmptyChannel } from "./empty-channel"
 
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
 const FIRST_ITEM_INDEX = 1_000_000
+const STICK_THRESHOLD = 32
+const UNSTICK_KEYS = ["ArrowUp", "PageUp", "Home"]
 
 const VirtuosoList = forwardRef<
   HTMLDivElement,
@@ -196,6 +192,7 @@ export function ChannelMessageList({
   }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo])
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
   const handleDelete = async () => {
     const messageList = deletingId && pageOf.get(deletingId)
     if (!messageList) return
@@ -214,11 +211,27 @@ export function ChannelMessageList({
 
   const virtuosoRef = useRef<VirtuosoHandle>(null)
 
-  // Keeps the newest messages in view when the viewport shrinks, e.g. when
-  // the on-screen keyboard opens
-  const atBottomRef = useRef(true)
+  // Whether to keep the newest messages in view. Only scrolling up away from
+  // the bottom unsticks, not the scroll Virtuoso adjusts while heights change:
+  // Virtuoso's own at-bottom state turns false when a shown message grows and
+  // stops following
+  const stickRef = useRef(true)
+  const scrollerElRef = useRef<HTMLElement>(null)
+  // By the rendered height: Virtuoso's scrollToIndex goes by its estimate,
+  // short of the bottom while new messages are still being measured
+  const scrollToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      const el = scrollerElRef.current
+      if (el) el.scrollTop = el.scrollHeight
+    })
+  }, [])
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
+  const unreadCount = useMemo(
+    () =>
+      messages.filter((message) => isUnread(message, myId, readUntil)).length,
+    [messages, myId, readUntil]
+  )
   // Newest message per author: what scrolling to the bottom has shown
   const latestByAuthor = useMemo(() => {
     const latest: Record<string, number> = {}
@@ -241,16 +254,60 @@ export function ChannelMessageList({
     document.addEventListener("visibilitychange", markRead)
     return () => document.removeEventListener("visibilitychange", markRead)
   }, [isAtBottom, latestByAuthor, service, workspace, selectedChannelUrl])
-  const resizeObserverRef = useRef<ResizeObserver>(null)
-  const scrollerRef = useCallback((el: HTMLElement | Window | null) => {
-    resizeObserverRef.current?.disconnect()
-    if (!(el instanceof HTMLElement)) return
-    resizeObserverRef.current = new ResizeObserver(() => {
-      if (!atBottomRef.current) return
-      virtuosoRef.current?.scrollToIndex({ index: "LAST", align: "end" })
-    })
-    resizeObserverRef.current.observe(el)
-  }, [])
+  // Follows the bottom when the viewport shrinks, e.g. when the on-screen
+  // keyboard opens
+  const detachScrollerRef = useRef<() => void>(undefined)
+  const scrollerRef = useCallback(
+    (el: HTMLElement | Window | null) => {
+      detachScrollerRef.current?.()
+      scrollerElRef.current = el instanceof HTMLElement ? el : null
+      if (!(el instanceof HTMLElement)) return
+      let last = { top: el.scrollTop, height: el.scrollHeight }
+      const onScroll = () => {
+        const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+        if (gap <= STICK_THRESHOLD) stickRef.current = true
+        else if (el.scrollTop < last.top && el.scrollHeight === last.height)
+          stickRef.current = false
+        last = { top: el.scrollTop, height: el.scrollHeight }
+      }
+      // A hand scrolling up unsticks even when every scroll it makes comes
+      // with a height change, as Virtuoso measures the messages it reaches
+      const unstick = () => {
+        if (el.scrollHeight > el.clientHeight) stickRef.current = false
+      }
+      const onWheel = (e: WheelEvent) => {
+        if (e.deltaY < 0) unstick()
+      }
+      let touchY = 0
+      const onTouchStart = (e: TouchEvent) => {
+        touchY = e.touches[0].clientY
+      }
+      const onTouchMove = (e: TouchEvent) => {
+        if (e.touches[0].clientY > touchY) unstick()
+      }
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (UNSTICK_KEYS.includes(e.key)) unstick()
+      }
+      el.addEventListener("scroll", onScroll, { passive: true })
+      el.addEventListener("wheel", onWheel, { passive: true })
+      el.addEventListener("touchstart", onTouchStart, { passive: true })
+      el.addEventListener("touchmove", onTouchMove, { passive: true })
+      el.addEventListener("keydown", onKeyDown)
+      const resizeObserver = new ResizeObserver(() => {
+        if (stickRef.current) scrollToBottom()
+      })
+      resizeObserver.observe(el)
+      detachScrollerRef.current = () => {
+        el.removeEventListener("scroll", onScroll)
+        el.removeEventListener("wheel", onWheel)
+        el.removeEventListener("touchstart", onTouchStart)
+        el.removeEventListener("touchmove", onTouchMove)
+        el.removeEventListener("keydown", onKeyDown)
+        resizeObserver.disconnect()
+      }
+    },
+    [scrollToBottom]
+  )
   const [jumpedId, setJumpedId] = useState<string | null>(null)
   const jumpTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const jumpTo = useCallback(
@@ -297,31 +354,21 @@ export function ChannelMessageList({
         {encryptedCount > 0 ? (
           <ChannelMessageListSkeleton />
         ) : (
-          <Empty className="flex-1">
-            <EmptyHeader className="max-w-md">
-              <EmptyMedia variant="icon" className="size-10">
-                <MessageCircleIcon className="size-5" />
-              </EmptyMedia>
-              <EmptyTitle className="text-lg">No messages yet</EmptyTitle>
-              <EmptyDescription className="text-sm">
-                Start the conversation by sending your first message.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyChannel url={selectedChannelUrl} channel={selectedChannel} />
         )}
       </div>
     )
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="@container/list relative flex min-h-0 flex-1 flex-col">
       <EncryptedListsNotice count={encryptedCount} />
       <Virtuoso
         ref={virtuosoRef}
         scrollerRef={scrollerRef}
-        atBottomStateChange={(atBottom) => {
-          atBottomRef.current = atBottom
-          setIsAtBottom(atBottom)
+        atBottomStateChange={setIsAtBottom}
+        totalListHeightChanged={() => {
+          if (stickRef.current) scrollToBottom()
         }}
         className="flex-1 animate-in duration-200 fade-in"
         tabIndex={0}
@@ -334,11 +381,8 @@ export function ChannelMessageList({
           List: VirtuosoList,
           Header: VirtuosoTopSpacer,
         }}
-        followOutput={(atBottom) =>
-          atBottom &&
-          (matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "auto"
-            : "smooth")
+        followOutput={() =>
+          stickRef.current || entries.at(-1)?.isOwn ? "auto" : false
         }
         initialTopMostItemIndex={
           firstUnreadIndex >= 0
@@ -371,11 +415,37 @@ export function ChannelMessageList({
           />
         )}
       />
+      {!isAtBottom && (
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Scroll to the newest messages"
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-in rounded-full bg-background shadow-md duration-150 zoom-in-90 fade-in"
+          onClick={() => {
+            stickRef.current = true
+            scrollToBottom()
+          }}
+        >
+          <ArrowDownIcon />
+          {unreadCount > 0 && (
+            <Badge className="absolute -top-2 -right-2 h-5 min-w-5 px-1 tabular-nums">
+              {unreadCount}
+            </Badge>
+          )}
+        </Button>
+      )}
       <Dialog
         open={deletingId !== null}
         onOpenChange={(open) => !open && setDeletingId(null)}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent
+          // Not autoFocus: opened from the context menu, the menu still holds
+          // the focus while the dialog mounts
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            deleteButtonRef.current?.focus()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Delete message?</DialogTitle>
             <DialogDescription>
@@ -387,7 +457,11 @@ export function ChannelMessageList({
               <Button variant="outline">Cancel</Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button variant="destructive" onClick={handleDelete}>
+              <Button
+                ref={deleteButtonRef}
+                variant="destructive"
+                onClick={handleDelete}
+              >
                 Delete
               </Button>
             </DialogClose>

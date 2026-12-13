@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { toast } from "sonner"
 
 import {
   SidebarMenu,
@@ -46,10 +45,6 @@ export function Channels({ urls }: ChannelsProps) {
         <SidebarMenu>
           {urls.map((url) => {
             const onChannelSelect = () => navigate(`/channels/${url}`)
-            const onChannelCopyUrl = () => {
-              navigator.clipboard.writeText(url)
-              toast.success("Channel URL copied to clipboard")
-            }
             const onChannelClose = async () => {
               await service.workspaces.closeChannel({
                 workspace,
@@ -64,7 +59,6 @@ export function Channels({ urls }: ChannelsProps) {
                 url={url}
                 isSelected={selectedChannelUrl === url}
                 onChannelSelect={onChannelSelect}
-                onChannelCopyUrl={onChannelCopyUrl}
                 onChannelClose={onChannelClose}
               />
             )

@@ -29,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
@@ -40,7 +41,7 @@ import {
   MessageActionMenuItems,
 } from "./actions"
 import { MessageSheet } from "./message-sheet"
-import { ReactionPicker, Reactions } from "./reactions"
+import { QuickReactionItems, ReactionPicker, Reactions } from "./reactions"
 import type { Reaction } from "@/hooks/use-reactions"
 
 // TODO: Make this configurable
@@ -321,6 +322,12 @@ function MessageBubble({
         </Bubble>
       </ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+        {canWrite && (
+          <>
+            <QuickReactionItems onReact={onReact} />
+            <ContextMenuSeparator />
+          </>
+        )}
         <MessageActionMenuItems actions={actions} />
       </ContextMenuContent>
       <MessageSheet

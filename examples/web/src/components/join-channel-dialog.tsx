@@ -70,7 +70,7 @@ export function JoinChannelDialog() {
       open={invite !== undefined}
       onOpenChange={(open) => !open && !isJoining && forget()}
     >
-      <DialogContent showCloseButton={false}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Join #{invite?.name}?</DialogTitle>
           <DialogDescription>
@@ -85,7 +85,11 @@ export function JoinChannelDialog() {
           <Button variant="outline" onClick={forget} disabled={isJoining}>
             Cancel
           </Button>
-          <Button onClick={join} disabled={isJoining || !isOnline || isExpired}>
+          <Button
+            onClick={join}
+            disabled={isJoining || !isOnline || isExpired}
+            autoFocus
+          >
             {isJoining ? "Joining..." : "Join"}
           </Button>
         </DialogFooter>

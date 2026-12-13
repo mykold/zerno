@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, ContactIcon, KeyRoundIcon, LinkIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Power, useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
@@ -7,6 +7,8 @@ import { SheetFooter } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { ContactLabel } from "@/components/identifier"
 import { PowerSelect } from "@/components/power-select"
@@ -16,7 +18,7 @@ import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 
 import type { ViewProps } from "./index"
-import { SheetBody } from "./layout"
+import { List, ListButton, SheetBody } from "./layout"
 
 type Member = { code: string } | { account: string }
 
@@ -41,10 +43,56 @@ function useAddMember({ url, setView }: ViewProps) {
       return
     }
     toast.success("Member added")
-    setView({ name: "members" })
+    setView({ name: "channel" })
   }
 
   return { add, adding }
+}
+
+// MARK: AddView
+
+export function AddView({ url, setView }: ViewProps) {
+  const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
+
+  let waiting = 0
+  for (const invite of Object.values(channel.invites ?? {})) {
+    if (!invite.joined) waiting++
+  }
+
+  return (
+    <SheetBody>
+      <List>
+        <ListButton
+          icon={<LinkIcon />}
+          onClick={() => setView({ name: "invites" })}
+          actions={
+            waiting > 0 && <Badge variant="secondary">{waiting} waiting</Badge>
+          }
+        >
+          <ItemTitle className="font-normal">Invite link</ItemTitle>
+          <ItemDescription>
+            Send a link to one person. They don't need an account yet.
+          </ItemDescription>
+        </ListButton>
+        <ListButton
+          icon={<KeyRoundIcon />}
+          onClick={() => setView({ name: "add-by-code" })}
+        >
+          <ItemTitle className="font-normal">Account code</ItemTitle>
+          <ItemDescription>
+            They copy it from the account menu, bottom left.
+          </ItemDescription>
+        </ListButton>
+        <ListButton
+          icon={<ContactIcon />}
+          onClick={() => setView({ name: "add-from-contacts" })}
+        >
+          <ItemTitle className="font-normal">Contacts</ItemTitle>
+          <ItemDescription>People from your other channels.</ItemDescription>
+        </ListButton>
+      </List>
+    </SheetBody>
+  )
 }
 
 // MARK: AddByCodeView
