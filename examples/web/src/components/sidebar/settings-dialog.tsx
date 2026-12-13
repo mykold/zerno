@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { canNotify } from "@/hooks/use-message-notifications"
 import {
   Collapsible,
   CollapsibleContent,
@@ -96,6 +97,7 @@ interface Form {
   keyhiveLogs: KeyhiveLogLevel
   repoLogs: string
   sound: boolean
+  notifications: boolean
 }
 
 interface FormErrors {
@@ -110,6 +112,7 @@ function toForm(settings: Settings): Form {
     keyhiveLogs: settings.keyhiveLogs,
     repoLogs: settings.repoLogs,
     sound: settings.sound,
+    notifications: settings.notifications,
   }
 }
 
@@ -208,6 +211,7 @@ function SettingsForm() {
       keyhiveLogs: form.keyhiveLogs,
       repoLogs: form.repoLogs,
       sound: form.sound,
+      notifications: form.notifications,
     })
   }
 
@@ -240,6 +244,35 @@ function SettingsForm() {
               />
             </ItemActions>
           </Item>
+
+          {canNotify && (
+            <Item size="xs" className="border-0 px-2">
+              <ItemContent className="min-w-0">
+                <ItemTitle>
+                  <Label htmlFor="settings-notifications">Notifications</Label>
+                </ItemTitle>
+                <ItemDescription>
+                  {Notification.permission === "denied"
+                    ? "Blocked in the browser settings"
+                    : "Shown by the system while Zerno is in the background"}
+                </ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Switch
+                  id="settings-notifications"
+                  checked={form.notifications}
+                  disabled={Notification.permission === "denied"}
+                  onCheckedChange={async (notifications) => {
+                    if (notifications) {
+                      const permission = await Notification.requestPermission()
+                      notifications = permission === "granted"
+                    }
+                    update({ notifications })
+                  }}
+                />
+              </ItemActions>
+            </Item>
+          )}
 
           <DevicesSection />
 

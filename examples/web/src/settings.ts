@@ -14,6 +14,7 @@ export interface Settings {
   keyhiveLogs: KeyhiveLogLevel
   repoLogs: string
   sound: boolean
+  notifications: boolean
 }
 
 export const defaultSettings: Settings = {
@@ -21,6 +22,7 @@ export const defaultSettings: Settings = {
   keyhiveLogs: "warn",
   repoLogs: "",
   sound: true,
+  notifications: false,
 }
 
 let loaded = defaultSettings

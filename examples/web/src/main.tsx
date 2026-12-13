@@ -26,10 +26,10 @@ import {
 } from "./settings.ts"
 import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
-import { AppContextProvider } from "@/app-context.tsx"
+import { AppContextProvider, useAppContext } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
 import { Service, ChannelService, WorkspaceService } from "./service"
-import { ZernoProvider } from "zerno-react"
+import { ZernoProvider, useDocSelector } from "zerno-react"
 import { TriangleAlertIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
@@ -42,6 +42,10 @@ import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { useSettleInvites } from "@/hooks/use-settle-invites"
 import { useJoinNotifications } from "@/hooks/use-join-notifications"
+import {
+  canNotify,
+  useMessageNotifications,
+} from "@/hooks/use-message-notifications"
 import { useInstallToast } from "@/hooks/use-install-toast.tsx"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
@@ -127,6 +131,7 @@ export function AppProvider({
       <LinkDeviceDialog />
       <JoinChannelDialog />
       <InviteSettler />
+      {settings.notifications && canNotify && <MessageNotifications />}
     </AppContextProvider>
   )
 }
@@ -134,6 +139,23 @@ export function AppProvider({
 function InviteSettler() {
   useSettleInvites()
   useJoinNotifications()
+  return null
+}
+
+// Per channel, since on a phone the sidebar that loads them is often closed
+function MessageNotifications() {
+  const { workspace } = useAppContext()
+  const urls = useDocSelector(workspace, (d) => d.channels.join(" "))
+  return urls
+    .split(" ")
+    .filter(Boolean)
+    .map((url) => (
+      <ChannelNotifications key={url} url={url as AutomergeUrl} />
+    ))
+}
+
+function ChannelNotifications({ url }: { url: AutomergeUrl }) {
+  useMessageNotifications(url)
   return null
 }
 
