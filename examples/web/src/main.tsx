@@ -40,6 +40,7 @@ import { BuildVersion } from "@/components/build-version.tsx"
 import { DeleteDataDialog } from "@/components/delete-data-dialog.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
+import { Tour } from "@/components/tour.tsx"
 import { useSettleInvites } from "@/hooks/use-settle-invites"
 import { useJoinNotifications } from "@/hooks/use-join-notifications"
 import {
@@ -131,6 +132,7 @@ export function AppProvider({
       <LinkDeviceDialog />
       <JoinChannelDialog />
       <InviteSettler />
+      <Tour />
       {settings.notifications && canNotify && <MessageNotifications />}
     </AppContextProvider>
   )

@@ -3,6 +3,7 @@ import { useLocation } from "react-router"
 import {
   SquarePenIcon,
   ChevronsUpDownIcon,
+  CompassIcon,
   CopyIcon,
   SettingsIcon,
   SmartphoneIcon,
@@ -41,6 +42,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
 import { ContactLabel } from "@/components/identifier"
 import { Profile } from "@/components/profile"
+import { startTour } from "@/components/tour"
 import { useTheme } from "@/components/theme-provider"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { OpenChannelPopover } from "./open-channel-popover"
@@ -79,6 +81,7 @@ function AccountMenu() {
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton
             aria-label="Account"
+            data-tour="account"
             className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent"
           >
             <IdentityAvatar id={account} className="size-5" />
@@ -116,6 +119,10 @@ function AccountMenu() {
             <ThemeIcon />
             {theme === "dark" ? "Light theme" : "Dark theme"}
             <DropdownMenuShortcut>D</DropdownMenuShortcut>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={startTour}>
+            <CompassIcon />
+            Show tour
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("settings")}>
             <SettingsIcon />
@@ -189,7 +196,10 @@ export function AppSidebar() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <CreateChannelPopover>
-                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                  <SidebarMenuButton
+                    data-tour="create-channel"
+                    className="hover:bg-sidebar-accent"
+                  >
                     <SquarePenIcon />
                     Create channel
                   </SidebarMenuButton>
@@ -197,7 +207,10 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <OpenChannelPopover>
-                  <SidebarMenuButton className="hover:bg-sidebar-accent">
+                  <SidebarMenuButton
+                    data-tour="open-channel"
+                    className="hover:bg-sidebar-accent"
+                  >
                     <Link2Icon />
                     Open channel
                   </SidebarMenuButton>

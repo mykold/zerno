@@ -255,6 +255,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
           onKeyDown={handleKeyDown}
           rows={1}
           placeholder="Message"
+          data-tour="message-input"
           className="scrollbar-none max-h-40 min-h-10 resize-none overflow-y-auto rounded-xl bg-muted/50 py-2 pr-20 pl-3 text-base focus-visible:ring-1 focus-visible:ring-offset-0"
           autoComplete="off"
         />

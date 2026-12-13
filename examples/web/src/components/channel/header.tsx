@@ -32,6 +32,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
       <Button
         variant="ghost"
         size="sm"
+        data-tour="members"
         className="font-normal text-muted-foreground"
         onClick={() => setIsMembersOpen(true)}
       >
