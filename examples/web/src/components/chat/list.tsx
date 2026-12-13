@@ -13,7 +13,7 @@ import { Power, useDocHandle, usePower } from "zerno-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
-import { LockIcon, MessageCircleIcon } from "lucide-react"
+import { ArrowDownIcon, LockIcon, MessageCircleIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -44,7 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
 import type { ZernoChannel } from "@/service"
-import { buildTimelineEntries } from "./timeline"
+import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
 
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
@@ -232,6 +232,10 @@ export function ChannelMessageList({
   }, [])
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
+  const unreadCount = useMemo(
+    () => messages.filter((message) => isUnread(message, myId, readUntil)).length,
+    [messages, myId, readUntil]
+  )
   // Newest message per author: what scrolling to the bottom has shown
   const latestByAuthor = useMemo(() => {
     const latest: Record<string, number> = {}
@@ -425,6 +429,25 @@ export function ChannelMessageList({
           />
         )}
       />
+      {!isAtBottom && (
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Scroll to the newest messages"
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background shadow-md animate-in duration-150 fade-in zoom-in-90"
+          onClick={() => {
+            stickRef.current = true
+            scrollToBottom()
+          }}
+        >
+          <ArrowDownIcon />
+          {unreadCount > 0 && (
+            <Badge className="absolute -top-2 -right-2 h-5 min-w-5 px-1 tabular-nums">
+              {unreadCount}
+            </Badge>
+          )}
+        </Button>
+      )}
       <Dialog
         open={deletingId !== null}
         onOpenChange={(open) => !open && setDeletingId(null)}
