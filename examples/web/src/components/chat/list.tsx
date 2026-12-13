@@ -192,6 +192,7 @@ export function ChannelMessageList({
   }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo])
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
   const handleDelete = async () => {
     const messageList = deletingId && pageOf.get(deletingId)
     if (!messageList) return
@@ -437,7 +438,14 @@ export function ChannelMessageList({
         open={deletingId !== null}
         onOpenChange={(open) => !open && setDeletingId(null)}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent
+          // Not autoFocus: opened from the context menu, the menu still holds
+          // the focus while the dialog mounts
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            deleteButtonRef.current?.focus()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Delete message?</DialogTitle>
             <DialogDescription>
@@ -449,7 +457,11 @@ export function ChannelMessageList({
               <Button variant="outline">Cancel</Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button variant="destructive" onClick={handleDelete}>
+              <Button
+                ref={deleteButtonRef}
+                variant="destructive"
+                onClick={handleDelete}
+              >
                 Delete
               </Button>
             </DialogClose>

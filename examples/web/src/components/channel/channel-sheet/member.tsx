@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { UserMinusIcon } from "lucide-react"
 import { toast } from "sonner"
 import {
   Power,
@@ -138,6 +139,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="destructive" disabled={saving}>
+                <UserMinusIcon />
                 Remove from channel
               </Button>
             </DialogTrigger>
@@ -155,7 +157,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
                 <DialogClose asChild>
                   <Button variant="outline">Cancel</Button>
                 </DialogClose>
-                <Button variant="destructive" onClick={remove}>
+                <Button variant="destructive" onClick={remove} autoFocus>
                   Remove
                 </Button>
               </DialogFooter>

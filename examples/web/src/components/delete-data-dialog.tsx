@@ -20,7 +20,7 @@ export function DeleteDataDialog({ about, children }: DeleteDataDialogProps) {
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent showCloseButton={false}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete all data?</DialogTitle>
           <DialogDescription>

@@ -39,7 +39,7 @@ export function LinkDeviceDialog() {
       open={code !== undefined}
       onOpenChange={(open) => !open && forget()}
     >
-      <DialogContent showCloseButton={false}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Link a device?</DialogTitle>
           <DialogDescription>
@@ -50,7 +50,7 @@ export function LinkDeviceDialog() {
           <Button variant="outline" onClick={forget} disabled={isLinking}>
             Cancel
           </Button>
-          <Button onClick={link} disabled={isLinking}>
+          <Button onClick={link} disabled={isLinking} autoFocus>
             Link
           </Button>
         </DialogFooter>

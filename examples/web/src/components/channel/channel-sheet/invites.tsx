@@ -5,6 +5,8 @@ import {
   CopyIcon,
   Share2Icon,
   TimerOffIcon,
+  Trash2Icon,
+  UnlinkIcon,
   UserCheckIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -391,11 +393,8 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
       </SheetBody>
       {canRevoke && (
         <SheetFooter>
-          <Button
-            variant={isUsable ? "destructive" : "outline"}
-            onClick={revoke}
-            disabled={revoking}
-          >
+          <Button variant="destructive" onClick={revoke} disabled={revoking}>
+            {isUsable ? <UnlinkIcon /> : <Trash2Icon />}
             {isUsable ? "Revoke link" : "Remove from list"}
           </Button>
         </SheetFooter>

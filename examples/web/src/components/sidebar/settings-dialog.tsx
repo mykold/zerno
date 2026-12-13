@@ -541,7 +541,7 @@ function KeyField({ value, error, onChange }: KeyFieldProps) {
           {value}
         </span>
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="xs" className="shrink-0">
+          <Button variant="outline" size="xs" className="shrink-0">
             {toggle}
           </Button>
         </CollapsibleTrigger>
@@ -780,6 +780,7 @@ function Devices() {
             <Button
               variant="destructive"
               onClick={() => removing && unlink(removing.id)}
+              autoFocus
             >
               Remove
             </Button>

@@ -37,7 +37,6 @@ export function MessageSheet({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
         side="bottom"
-        showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         className="gap-1 rounded-t-xl p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
