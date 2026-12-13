@@ -13,7 +13,7 @@ import { Power, useDocHandle, usePower } from "zerno-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
-import { ArrowDownIcon, LockIcon, MessageCircleIcon } from "lucide-react"
+import { ArrowDownIcon, LockIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -33,19 +33,13 @@ import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
 import { useMessageEditing } from "@/hooks/use-message-editing"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
 import type { ZernoChannel } from "@/service"
 import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
+import { EmptyChannel } from "./empty-channel"
 
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
 const FIRST_ITEM_INDEX = 1_000_000
@@ -233,7 +227,8 @@ export function ChannelMessageList({
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
   const unreadCount = useMemo(
-    () => messages.filter((message) => isUnread(message, myId, readUntil)).length,
+    () =>
+      messages.filter((message) => isUnread(message, myId, readUntil)).length,
     [messages, myId, readUntil]
   )
   // Newest message per author: what scrolling to the bottom has shown
@@ -358,17 +353,7 @@ export function ChannelMessageList({
         {encryptedCount > 0 ? (
           <ChannelMessageListSkeleton />
         ) : (
-          <Empty className="flex-1">
-            <EmptyHeader className="max-w-md">
-              <EmptyMedia variant="icon" className="size-10">
-                <MessageCircleIcon className="size-5" />
-              </EmptyMedia>
-              <EmptyTitle className="text-lg">No messages yet</EmptyTitle>
-              <EmptyDescription className="text-sm">
-                Start the conversation by sending your first message.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyChannel url={selectedChannelUrl} channel={selectedChannel} />
         )}
       </div>
     )
@@ -434,7 +419,7 @@ export function ChannelMessageList({
           variant="outline"
           size="icon"
           aria-label="Scroll to the newest messages"
-          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background shadow-md animate-in duration-150 fade-in zoom-in-90"
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-in rounded-full bg-background shadow-md duration-150 zoom-in-90 fade-in"
           onClick={() => {
             stickRef.current = true
             scrollToBottom()

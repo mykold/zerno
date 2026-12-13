@@ -87,7 +87,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
       return
     }
     toast.success("Power changed")
-    setView({ name: "members" })
+    setView({ name: "channel" })
   }
 
   const remove = async () => {
@@ -102,7 +102,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
       return
     }
     toast.success("Member removed")
-    setView({ name: "members" })
+    setView({ name: "channel" })
   }
 
   return (

@@ -26,6 +26,7 @@ import { useAppContext } from "@/app-context"
 import {
   MessageCircleIcon,
   ShieldOffIcon,
+  XIcon,
   ShieldQuestionIcon,
 } from "lucide-react"
 import { Suspense } from "react"
@@ -105,8 +106,9 @@ function ChannelNoAccess({ url }: { url: AutomergeUrl }) {
             this device can no longer open its messages.
           </EmptyDescription>
         </EmptyHeader>
-        <Button variant="outline" size="sm" onClick={close}>
-          Close channel
+        <Button variant="destructive" size="sm" onClick={close}>
+          <XIcon />
+          Close
         </Button>
       </Empty>
     </div>

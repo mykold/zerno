@@ -33,8 +33,8 @@ const BASICS: Step[] = [
   },
   {
     target: "members",
-    title: "Members",
-    text: "Invite people with a link, and change or remove their power.",
+    title: "Channel",
+    text: "Who is here, adding people, their power, renaming and closing.",
   },
   {
     target: "account",

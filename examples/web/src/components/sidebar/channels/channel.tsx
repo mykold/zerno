@@ -1,3 +1,4 @@
+import { useState } from "react"
 import {
   HashIcon,
   MoreHorizontalIcon,
@@ -24,7 +25,7 @@ import { useAppContext } from "@/app-context"
 import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
 import { EmojiText } from "@/components/emoji"
-import { ChannelMenu } from "@/components/channel/channel-menu"
+import { ChannelSheet } from "@/components/channel/channel-sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
@@ -81,14 +82,14 @@ function PendingChannel({
         <TooltipTrigger asChild>
           <SidebarMenuAction
             showOnHover
-            aria-label="Close channel"
+            aria-label="Close"
             onClick={onChannelClose}
           >
             <XIcon />
           </SidebarMenuAction>
         </TooltipTrigger>
         <TooltipContent side="right" className="text-xs">
-          Close channel
+          Close
         </TooltipContent>
       </Tooltip>
     </SidebarMenuItem>
@@ -113,6 +114,7 @@ function LoadedChannel({
   onChannelSelect,
 }: LoadedChannelProps) {
   const { workspace } = useAppContext()
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const unread = useUnread(url, channel)
   const typers = useTypers(useDocHandle(url))
   const hasDraft = useDocSelector(workspace, (d) =>
@@ -181,15 +183,19 @@ function LoadedChannel({
             )}
           />
         )}
-        <ChannelMenu url={url} channel={channel}>
-          <SidebarMenuAction
-            showOnHover
-            aria-label="Channel actions"
-            className="transition-opacity hover:bg-transparent md:after:block"
-          >
-            <MoreHorizontalIcon />
-          </SidebarMenuAction>
-        </ChannelMenu>
+        <SidebarMenuAction
+          showOnHover
+          aria-label="Channel details"
+          className="transition-opacity hover:bg-transparent md:after:block"
+          onClick={() => setIsDetailsOpen(true)}
+        >
+          <MoreHorizontalIcon />
+        </SidebarMenuAction>
+        <ChannelSheet
+          url={url}
+          open={isDetailsOpen}
+          setOpen={setIsDetailsOpen}
+        />
       </SidebarMenuItem>
     </>
   )

@@ -6,9 +6,8 @@ import { useGroupMembers } from "zerno-react"
 import { EmojiText } from "@/components/emoji"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { MembersSheet } from "@/components/channel/members-sheet"
+import { ChannelSheet } from "@/components/channel/channel-sheet"
 import { ChannelSearch } from "@/components/channel/search"
-import { ChannelMenu } from "@/components/channel/channel-menu"
 import {
   Tooltip,
   TooltipContent,
@@ -24,26 +23,30 @@ export interface ChannelHeaderProps {
 
 export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
   const members = useGroupMembers(channel.group)
-  const [isMembersOpen, setIsMembersOpen] = useState(false)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const isOffline = useRelayOffline()
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 font-semibold md:px-6">
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center">
-        <ChannelMenu url={url} channel={channel}>
-          <Button
-            variant="ghost"
-            className="-ml-2 max-w-full min-w-0 shrink gap-1.5 px-2 text-base font-semibold"
-            aria-label={`#${channel.name} actions`}
-          >
-            <HashIcon className="size-5 shrink-0 text-muted-foreground" />
-            <span className="truncate">
-              <EmojiText text={channel.name} />
-            </span>
-            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
-          </Button>
-        </ChannelMenu>
+        <Button
+          variant="ghost"
+          data-tour="members"
+          className="-ml-2 max-w-full min-w-0 shrink gap-1.5 px-2 text-base font-semibold"
+          aria-label={`#${channel.name}, ${members.length} ${members.length === 1 ? "member" : "members"}`}
+          onClick={() => setIsSheetOpen(true)}
+        >
+          <HashIcon className="size-5 shrink-0 text-muted-foreground" />
+          <span className="truncate">
+            <EmojiText text={channel.name} />
+          </span>
+          <span className="ml-1 flex shrink-0 items-center gap-1 text-sm font-normal text-muted-foreground">
+            <UsersIcon className="size-3.5" />
+            {members.length}
+          </span>
+          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+        </Button>
       </div>
       {isOffline && (
         <Tooltip>
@@ -62,20 +65,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
         </Tooltip>
       )}
       <ChannelSearch channel={channel} />
-      <Button
-        variant="ghost"
-        size="sm"
-        data-tour="members"
-        className="font-normal text-muted-foreground"
-        onClick={() => setIsMembersOpen(true)}
-      >
-        <UsersIcon />
-        {members.length}{" "}
-        <span className="max-sm:sr-only">
-          {members.length === 1 ? "member" : "members"}
-        </span>
-      </Button>
-      <MembersSheet url={url} open={isMembersOpen} setOpen={setIsMembersOpen} />
+      <ChannelSheet url={url} open={isSheetOpen} setOpen={setIsSheetOpen} />
     </header>
   )
 }

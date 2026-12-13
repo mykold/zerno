@@ -74,8 +74,9 @@ function NoAccessNotice({ url, name }: { url: AutomergeUrl; name: string }) {
         You see the messages loaded now until you reload. New ones no longer
         reach you.
       </p>
-      <Button variant="outline" size="sm" onClick={close}>
-        Close channel
+      <Button variant="destructive" size="sm" onClick={close}>
+        <XIcon />
+        Close
       </Button>
     </footer>
   )
