@@ -56,6 +56,8 @@ const WORKSPACE_STORAGE_KEY = "zerno-web.workspace-url"
 // Started on import, so it downloads and compiles while storage is cleaned up
 const wasmReady = initializeWasm(automergeWasmUrl)
 
+document.documentElement.style.fontSize = `${settings.scale}%`
+
 if (import.meta.env.ENVIRONMENT === "production") {
   registerServiceWorker().catch(console.error)
 }
@@ -151,9 +153,7 @@ function MessageNotifications() {
   return urls
     .split(" ")
     .filter(Boolean)
-    .map((url) => (
-      <ChannelNotifications key={url} url={url as AutomergeUrl} />
-    ))
+    .map((url) => <ChannelNotifications key={url} url={url as AutomergeUrl} />)
 }
 
 function ChannelNotifications({ url }: { url: AutomergeUrl }) {

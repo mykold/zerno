@@ -15,6 +15,8 @@ export interface Settings {
   repoLogs: string
   sound: boolean
   notifications: boolean
+  /** Percent of the browser's font size; every size in the app follows it */
+  scale: number
 }
 
 export const defaultSettings: Settings = {
@@ -23,6 +25,7 @@ export const defaultSettings: Settings = {
   repoLogs: "",
   sound: true,
   notifications: false,
+  scale: 100,
 }
 
 let loaded = defaultSettings

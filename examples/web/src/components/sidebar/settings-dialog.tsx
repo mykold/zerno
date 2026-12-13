@@ -92,6 +92,8 @@ const KEYHIVE_LOG_LEVELS: KeyhiveLogLevel[] = [
   "debug",
 ]
 
+const SCALES = [80, 90, 100, 110, 120]
+
 interface Form {
   endpoints: string[]
   key: string
@@ -99,6 +101,7 @@ interface Form {
   repoLogs: string
   sound: boolean
   notifications: boolean
+  scale: number
 }
 
 interface FormErrors {
@@ -114,6 +117,7 @@ function toForm(settings: Settings): Form {
     repoLogs: settings.repoLogs,
     sound: settings.sound,
     notifications: settings.notifications,
+    scale: settings.scale,
   }
 }
 
@@ -201,6 +205,7 @@ function SettingsForm() {
       repoLogs: form.repoLogs,
       sound: form.sound,
       notifications: form.notifications,
+      scale: form.scale,
     })
   }
 
@@ -215,6 +220,30 @@ function SettingsForm() {
           {install && (
             <InstallItem install={install} variant="muted" className="mb-1" />
           )}
+
+          <Item size="xs" className="border-0 px-2">
+            <ItemContent className="min-w-0">
+              <ItemTitle>Interface size</ItemTitle>
+              <ItemDescription>Text, buttons and spacing</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                spacing={0}
+                aria-label="Interface size"
+                value={String(form.scale)}
+                onValueChange={(v) => v && update({ scale: Number(v) })}
+              >
+                {SCALES.map((scale) => (
+                  <ToggleGroupItem key={scale} value={String(scale)}>
+                    {scale}%
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </ItemActions>
+          </Item>
 
           <Item size="xs" className="border-0 px-2">
             <ItemContent className="min-w-0">
