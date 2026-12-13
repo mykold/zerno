@@ -142,24 +142,26 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     e.preventDefault()
     if (!content.trim()) return
 
+    // Cleared before sending, which takes a moment: the next message may
+    // already be typed by the time it is sent
+    const message = mentionPicker.toMessage(content.trim())
+    const args = { workspace, channelUrl: selectedChannelUrl }
+    service.workspaces.drafts.clear(args)
     try {
       await service.channels.sendMessage({
         channel,
         author: account,
-        content: mentionPicker.toMessage(content.trim()),
+        content: message,
         replyTo: replyToId,
         after: clock,
       })
     } catch (e) {
-      const message = (e as Error).message
-      toast.error("Could not send message", { description: message })
-      return
+      setContent(content)
+      service.workspaces.drafts.reply({ ...args, replyTo: replyToId })
+      toast.error("Could not send message", {
+        description: (e as Error).message,
+      })
     }
-
-    service.workspaces.drafts.clear({
-      workspace,
-      channelUrl: selectedChannelUrl,
-    })
   }
 
   // Goes in at the caret, which then moves past it for the next one
