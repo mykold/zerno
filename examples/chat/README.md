@@ -4,6 +4,15 @@ Ink/React TUI for local-first group chat with cryptographic capabilities.
 
 ## Architecture
 
+Like the [REPL](../repl), the chat runs automerge-repo 3.0 with a keyhive
+`KeyhiveBackend`, stores data on disk with `NodeFSStorageAdapter` from
+`zerno-core/node` and syncs through the Subduction relay at
+`wss://subduction.mykold.xyz` (`RELAY_URL` and `RELAY_KEY` override it).
+
+Unlike [the web app](../web), which shares a channel through a native keyhive
+group, the chat grants power per document: the group, its phonebook and every
+message list are granted to each member one by one.
+
 Chat data is spread across three document types, discoverable from a workspace document:
 
 * [`ZernoWorkspace`](./src/service/workspaces.ts) holds the list of group URLs.
@@ -70,10 +79,12 @@ To grant another user power over your group, you first need their identity. Copy
 Peer 2> /copy contact-card
 ```
 
+A contact card is about 180 characters of base64.
+
 Grant power from Peer 1, pasting the contact card copied by Peer 2:
 
 ```text
-Peer 1> /grant edit eyJSb3RhdGUiOnsicGF5bG9hZCI6...
+Peer 1> /grant edit S0hQAJSrhhkU7ra0OFzopauj9+Co8TFOvy0mA/0+DXAc...
 ```
 
 The Group panel on Peer 1 should now show Peer 2 as a group member.
@@ -163,7 +174,7 @@ Grant another identity power over the selected group.
 The contact card must be the Base64 value produced by `/copy contact-card`.
 
 ```text
-/grant read eyJSb3RhdGUiOnsicGF5bG9hZCI6...
+/grant read S0hQAJSrhhkU7ra0OFzopauj9+Co8TFOvy0mA/0+DXAc...
 ```
 
 #### Powers
