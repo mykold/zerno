@@ -1,13 +1,20 @@
-import React, { Fragment, useId } from "react"
+import React, { useId } from "react"
 import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
 import { flushSync } from "react-dom"
 import { useNavigate } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
-import { Power, usePower, useDocHandle, useDocText } from "zerno-react"
+import {
+  Power,
+  usePower,
+  useDocHandle,
+  useDocSelector,
+  useDocText,
+} from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import {
   Tooltip,
   TooltipContent,
@@ -19,21 +26,25 @@ import { useChannelClock } from "@/hooks/use-channel-clock"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
+import { useContact } from "@/hooks/use-contact"
 import { ContactLabel } from "@/components/identifier"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { MentionLabels } from "@/components/mention"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
 import type { ZernoChannel } from "@/service"
+import { shrinkIdentifier } from "@/utilities"
+
+const FOOTER =
+  "shrink-0 bg-background px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
 
 // MARK: ChannelInputSkeleton
 
 export function ChannelInputSkeleton() {
   return (
-    <footer className="shrink-0 bg-background px-3 pt-1 pb-2 md:px-6">
-      <div className="flex gap-2">
-        <Skeleton className="min-h-10 w-full rounded-xl" />
-      </div>
+    <footer className={FOOTER}>
+      <div className="h-5" />
+      <Skeleton className="h-10 w-full rounded-2xl" />
     </footer>
   )
 }
@@ -99,6 +110,9 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   })
   const clock = useChannelClock(channel)
   const typers = useTyping(channel, content.trim())
+  const channelName = useDocSelector(channel, (d) => d.name)
+  const replyAuthor = replyingTo?.author ?? ""
+  const replyContact = useContact(replyAuthor)
   const mentionPicker = useMentionPicker(
     channel,
     content,
@@ -108,7 +122,9 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
 
   if (myPower === undefined) return null
   if (myPower === null) {
-    return <NoAccessNotice url={selectedChannelUrl} name={channel.fullDoc().name} />
+    return (
+      <NoAccessNotice url={selectedChannelUrl} name={channel.fullDoc().name} />
+    )
   }
   if (!myPower.atLeast(Power.edit())) {
     return (
@@ -189,39 +205,50 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     form.requestSubmit()
   }
 
+  let placeholder = `Message #${channelName}`
+  if (replyingTo) {
+    placeholder = `Reply to ${replyContact?.name ?? shrinkIdentifier(replyAuthor)}`
+  }
+
   return (
-    <footer className="shrink-0 bg-background px-3 pt-1 pb-2 md:px-6">
-      <p
-        aria-live="polite"
-        className="h-5 truncate text-xs text-muted-foreground"
-      >
-        {typers.length > 0 &&
-          typers.map((id, i) => (
-            <Fragment key={id}>
-              {i > 0 && ", "}
-              <ContactLabel id={id} />
-            </Fragment>
-          ))}
-        {typers.length > 0 &&
-          (typers.length > 1 ? " are typing..." : " is typing...")}
-      </p>
-      <form
-        id={formId}
-        onSubmit={handleSendMessage}
-        className="relative flex gap-2"
-      >
-        <div className="absolute inset-x-0 bottom-full mb-1 grid gap-1">
+    <footer className={FOOTER}>
+      <div className="flex h-5 items-center gap-3 text-xs text-muted-foreground">
+        <p
+          aria-live="polite"
+          className="flex min-w-0 flex-1 items-center gap-1.5"
+        >
+          {typers.length > 0 && (
+            <>
+              <TypingDots />
+              <span className="min-w-0 truncate">
+                <Typers ids={typers} />
+              </span>
+            </>
+          )}
+        </p>
+        {!isTouch && content.trim() && (
+          <span className="flex shrink-0 items-center gap-1 max-sm:hidden">
+            <KbdGroup>
+              <Kbd className="h-4">Shift</Kbd>
+              <Kbd className="h-4">Enter</Kbd>
+            </KbdGroup>
+            new line
+          </span>
+        )}
+      </div>
+      <form id={formId} onSubmit={handleSendMessage} className="relative">
+        <div className="absolute inset-x-0 bottom-full mb-1">
           {mentionPicker.list}
+        </div>
+        <div className="rounded-2xl border bg-muted/40 transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
           {replyingTo !== undefined && (
-            <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-popover px-3 py-1.5 text-xs text-muted-foreground">
+            <div className="mx-1 mt-1 flex min-w-0 items-center gap-2 rounded-xl bg-background/60 py-1 pr-1 pl-2 text-xs text-muted-foreground">
+              <span className="h-4 w-0.5 shrink-0 rounded-full bg-primary/60" />
               <ReplyIcon className="size-3.5 shrink-0" />
               {replyingTo ? (
                 <>
-                  <span className="shrink-0">
-                    Replying to{" "}
-                    <span className="font-medium text-foreground">
-                      <ContactLabel id={replyingTo.author} />
-                    </span>
+                  <span className="shrink-0 font-medium text-foreground">
+                    <ContactLabel id={replyingTo.author} />
                   </span>
                   <span className="min-w-0 flex-1 truncate">
                     <MentionLabels content={replyingTo.content.val} />
@@ -229,7 +256,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
                 </>
               ) : (
                 <span className="min-w-0 flex-1 truncate">
-                  Replying to an older message
+                  An older message
                 </span>
               )}
               <Button
@@ -243,60 +270,101 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
               </Button>
             </div>
           )}
-        </div>
-        <Textarea
-          ref={composerRef}
-          value={content}
-          onChange={(e) => {
-            setContent(e.target.value)
-            mentionPicker.trackCaret(e)
-          }}
-          onSelect={mentionPicker.trackCaret}
-          onKeyDown={handleKeyDown}
-          rows={1}
-          placeholder="Message"
-          data-tour="message-input"
-          className="scrollbar-none max-h-40 min-h-10 resize-none overflow-y-auto rounded-xl bg-muted/50 py-2 pr-20 pl-3 text-base focus-visible:ring-1 focus-visible:ring-offset-0"
-          autoComplete="off"
-        />
-        <Tooltip>
-          <EmojiPopover
-            onPick={insertEmoji}
-            closeOnPick={false}
-            onCloseAutoFocus={(e) => {
-              e.preventDefault()
-              composerRef.current?.focus()
-            }}
-          >
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Emoji"
-                className="absolute right-10 bottom-1 text-muted-foreground hover:text-foreground"
+          <div className="flex items-end gap-0.5 p-1">
+            <Textarea
+              ref={composerRef}
+              value={content}
+              onChange={(e) => {
+                setContent(e.target.value)
+                mentionPicker.trackCaret(e)
+              }}
+              onSelect={mentionPicker.trackCaret}
+              onKeyDown={handleKeyDown}
+              rows={1}
+              aria-label="Message"
+              placeholder={placeholder}
+              data-tour="message-input"
+              className="scrollbar-none max-h-40 min-h-8 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-1 text-base shadow-none focus-visible:ring-0 md:py-1.5 dark:bg-transparent"
+              autoComplete="off"
+            />
+            <Tooltip>
+              <EmojiPopover
+                onPick={insertEmoji}
+                closeOnPick={false}
+                onCloseAutoFocus={(e) => {
+                  e.preventDefault()
+                  composerRef.current?.focus()
+                }}
               >
-                <SmileIcon />
-              </Button>
-            </TooltipTrigger>
-          </EmojiPopover>
-          <TooltipContent side="top" className="text-xs">
-            Emoji
-          </TooltipContent>
-        </Tooltip>
-        <Button
-          type="submit"
-          variant="ghost"
-          size="icon"
-          aria-label="Send"
-          disabled={!content.trim()}
-          // Keeps focus (and the on-screen keyboard) in the textarea
-          onPointerDown={(e) => e.preventDefault()}
-          className="absolute right-1 bottom-1 text-muted-foreground hover:text-foreground"
-        >
-          <SendHorizontalIcon />
-        </Button>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Emoji"
+                    className="rounded-xl text-muted-foreground hover:text-foreground"
+                  >
+                    <SmileIcon />
+                  </Button>
+                </TooltipTrigger>
+              </EmojiPopover>
+              <TooltipContent side="top" className="text-xs">
+                Emoji
+              </TooltipContent>
+            </Tooltip>
+            <Button
+              type="submit"
+              variant={content.trim() ? "default" : "ghost"}
+              size="icon"
+              aria-label="Send"
+              disabled={!content.trim()}
+              // Keeps focus (and the on-screen keyboard) in the textarea
+              onPointerDown={(e) => e.preventDefault()}
+              className="rounded-xl text-muted-foreground transition-colors enabled:text-primary-foreground"
+            >
+              <SendHorizontalIcon />
+            </Button>
+          </div>
+        </div>
       </form>
     </footer>
+  )
+}
+
+// MARK: Typers
+
+const Name = ({ id }: { id: string }) => (
+  <span className="font-medium text-foreground">
+    <ContactLabel id={id} />
+  </span>
+)
+
+function Typers({ ids }: { ids: string[] }) {
+  if (ids.length > 2) return <>{ids.length} people are typing</>
+  if (ids.length === 2) {
+    return (
+      <>
+        <Name id={ids[0]} /> and <Name id={ids[1]} /> are typing
+      </>
+    )
+  }
+  return (
+    <>
+      <Name id={ids[0]} /> is typing
+    </>
+  )
+}
+
+function TypingDots() {
+  return (
+    <span className="flex shrink-0 gap-0.5" aria-hidden>
+      {[0, 150, 300].map((delay) => (
+        <span
+          key={delay}
+          className="size-1 animate-bounce rounded-full bg-muted-foreground motion-reduce:animate-none"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+    </span>
   )
 }
