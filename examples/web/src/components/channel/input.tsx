@@ -213,7 +213,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
         <div className="absolute inset-x-0 bottom-full mb-1 grid gap-1">
           {mentionPicker.list}
           {replyingTo !== undefined && (
-            <div className="flex items-center gap-2 rounded-lg border bg-popover px-3 py-1.5 text-xs text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-popover px-3 py-1.5 text-xs text-muted-foreground">
               <ReplyIcon className="size-3.5 shrink-0" />
               {replyingTo ? (
                 <>
