@@ -1,5 +1,7 @@
 import type { AutomergeUrl, ImmutableString } from "@automerge/automerge-repo"
 
+import type { ZernoAttachment } from "./files.js"
+
 export const PAGE_SIZE = 100
 
 export interface ZernoMessage {
@@ -12,6 +14,7 @@ export interface ZernoMessage {
   createdAt: number
   editedAt?: number
   replyTo?: string /* ZernoMessage.id, from any message list */
+  attachments?: ZernoAttachment[]
 }
 
 // Only the author writes their message list, so reactions to everyone's

@@ -3,6 +3,7 @@ import { ImmutableString } from "@automerge/automerge"
 import { Power, toHex } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
+import type { FileService, ZernoAttachment } from "./files.js"
 import { PAGE_SIZE, type ZernoMessageList } from "./messages.js"
 
 export interface ZernoChannel {
@@ -11,6 +12,7 @@ export interface ZernoChannel {
   owner: string /* Account id */
   messages: Record<string /* Device Identifier */, AutomergeUrl /* ZernoMessageList */>
   invites?: Record<string /* Invite identity */, ZernoInvite>
+  files?: Record<string /* Device Identifier */, AutomergeUrl /* ZernoFilePage */>
 }
 
 // Every member sees this, so the link itself is only in the creator's workspace
@@ -25,9 +27,11 @@ export interface ZernoInvite {
 
 export class ChannelService {
   private readonly zerno: Zerno
+  public readonly files: FileService
 
-  constructor(zerno: Zerno) {
+  constructor(zerno: Zerno, files: FileService) {
     this.zerno = zerno
+    this.files = files
   }
 
   async find(
@@ -85,6 +89,7 @@ export class ChannelService {
     author: string
     content: string
     replyTo?: string
+    attachments?: ZernoAttachment[]
     after: number
   }) {
     let messageList = await this.myMessageList(args.channel, args.author)
@@ -113,6 +118,7 @@ export class ChannelService {
         clock,
         createdAt: Date.now(),
         ...(args.replyTo && { replyTo: args.replyTo }),
+        ...(args.attachments?.length && { attachments: args.attachments }),
       })
     })
   }
@@ -176,10 +182,15 @@ export class ChannelService {
     const messageList = await this.zerno.documents.find<ZernoMessageList>(
       args.messageList
     )
+    const attachments =
+      messageList.fullDoc().messages.find((message) => message.id === args.id)
+        ?.attachments ?? []
     await messageList.change((d) => {
       const index = d.messages.findIndex((message) => message.id === args.id)
       if (index === -1) throw new Error("Message not found")
       d.messages.splice(index, 1)
     })
+
+    for (const attachment of attachments) await this.files.delete(attachment)
   }
 }
