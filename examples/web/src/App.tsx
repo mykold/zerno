@@ -146,7 +146,7 @@ export function App() {
       ) : !selectedChannel ? (
         <ChannelSkeleton />
       ) : (
-        <div className="flex h-dvh w-full flex-col bg-background">
+        <div className="relative flex h-dvh w-full flex-col bg-background">
           <ChannelHeader url={selectedChannelUrl} channel={selectedChannel} />
           {/* Keyed so the refs never carry one channel's state into another */}
           <MessageEditingProvider

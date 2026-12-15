@@ -1,5 +1,11 @@
-import React, { useEffect, useId } from "react"
-import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
+import React, { useEffect, useId, useRef } from "react"
+import {
+  PaperclipIcon,
+  ReplyIcon,
+  SendHorizontalIcon,
+  SmileIcon,
+  XIcon,
+} from "lucide-react"
 import { flushSync } from "react-dom"
 import { useNavigate, useSearchParams } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
@@ -27,12 +33,19 @@ import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
 import { TypingDots } from "@/components/typing-dots"
+import {
+  saveFiles,
+  useAttachments,
+  useDroppedFiles,
+} from "@/hooks/use-attachments"
 import { useContact } from "@/hooks/use-contact"
 import { ContactLabel } from "@/components/identifier"
+import { AttachmentTray } from "@/components/channel/attachment-tray"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { MentionLabels } from "@/components/mention"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
+import { messageText } from "@/lib/attachments"
 import type { ZernoChannel } from "@/service"
 import { shrinkIdentifier } from "@/utilities"
 
@@ -113,6 +126,11 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     suspense: true,
   })
   const clock = useChannelClock(channel)
+  // Messages may arrive while files are being sent
+  const clockRef = useRef(clock)
+  useEffect(() => {
+    clockRef.current = clock
+  })
   const typers = useTyping(channel, content.trim())
   const channelName = useDocSelector(channel, (d) => d.name)
   const replyAuthor = replyingTo?.author ?? ""
@@ -124,13 +142,23 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     composerRef
   )
 
+  const canWrite = !!myPower?.atLeast(Power.edit())
+  const attachments = useAttachments(selectedChannelUrl)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const addFiles = (files: File[]) => {
+    if (!canWrite) return
+    composerRef.current?.focus()
+    attachments.add(files)
+  }
+  const isDragging = useDroppedFiles(addFiles)
+
   if (myPower === undefined) return null
   if (myPower === null) {
     return (
       <NoAccessNotice url={selectedChannelUrl} name={channel.fullDoc().name} />
     )
   }
-  if (!myPower.atLeast(Power.edit())) {
+  if (!canWrite) {
     return (
       <footer className="shrink-0 bg-background px-3 pt-1 pb-3 text-center text-sm text-muted-foreground md:px-6">
         You can read this channel, but not write in it.
@@ -138,25 +166,33 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     )
   }
 
+  const canSend =
+    attachments.preparing === 0 &&
+    (!!content.trim() || attachments.files.length > 0)
+
   const handleSendMessage = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!content.trim()) return
+    if (!canSend) return
 
     // Cleared before sending, which takes a moment: the next message may
     // already be typed by the time it is sent
     const message = mentionPicker.toMessage(content.trim())
     const args = { workspace, channelUrl: selectedChannelUrl }
+    const files = attachments.files
     service.workspaces.drafts.clear(args)
+    attachments.clear()
     try {
       await service.channels.sendMessage({
         channel,
         author: account,
         content: message,
         replyTo: replyToId,
-        after: clock,
+        attachments: await saveFiles(service, channel, files),
+        after: clockRef.current,
       })
     } catch (e) {
       setContent(content)
+      attachments.restore(files)
       service.workspaces.drafts.reply({ ...args, replyTo: replyToId })
       toast.error("Could not send message", {
         description: (e as Error).message,
@@ -218,6 +254,13 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
 
   return (
     <footer className={FOOTER}>
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-2 z-40 grid animate-in place-items-center rounded-2xl border-2 border-dashed border-ring bg-background/85 text-sm font-medium duration-100 fade-in">
+          <span>
+            Drop files to add them to #<EmojiText text={channelName} />
+          </span>
+        </div>
+      )}
       <div className="flex h-5 items-center gap-3 text-xs text-muted-foreground">
         <p
           aria-live="polite"
@@ -263,7 +306,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
                       <ContactLabel id={replyingTo.author} />
                     </span>
                     <span className="min-w-0 flex-1 truncate">
-                      <MentionLabels content={replyingTo.content.val} />
+                      <MentionLabels content={messageText(replyingTo)} />
                     </span>
                   </>
                 ) : (
@@ -283,7 +326,40 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
               </Button>
             </div>
           )}
+          <AttachmentTray
+            files={attachments.files}
+            preparing={attachments.preparing}
+            onRemove={attachments.remove}
+          />
           <div className="flex items-end gap-0.5 p-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                addFiles([...(e.target.files ?? [])])
+                // Picking the same file again is a change too
+                e.target.value = ""
+              }}
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Add files"
+                  onClick={() => fileInputRef.current!.click()}
+                  className="rounded-xl text-muted-foreground hover:text-foreground"
+                >
+                  <PaperclipIcon />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">
+                Add files
+              </TooltipContent>
+            </Tooltip>
             <Textarea
               ref={composerRef}
               value={content}
@@ -327,10 +403,10 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
             </Tooltip>
             <Button
               type="submit"
-              variant={content.trim() ? "default" : "ghost"}
+              variant={canSend ? "default" : "ghost"}
               size="icon"
               aria-label="Send"
-              disabled={!content.trim()}
+              disabled={!canSend}
               // Keeps focus (and the on-screen keyboard) in the textarea
               onPointerDown={(e) => e.preventDefault()}
               className="rounded-xl text-muted-foreground transition-colors enabled:text-primary-foreground"
