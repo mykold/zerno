@@ -17,6 +17,7 @@ interface MessageActionsArgs {
   isOwn: boolean
   canDelete: boolean
   canReply: boolean
+  canCopy: boolean
   onReply: () => void
   onCopy: () => void
   onEdit: () => void
@@ -28,6 +29,7 @@ export function getMessageActions({
   isOwn,
   canDelete,
   canReply,
+  canCopy,
   onReply,
   onCopy,
   onEdit,
@@ -41,11 +43,13 @@ export function getMessageActions({
       onSelect: onReply,
     })
   }
-  actions.push({
-    label: "Copy",
-    icon: CopyIcon,
-    onSelect: onCopy,
-  })
+  if (canCopy) {
+    actions.push({
+      label: "Copy",
+      icon: CopyIcon,
+      onSelect: onCopy,
+    })
+  }
   if (isOwn) {
     actions.push(
       {

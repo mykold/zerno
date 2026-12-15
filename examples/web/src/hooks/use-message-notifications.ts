@@ -6,6 +6,7 @@ import { useAppContext } from "@/app-context"
 import { labelMentions } from "@/components/mention"
 import { useMessages } from "@/hooks/use-messages"
 import { useNewMessage } from "@/hooks/use-new-message"
+import { messageText } from "@/lib/attachments"
 import type { ZernoChannel, ZernoMessage, ZernoMessageList } from "@/service"
 import { shrinkIdentifier } from "@/utilities"
 
@@ -32,7 +33,7 @@ export function useMessageNotifications(url: AutomergeUrl) {
       const author =
         contacts[message.author]?.name ?? shrinkIdentifier(message.author)
       const notification = new Notification(`#${channel?.name}`, {
-        body: `${author}: ${labelMentions(message.content.val, contacts)}`,
+        body: `${author}: ${labelMentions(messageText(message), contacts)}`,
         tag: url,
       })
       notification.onclick = () => {
