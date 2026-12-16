@@ -227,7 +227,7 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
           )}
 
           <Item size="xs" className="border-0 px-2">
-            <ItemContent className="min-w-0">
+            <ItemContent className="min-w-56">
               <ItemTitle>Interface size</ItemTitle>
               <ItemDescription>Text, buttons and spacing</ItemDescription>
             </ItemContent>
