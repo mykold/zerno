@@ -34,6 +34,7 @@ import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
 import { useCopyMessages } from "@/hooks/use-copy-messages"
+import { useDragSelection } from "@/hooks/use-drag-selection"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useMessageSelection } from "@/hooks/use-message-selection"
 import { useSelectionKeys } from "@/hooks/use-selection-keys"
@@ -372,6 +373,9 @@ export function ChannelMessageList({
     [entries]
   )
   useSelectionKeys(scrollerElRef, showMessage)
+  const startDrag = useDragSelection(scrollerElRef, () => {
+    stickRef.current = false
+  })
 
   // Search links to a message with `?message=`, jump once it has loaded
   const [searchParams, setSearchParams] = useSearchParams()
@@ -407,7 +411,13 @@ export function ChannelMessageList({
   }
 
   return (
-    <div className="@container/list relative flex min-h-0 flex-1 flex-col">
+    <div
+      onPointerDown={startDrag}
+      className={cn(
+        "@container/list relative flex min-h-0 flex-1 flex-col",
+        isSelecting && "select-none"
+      )}
+    >
       <EncryptedListsNotice count={encryptedCount} />
       <Virtuoso
         ref={virtuosoRef}
