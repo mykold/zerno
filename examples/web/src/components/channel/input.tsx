@@ -174,6 +174,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     const args = { workspace, channelUrl: selectedChannelUrl }
     const files = unsent.files
     service.workspaces.drafts.clear(args)
+    setContent("")
     unsent.clear()
     try {
       await service.channels.sendMessage({

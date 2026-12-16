@@ -23,7 +23,11 @@ export function sanitazeGroupId(group: GroupId | string): GroupId {
  * powers.
  */
 export class GroupService {
-  constructor(private readonly local: LocalKeyhive) {}
+  private readonly membersCache = new Map<string, Promise<GroupMember[]>>();
+
+  constructor(private readonly local: LocalKeyhive) {
+    local.onChange(() => this.membersCache.clear());
+  }
 
   /** Creates a group administered by every device of `admin` */
   async create(args: { admin: Account }): Promise<string> {
@@ -69,6 +73,16 @@ export class GroupService {
   /** The accounts in the group. The device that created it is left out, its account covers it. */
   async members(group: GroupId | string): Promise<GroupMember[]> {
     const groupId = sanitazeGroupId(group);
+    const key = toHex(groupId.toBytes());
+    let members = this.membersCache.get(key);
+    if (!members) {
+      members = this.loadMembers(groupId);
+      this.membersCache.set(key, members);
+    }
+    return await members;
+  }
+
+  private async loadMembers(groupId: GroupId): Promise<GroupMember[]> {
     return await this.local.queue.run(async () => {
       const keyhive = this.local.keyhive();
       const found = await keyhive.getGroup(groupId);

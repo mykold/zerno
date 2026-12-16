@@ -46,4 +46,13 @@ export class Zerno {
   onKeyhiveChange(listener: () => void): () => void {
     return this.backend.keyhive().onChange(listener);
   }
+
+  /**
+   * Folds the keyhive events stored since the start into its archive. The next
+   * start does it otherwise, several times slower.
+   */
+  async compact(): Promise<void> {
+    const local = this.backend.keyhive();
+    await local.queue.run(() => local.storage.ingestEvents(local.keyhive()));
+  }
 }

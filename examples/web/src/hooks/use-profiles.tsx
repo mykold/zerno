@@ -84,8 +84,8 @@ function useOwners() {
         for (const device of await zerno.accounts.devices(found)) {
           owners.set(toHex(device.toBytes()), id)
         }
+        if (!isMounted) return
       }
-      if (!isMounted) return
       setOwners((current) => {
         const isSame =
           current.size === owners.size &&

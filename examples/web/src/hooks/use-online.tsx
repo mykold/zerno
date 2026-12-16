@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -15,6 +16,7 @@ import { useRelayConnected } from "@/hooks/use-relay-connected"
 const SIGNAL_MS = 15_000
 // Three signals missed in a row
 const GONE_MS = 45_000
+const MAX_ANSWERED = 20
 
 const ONLINE = Uint8Array.of(1)
 const OFFLINE = Uint8Array.of(0)
@@ -33,7 +35,22 @@ export function OnlineProvider({ children }: { children: React.ReactNode }) {
   const isConnected = useRelayConnected()
   const owners = useDeviceOwners()
   // Someone who has just come online does not know yet who already is
-  const devices = useListen(useBroadcast())
+  const { devices, arrive, leave } = useDevices(useBroadcast())
+  const profiles = useProfiles()
+
+  const listeners: React.ReactNode[] = []
+  for (const [id, { online }] of profiles) {
+    if (!online) continue
+    listeners.push(
+      <Listener
+        key={online}
+        account={id}
+        address={online}
+        onArrive={arrive}
+        onLeave={leave}
+      />
+    )
+  }
 
   const accounts = useMemo(() => {
     const accounts = new Set<string>()
@@ -48,6 +65,7 @@ export function OnlineProvider({ children }: { children: React.ReactNode }) {
   return (
     <OnlineDevicesContext.Provider value={isConnected ? devices : NOBODY}>
       <OnlineContext.Provider value={isConnected ? accounts : NOBODY}>
+        {listeners}
         {children}
       </OnlineContext.Provider>
     </OnlineDevicesContext.Provider>
@@ -127,69 +145,76 @@ function useBroadcast(): React.RefObject<() => void> {
   return answer
 }
 
-// MARK: useListen
+// MARK: useDevices
 
-/** The devices that are online, each heard on the address of its owner */
-function useListen(answer: React.RefObject<() => void>): Set<string> {
-  const zerno = useZerno()
-  const profiles = useProfiles()
-  const owners = useDeviceOwners()
+/** The devices that are online, and what to call when one signals */
+function useDevices(answer: React.RefObject<() => void>) {
   const [devices, setDevices] = useState(NOBODY)
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
 
-  // A string, so a new avatar does not open everything again
-  const addresses: string[] = []
-  for (const [id, { online }] of profiles) {
-    if (online) addresses.push(`${id} ${online}`)
-  }
-  const addressesKey = addresses.sort().join("\n")
+  const leave = useCallback((device: string) => {
+    clearTimeout(timers.current.get(device))
+    if (!timers.current.delete(device)) return
+    setDevices((devices) => {
+      const left = new Set(devices)
+      left.delete(device)
+      return left
+    })
+  }, [])
 
+  const arrive = useCallback(
+    (device: string) => {
+      if (!timers.current.has(device)) {
+        // In a crowd everyone would answer everyone, the next signal is enough
+        if (timers.current.size < MAX_ANSWERED) answer.current()
+        setDevices((devices) => new Set(devices).add(device))
+      }
+      clearTimeout(timers.current.get(device))
+      timers.current.set(
+        device,
+        setTimeout(() => leave(device), GONE_MS)
+      )
+    },
+    [answer, leave]
+  )
+
+  return { devices, arrive, leave }
+}
+
+// MARK: Listener
+
+interface ListenerProps {
+  account: string
+  address: string
+  onArrive: (device: string) => void
+  onLeave: (device: string) => void
+}
+
+/** Hears one account, so a new one does not open the others again */
+function Listener({ account, address, onArrive, onLeave }: ListenerProps) {
+  const zerno = useZerno()
+  const owners = useDeviceOwners()
   const ownersRef = useRef(owners)
   useEffect(() => {
     ownersRef.current = owners
   }, [owners])
 
   useEffect(() => {
-    if (!addressesKey) return
-    const timers = new Map<string, ReturnType<typeof setTimeout>>()
-    const channels = addressesKey.split("\n").map((line) => {
-      const [account, address] = line.split(" ")
-      return zerno.signals.open(address, ({ sender, bytes }) => {
-        // Anyone who knows the address can send to it
-        if (ownersRef.current.get(sender) !== account) return
-        if (bytes[0] === ONLINE[0]) arrive(sender)
-        else leave(sender)
-      })
+    const heard = new Set<string>()
+    const channel = zerno.signals.open(address, ({ sender, bytes }) => {
+      // Anyone who knows the address can send to it
+      if (ownersRef.current.get(sender) !== account) return
+      heard.add(sender)
+      if (bytes[0] === ONLINE[0]) onArrive(sender)
+      else onLeave(sender)
     })
-
-    const arrive = (device: string) => {
-      if (!timers.has(device)) {
-        answer.current()
-        setDevices((devices) => new Set(devices).add(device))
-      }
-      clearTimeout(timers.get(device))
-      timers.set(
-        device,
-        setTimeout(() => leave(device), GONE_MS)
-      )
-    }
-    const leave = (device: string) => {
-      clearTimeout(timers.get(device))
-      if (!timers.delete(device)) return
-      setDevices((devices) => {
-        const left = new Set(devices)
-        left.delete(device)
-        return left
-      })
-    }
-
     return () => {
-      for (const channel of channels) channel.close().catch(console.warn)
-      for (const timer of timers.values()) clearTimeout(timer)
-      setDevices(NOBODY)
+      channel.close().catch(console.warn)
+      for (const device of heard) onLeave(device)
     }
-  }, [zerno, addressesKey, answer])
+  }, [zerno, account, address, onArrive, onLeave])
 
-  return devices
+  return null
 }
 
 // MARK: Hooks

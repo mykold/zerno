@@ -71,17 +71,23 @@ function isAvatar(avatar: ZernoAvatar | undefined): avatar is ZernoAvatar {
   )
 }
 
+// A changed document is a new object
+const profilesRead = new WeakMap<ZernoProfile, ZernoProfile>()
+
 /**
  * The profile as it may be shown. Anyone can change their client, so nothing
  * in someone else's profile is taken as it is.
  */
 export function readProfile(profile: ZernoProfile): ZernoProfile {
+  const known = profilesRead.get(profile)
+  if (known) return known
   const { name, avatar, seen, online } = profile
   const read: ZernoProfile = {}
   if (typeof name === "string") read.name = cleanName(name) || undefined
   if (isAvatar(avatar)) read.avatar = avatar
   if (typeof seen === "number" && seen <= Date.now()) read.seen = seen
   if (isSignalAddress(online)) read.online = online
+  profilesRead.set(profile, read)
   return read
 }
 

@@ -58,6 +58,7 @@ import { ErrorScreen } from "@/components/error-screen.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { Tour } from "@/components/tour.tsx"
+import { useCompact } from "@/hooks/use-compact"
 import { useSettleInvites } from "@/hooks/use-settle-invites"
 import { OnlineProvider } from "@/hooks/use-online"
 import { ProfilesProvider } from "@/hooks/use-profiles"
@@ -169,6 +170,7 @@ export function AppProvider({
 }
 
 function Background() {
+  useCompact()
   useSettleInvites()
   useShareProfile()
   useJoinNotifications()

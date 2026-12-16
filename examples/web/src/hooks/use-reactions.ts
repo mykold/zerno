@@ -8,18 +8,28 @@ export interface Reaction {
   authors: string[] /* Account id */
 }
 
-/** Reactions from every message list, by message id */
+/** Reactions from every loaded page, by message id */
 export function useReactions(
   messageLists: DocMap<ZernoMessageList>,
-  heads: Record<string /* Device Identifier */, AutomergeUrl /* ZernoMessageList */>
+  heads: Record<
+    string /* Device Identifier */,
+    AutomergeUrl /* ZernoMessageList */
+  >
 ): Map<string, Reaction[]> {
   return useMemo(() => {
     const reactions = new Map<string, Reaction[]>()
 
-    for (const url of Object.values(heads)) {
-      const list = messageLists.get(url)
-      if (!list) continue
+    const lists: ZernoMessageList[] = []
+    for (const head of Object.values(heads)) {
+      let list = messageLists.get(head)
+      while (list) {
+        lists.push(list)
+        if (!list.keepsReactions || !list.previous) break
+        list = messageLists.get(list.previous)
+      }
+    }
 
+    for (const list of lists) {
       for (const [id, emojis] of Object.entries(list.reactions)) {
         const forMessage = reactions.get(id) ?? []
         reactions.set(id, forMessage)
