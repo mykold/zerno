@@ -130,6 +130,7 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-data: var(--data);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -182,6 +183,8 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  /* Fills in the database view, under text of the usual colour */
+  --data: #9cc6f8;
   --radius: 0.625rem;
   --bubble: oklch(0.95 0 0);
   --sidebar: oklch(0.97 0 0);
@@ -218,6 +221,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  --data: #1d5fae;
   --bubble: oklch(0.27 0 0);
   --sidebar: oklch(0.16 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
@@ -227,6 +231,14 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+@utility bg-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in oklab, var(--foreground) 12%, transparent) 4px 6px
+  );
 }
 
 @layer base {

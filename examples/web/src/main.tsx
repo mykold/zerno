@@ -31,6 +31,7 @@ import { Toaster } from "@/components/ui/sonner.tsx"
 import {
   Service,
   ChannelService,
+  DatabaseService,
   FileService,
   WorkspaceService,
 } from "./service"
@@ -258,7 +259,8 @@ async function main() {
   const workspaces = new WorkspaceService(zerno)
   const files = new FileService(zerno, relays, storage)
   const channels = new ChannelService(zerno, files)
-  const service = new Service(zerno, workspaces, channels, relays)
+  const database = new DatabaseService(zerno, storage)
+  const service = new Service(zerno, workspaces, channels, database, relays)
 
   root.render(
     <StrictMode>

@@ -71,6 +71,7 @@ import { formatDate, shrinkIdentifier } from "@/utilities"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
 import { useInstall } from "@/hooks/use-install"
 import { BuildVersion } from "@/components/build-version"
+import { DatabaseDialog } from "@/components/database/database-dialog"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
 import { InstallItem } from "@/components/install-item"
 import { deviceCode } from "@/lib/device-link"
@@ -363,6 +364,19 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
                   autoComplete="off"
                 />
               </div>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">Database</p>
+                <p className="text-xs text-muted-foreground">
+                  See what is stored on this device and how much it takes
+                </p>
+              </div>
+              <DatabaseDialog>
+                <Button variant="outline" size="sm">
+                  Open
+                </Button>
+              </DatabaseDialog>
             </div>
           </Section>
 
