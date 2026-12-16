@@ -13,6 +13,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useAppContext } from "@/app-context"
+import { useOnline } from "@/hooks/use-online"
 import { useRelayOffline } from "@/hooks/use-relay-connected"
 import type { ZernoChannel } from "@/service"
 
@@ -22,9 +24,16 @@ export interface ChannelHeaderProps {
 }
 
 export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
+  const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const isOffline = useRelayOffline()
+  const online = useOnline()
+  const onlineCount = members.filter(
+    (member) => member.id !== account && online.has(member.id)
+  ).length
+  let about = `${members.length} ${members.length === 1 ? "member" : "members"}`
+  if (onlineCount > 0) about += `, ${onlineCount} online`
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 font-semibold md:px-6">
@@ -34,7 +43,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
           variant="ghost"
           data-tour="members"
           className="-ml-2 max-w-full min-w-0 shrink gap-1.5 px-2 text-base font-semibold"
-          aria-label={`#${channel.name}, ${members.length} ${members.length === 1 ? "member" : "members"}`}
+          aria-label={`#${channel.name}, ${about}`}
           onClick={() => setIsSheetOpen(true)}
         >
           <HashIcon className="size-5 shrink-0 text-muted-foreground" />
@@ -44,6 +53,13 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
           <span className="ml-1 flex shrink-0 items-center gap-1 text-sm font-normal text-muted-foreground">
             <UsersIcon className="size-3.5" />
             {members.length}
+            {onlineCount > 0 && (
+              <>
+                <span className="ml-1.5 size-2 rounded-full bg-online" />
+                {onlineCount}
+                <span className="max-sm:hidden">online</span>
+              </>
+            )}
           </span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
         </Button>

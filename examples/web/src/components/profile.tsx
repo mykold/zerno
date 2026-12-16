@@ -34,19 +34,30 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { EmojiText } from "@/components/emoji"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { Identicon, IdentityAvatar } from "@/components/identity-avatar"
+import { ProfileFields, type ProfileDraft } from "@/components/profile-fields"
 import { FullIdentifier } from "@/components/identifier"
 import { List, ListButton } from "@/components/channel/channel-sheet/layout"
 import { DevicesDialog } from "@/components/sidebar/settings-dialog"
 import { useAppContext } from "@/app-context"
 import { useAddressBook } from "@/hooks/use-address-book"
 import { useContact } from "@/hooks/use-contact"
-import type { ZernoChannel, ZernoMessageList } from "@/service"
-import { formatDay, shrinkIdentifier } from "@/utilities"
+import { useOnline } from "@/hooks/use-online"
+import { useNames, useProfile } from "@/hooks/use-profiles"
+import {
+  cleanName,
+  type ZernoChannel,
+  type ZernoMessageList,
+  type ZernoProfile,
+} from "@/service"
+import { formatDay, formatSeen, shrinkIdentifier } from "@/utilities"
 
 export function Profile({ id }: { id: string }) {
   const { account, service } = useAppContext()
   const contact = useContact(id)
+  const profile = useProfile(id)
+  const name = useNames()(id)
+  const hasName = Boolean(contact?.name ?? profile?.name)
   const addressBook = useAddressBook()
 
   const isSelf = account === id
@@ -68,21 +79,23 @@ export function Profile({ id }: { id: string }) {
   return (
     <div className="grid gap-4">
       <DialogHeader className="flex-row items-center gap-3 pr-8">
-        <AvatarViewer id={id} />
+        {/* Yours is in the form below */}
+        {!(isSelf && profile) && <AvatarViewer id={id} />}
         <div className="grid min-w-0 gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <Tooltip>
               <TooltipTrigger asChild>
                 <DialogTitle className="truncate text-base">
-                  <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
+                  <EmojiText text={name} />
                 </DialogTitle>
               </TooltipTrigger>
               <FullIdentifier id={id} />
             </Tooltip>
             {isSelf && <Badge variant="secondary">you</Badge>}
-            {!contact?.name && <CopyIdentifier id={id} />}
+            {!hasName && <CopyIdentifier id={id} />}
           </div>
-          {contact?.name && <CopyIdentifier id={id} short />}
+          {hasName && <CopyIdentifier id={id} short />}
+          {!isSelf && <Presence id={id} />}
         </div>
         <DialogDescription className="sr-only">
           What you know about this person
@@ -103,10 +116,19 @@ export function Profile({ id }: { id: string }) {
         </List>
       )}
 
+      {isSelf && profile && (
+        <ProfileForm
+          key={`${profile.name}\n${profile.avatar?.id}`}
+          id={id}
+          profile={profile}
+        />
+      )}
+
       {!isSelf && (
         <ContactForm
           key={`${contact?.name}\n${contact?.note}`}
           id={id}
+          ownName={profile?.name}
           name={contact?.name}
           note={contact?.note}
         />
@@ -167,14 +189,79 @@ function DevicesRow() {
   )
 }
 
+// MARK: Presence
+
+function Presence({ id }: { id: string }) {
+  const isOnline = useOnline().has(id)
+  const seen = useProfile(id)?.seen
+  if (isOnline) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs">
+        <span aria-hidden className="size-2 rounded-full bg-online" />
+        Online
+      </p>
+    )
+  }
+  if (!seen) return null
+  return <p className="text-xs text-muted-foreground">{formatSeen(seen)}</p>
+}
+
+// MARK: ProfileForm
+
+function ProfileForm({ id, profile }: { id: string; profile: ZernoProfile }) {
+  const { workspace, service } = useAppContext()
+  const saved = { name: profile.name ?? "", avatar: profile.avatar }
+  const [draft, setDraft] = useState<ProfileDraft>(saved)
+  const [isSaving, setIsSaving] = useState(false)
+
+  const changed =
+    cleanName(draft.name) !== saved.name ||
+    draft.avatar?.id !== saved.avatar?.id
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSaving(true)
+    try {
+      await service.profiles.edit({ workspace, ...draft })
+      toast.success("Profile saved")
+    } catch (e) {
+      toast.error("Could not save your profile", {
+        description: (e as Error).message,
+      })
+    }
+    setIsSaving(false)
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="grid gap-3">
+      <ProfileFields
+        draft={draft}
+        onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))}
+        fallback={<Identicon id={id} className="size-14" />}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Everyone in your channels sees these.
+        </p>
+        <Button type="submit" disabled={!changed || isSaving}>
+          Save
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 // MARK: ContactForm
 
 function ContactForm({
   id,
+  ownName,
   name = "",
   note = "",
 }: {
   id: string
+  /** The name they chose themselves */
+  ownName?: string
   name?: string
   note?: string
 }) {
@@ -197,17 +284,32 @@ function ContactForm({
   return (
     <form onSubmit={handleSubmit} className="grid gap-3">
       <div className="grid gap-1">
-        <Label className="text-xs font-normal text-muted-foreground" htmlFor="contact-name">Name</Label>
+        <Label
+          className="text-xs font-normal text-muted-foreground"
+          htmlFor="contact-name"
+        >
+          Your name for them
+        </Label>
         <Input
           id="contact-name"
           value={nameDraft}
           onChange={(e) => setNameDraft(e.target.value)}
-          placeholder="e.g. Alice"
+          placeholder={ownName ?? "e.g. Alice"}
           autoComplete="off"
         />
+        {name && ownName && (
+          <p className="text-xs text-muted-foreground">
+            They call themselves <EmojiText text={ownName} />
+          </p>
+        )}
       </div>
       <div className="grid gap-1">
-        <Label className="text-xs font-normal text-muted-foreground" htmlFor="contact-note">Note</Label>
+        <Label
+          className="text-xs font-normal text-muted-foreground"
+          htmlFor="contact-note"
+        >
+          Note
+        </Label>
         <Textarea
           id="contact-note"
           value={noteDraft}
@@ -342,7 +444,7 @@ function AvatarViewer({ id }: { id: string }) {
       </DialogTrigger>
       <DialogContent className="w-auto max-w-none border-none bg-transparent p-0 shadow-none sm:max-w-none">
         <DialogTitle className="sr-only">Avatar</DialogTitle>
-        <IdentityAvatar id={id} className="size-[min(80vw,80dvh)]" />
+        <IdentityAvatar id={id} className="size-[min(80vw,80dvh,24rem)]" />
       </DialogContent>
     </Dialog>
   )

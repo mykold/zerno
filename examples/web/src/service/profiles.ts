@@ -1,0 +1,219 @@
+import type { AutomergeUrl, DocHandle } from "zerno-core"
+import { isSignalAddress, Power, toHex, type Zerno } from "zerno-core"
+
+import type { ZernoChannel } from "./channels.js"
+import type { ZernoWorkspace } from "./workspaces.js"
+
+export const MAX_NAME_LENGTH = 32
+const MAX_AVATAR_SIZE = 64 * 1024
+
+const AVATAR_TYPES = ["image/webp", "image/jpeg", "image/png"]
+
+/** What an account tells everyone in its channels about itself */
+export interface ZernoProfile {
+  name?: string
+  avatar?: ZernoAvatar
+  /** The start of the last hour the account was here */
+  seen?: number /* ms */
+  /** Where its devices signal that they are online */
+  online?: string /* Signal address */
+}
+
+export interface ZernoAvatar {
+  id: string
+  type: string /* MIME */
+  bytes: Uint8Array
+}
+
+/** What you let others know, for all your devices */
+export interface ZernoPrivacy {
+  online: boolean
+  typing: boolean
+  seen: boolean
+}
+
+export const DEFAULT_PRIVACY: ZernoPrivacy = {
+  online: true,
+  typing: true,
+  // The only one that stays: the history of a document is never deleted
+  seen: false,
+}
+
+const HOUR = 3_600_000
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+
+/** One line of at most {@link MAX_NAME_LENGTH} characters */
+export function cleanName(name: string): string {
+  // Control characters, and those that flip the direction of the text around
+  const line = name
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .replace(/\p{Bidi_Control}/gu, "")
+    .trim()
+  let clean = ""
+  let length = 0
+  for (const { segment } of graphemes.segment(line.slice(0, 256))) {
+    // A letter can carry any number of marks, no real one needs so many
+    if (segment.length > 32) continue
+    if (length === MAX_NAME_LENGTH) break
+    clean += segment
+    length++
+  }
+  return clean.trim()
+}
+
+function isAvatar(avatar: ZernoAvatar | undefined): avatar is ZernoAvatar {
+  return (
+    typeof avatar?.id === "string" &&
+    AVATAR_TYPES.includes(avatar.type) &&
+    avatar.bytes instanceof Uint8Array &&
+    avatar.bytes.length <= MAX_AVATAR_SIZE
+  )
+}
+
+/**
+ * The profile as it may be shown. Anyone can change their client, so nothing
+ * in someone else's profile is taken as it is.
+ */
+export function readProfile(profile: ZernoProfile): ZernoProfile {
+  const { name, avatar, seen, online } = profile
+  const read: ZernoProfile = {}
+  if (typeof name === "string") read.name = cleanName(name) || undefined
+  if (isAvatar(avatar)) read.avatar = avatar
+  if (typeof seen === "number" && seen <= Date.now()) read.seen = seen
+  if (isSignalAddress(online)) read.online = online
+  return read
+}
+
+export class ProfileService {
+  private readonly zerno: Zerno
+
+  constructor(zerno: Zerno) {
+    this.zerno = zerno
+  }
+
+  /** Every device of the account can edit it */
+  async create(args: {
+    account: string /* Account id */
+    name?: string
+    avatar?: ZernoAvatar
+  }): Promise<DocHandle<ZernoProfile>> {
+    const name = cleanName(args.name ?? "")
+    const profile = await this.zerno.documents.create<ZernoProfile>({
+      ...(name && { name }),
+      ...(args.avatar && { avatar: args.avatar }),
+      online: this.zerno.signals.address(),
+    })
+    await this.zerno.power.grant({
+      id: profile.url,
+      member: await this.zerno.accounts.find(args.account),
+      power: Power.edit(),
+    })
+    return profile
+  }
+
+  async edit(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    name?: string
+    avatar?: ZernoAvatar
+  }): Promise<void> {
+    const name = cleanName(args.name ?? "")
+    const profile = await this.mine(args.workspace)
+    await profile.change((d) => {
+      if (!name) delete d.name
+      else if (d.name !== name) d.name = name
+
+      if (!args.avatar) delete d.avatar
+      else if (d.avatar?.id !== args.avatar.id) d.avatar = args.avatar
+    })
+  }
+
+  /** Lets everyone in the channel read your profile, later members too */
+  async share(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    channel: DocHandle<ZernoChannel>
+  }): Promise<void> {
+    const { profile, account } = args.workspace.fullDoc()
+    const { group, profiles } = args.channel.fullDoc()
+    if (!profile || profiles?.[account] === profile) return
+    await this.zerno.groups.addDocument({
+      group,
+      id: profile,
+      power: Power.read(),
+    })
+    await args.channel.change((d) => {
+      d.profiles ??= {}
+      d.profiles[account] = profile
+    })
+  }
+
+  /** Writes at most once an hour, every write stays in the history */
+  async markSeen(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    if (!workspace.fullDoc().profile) return
+    const hour = Math.floor(Date.now() / HOUR) * HOUR
+    const profile = await this.mine(workspace)
+    if ((profile.fullDoc().seen ?? 0) >= hour) return
+    await profile.change((d) => (d.seen = hour))
+  }
+
+  async setPrivacy(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    privacy: ZernoPrivacy
+  }): Promise<void> {
+    await args.workspace.change((d) => (d.privacy = { ...args.privacy }))
+    if (args.privacy.seen || !args.workspace.fullDoc().profile) return
+    const profile = await this.mine(args.workspace)
+    if (profile.fullDoc().seen === undefined) return
+    await profile.change((d) => delete d.seen)
+  }
+
+  /**
+   * Moves your online signal once someone no longer shares a channel with you:
+   * they know the old address, and cannot read the new one
+   */
+  async settleAudience(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    groups: string[] /* GroupId */
+  }): Promise<void> {
+    const before = args.workspace.fullDoc().audience ?? {}
+    const now: Record<string, string[]> = {}
+    for (const group of args.groups) {
+      const members: string[] = []
+      for (const member of await this.zerno.groups.members(group)) {
+        members.push(toHex(member.id.toBytes()))
+      }
+      // Not synced yet
+      if (members.length > 0) now[group] = members.sort()
+    }
+
+    const audience = { ...before, ...now }
+    if (JSON.stringify(audience) === JSON.stringify({ ...before })) return
+    const current = new Set(Object.values(audience).flat())
+    const hasLeft = Object.values(before)
+      .flat()
+      .some((id) => !current.has(id))
+    if (hasLeft) await this.moveOnline(args.workspace)
+    await args.workspace.change((d) => {
+      d.audience ??= {}
+      for (const [group, members] of Object.entries(now)) {
+        if (d.audience[group]?.join() === members.join()) continue
+        d.audience[group] = members
+      }
+    })
+  }
+
+  /** Whoever knew the old address stops hearing that you are online */
+  async moveOnline(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    if (!workspace.fullDoc().profile) return
+    const profile = await this.mine(workspace)
+    const address = this.zerno.signals.address()
+    await profile.change((d) => (d.online = address))
+  }
+
+  private async mine(
+    workspace: DocHandle<ZernoWorkspace>
+  ): Promise<DocHandle<ZernoProfile>> {
+    const url = workspace.fullDoc().profile as AutomergeUrl
+    return await this.zerno.documents.find<ZernoProfile>(url)
+  }
+}

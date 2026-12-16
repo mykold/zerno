@@ -66,7 +66,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { fromBase64, useDevices, useDocSelector } from "zerno-react"
 import { toast } from "sonner"
 import { useAppContext } from "@/app-context"
-import type { ZernoDevice } from "@/service"
+import { DEFAULT_PRIVACY, type ZernoDevice, type ZernoPrivacy } from "@/service"
 import { formatDate, shrinkIdentifier } from "@/utilities"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
 import { useInstall } from "@/hooks/use-install"
@@ -74,6 +74,8 @@ import { BuildVersion } from "@/components/build-version"
 import { DatabaseDialog } from "@/components/database/database-dialog"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
 import { InstallItem } from "@/components/install-item"
+import { PrivacySwitches } from "@/components/privacy-switches"
+import { useOnlineDevices } from "@/hooks/use-online"
 import { deviceCode } from "@/lib/device-link"
 import {
   changeSettings,
@@ -108,6 +110,7 @@ interface Form {
   notifications: boolean
   scale: number
   loadLimit: LoadLimit
+  privacy: ZernoPrivacy
 }
 
 interface FormErrors {
@@ -115,8 +118,9 @@ interface FormErrors {
   key?: string
 }
 
-function toForm(settings: Settings): Form {
+function toForm(settings: Settings, privacy: ZernoPrivacy): Form {
   return {
+    privacy,
     endpoints: settings.relay.endpoints,
     key: settings.relay.key,
     keyhiveLogs: settings.keyhiveLogs,
@@ -128,8 +132,16 @@ function toForm(settings: Settings): Form {
   }
 }
 
-function toSettings({ endpoints, key, ...rest }: Form): Settings {
-  return { ...rest, relay: { key, endpoints } }
+function toSettings(form: Form): Settings {
+  return {
+    relay: { key: form.key, endpoints: form.endpoints },
+    keyhiveLogs: form.keyhiveLogs,
+    repoLogs: form.repoLogs,
+    sound: form.sound,
+    notifications: form.notifications,
+    scale: form.scale,
+    loadLimit: form.loadLimit,
+  }
 }
 
 function checkEndpoints(endpoints: string[]): FormErrors["endpoint"] {
@@ -158,7 +170,16 @@ interface DialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-export function SettingsDialog({ open, onOpenChange }: DialogProps) {
+interface SettingsDialogProps extends DialogProps {
+  /** Starts with the privacy section open */
+  showsPrivacy?: boolean
+}
+
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  showsPrivacy,
+}: SettingsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -171,7 +192,10 @@ export function SettingsDialog({ open, onOpenChange }: DialogProps) {
           }
         }}
       >
-        <SettingsForm onSaved={() => onOpenChange(false)} />
+        <SettingsForm
+          onSaved={() => onOpenChange(false)}
+          showsPrivacy={showsPrivacy}
+        />
       </DialogContent>
     </Dialog>
   )
@@ -179,11 +203,23 @@ export function SettingsDialog({ open, onOpenChange }: DialogProps) {
 
 // MARK: SettingsForm
 
-function SettingsForm({ onSaved }: { onSaved: () => void }) {
-  const { account } = useAppContext()
+function SettingsForm({
+  onSaved,
+  showsPrivacy,
+}: {
+  onSaved: () => void
+  showsPrivacy?: boolean
+}) {
+  const { account, workspace, service } = useAppContext()
   const devices = useDevices(account)
   const install = useInstall()
-  const [form, setForm] = useState(() => toForm(settings))
+  const privacy = useDocSelector(workspace, (d) => d.privacy) ?? DEFAULT_PRIVACY
+  const saved = toForm(settings, {
+    online: privacy.online,
+    typing: privacy.typing,
+    seen: privacy.seen,
+  })
+  const [form, setForm] = useState(saved)
   const [errors, setErrors] = useState<FormErrors>({})
 
   let deleteAbout =
@@ -195,10 +231,10 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
     setErrors({})
   }
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(settings))
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
   const willReload = dirty && needsReload(toSettings(form))
 
-  const save = () => {
+  const save = async () => {
     const endpointError = checkEndpoints(form.endpoints)
 
     let keyError: string | undefined
@@ -211,6 +247,16 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
       return
     }
 
+    if (JSON.stringify(form.privacy) !== JSON.stringify(saved.privacy)) {
+      try {
+        await service.profiles.setPrivacy({ workspace, privacy: form.privacy })
+      } catch (e) {
+        toast.error("Could not save privacy", {
+          description: (e as Error).message,
+        })
+        return
+      }
+    }
     changeSettings(toSettings(form))
     onSaved()
   }
@@ -326,6 +372,18 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
             </ItemActions>
           </Item>
 
+          <Section title="Privacy" defaultOpen={showsPrivacy}>
+            <div className="-mx-2 grid">
+              <PrivacySwitches
+                privacy={form.privacy}
+                onChange={(privacy) => update({ privacy })}
+              />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              For all your devices. The relay still knows when one is connected.
+            </p>
+          </Section>
+
           <RelaySection form={form} errors={errors} onChange={update} />
 
           <Section title="Developer">
@@ -423,12 +481,19 @@ function SettingsForm({ onSaved }: { onSaved: () => void }) {
 interface SectionProps {
   title: string
   value?: React.ReactNode
+  defaultOpen?: boolean
   forceOpen?: boolean
   children: React.ReactNode
 }
 
-function Section({ title, value, forceOpen = false, children }: SectionProps) {
-  const [open, setOpen] = useState(false)
+function Section({
+  title,
+  value,
+  defaultOpen = false,
+  forceOpen = false,
+  children,
+}: SectionProps) {
+  const [open, setOpen] = useState(defaultOpen)
 
   return (
     <Collapsible
@@ -470,7 +535,7 @@ interface RelaySectionProps {
 
 function RelaySection({ form, errors, onChange }: RelaySectionProps) {
   const connected = useRelayConnected()
-  const defaults = toForm(defaultSettings)
+  const defaults = defaultSettings.relay
 
   let isDefault = form.key === defaults.key
   if (JSON.stringify(form.endpoints) !== JSON.stringify(defaults.endpoints)) {
@@ -688,6 +753,7 @@ function Devices() {
   const { workspace, account, service } = useAppContext()
   const devices = useDevices(account)
   const records = useDocSelector(workspace, (d) => d.devices)
+  const online = useOnlineDevices()
   const [me] = useState(() => service.zerno.identity.id("string"))
   const [code, setCode] = useState("")
   const [isLinking, setIsLinking] = useState(false)
@@ -791,7 +857,9 @@ function Devices() {
                     </span>
                     {record && (
                       <span className="truncate text-xs text-muted-foreground">
-                        Added {formatDate(record.added)}
+                        {online.has(id) && "Online, added "}
+                        {!online.has(id) && "Added "}
+                        {formatDate(record.added)}
                       </span>
                     )}
                   </span>

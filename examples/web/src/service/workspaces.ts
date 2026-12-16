@@ -4,6 +4,12 @@ import type { Account, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import { DraftService, type ZernoDraft } from "./drafts.js"
+import {
+  DEFAULT_PRIVACY,
+  type ProfileService,
+  type ZernoAvatar,
+  type ZernoPrivacy,
+} from "./profiles.js"
 import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
 const RECENT_EMOJI_MAX = 16
@@ -19,6 +25,10 @@ export interface ZernoWorkspace {
   recentEmoji: string[]
   // Links of invites this account created that nobody has used yet
   invites?: Record<string /* Invite identity */, string /* link */>
+  profile?: AutomergeUrl /* ZernoProfile */
+  privacy?: ZernoPrivacy
+  // Who can know where your devices signal that they are online
+  audience?: Record<string /* GroupId */, string[] /* Account ids */>
 }
 
 export interface ZernoDevice {
@@ -35,10 +45,12 @@ export interface ZernoContact {
 
 export class WorkspaceService {
   private readonly zerno: Zerno
+  private readonly profiles: ProfileService
   public readonly drafts = new DraftService()
 
-  constructor(zerno: Zerno) {
+  constructor(zerno: Zerno, profiles: ProfileService) {
     this.zerno = zerno
+    this.profiles = profiles
   }
 
   async openChannel(args: {
@@ -89,8 +101,17 @@ export class WorkspaceService {
     })
   }
 
-  async create(): Promise<DocHandle<ZernoWorkspace>> {
+  async create(args: {
+    privacy: ZernoPrivacy
+    name?: string
+    avatar?: ZernoAvatar
+  }): Promise<DocHandle<ZernoWorkspace>> {
     const account = await this.zerno.accounts.create()
+    const profile = await this.profiles.create({
+      account: accountId(account),
+      name: args.name,
+      avatar: args.avatar,
+    })
     const workspace = await this.zerno.documents.create<ZernoWorkspace>({
       account: accountId(account),
       channels: [],
@@ -99,6 +120,8 @@ export class WorkspaceService {
       lastRead: {},
       drafts: {},
       recentEmoji: [],
+      profile: profile.url,
+      privacy: args.privacy,
     })
     await this.zerno.power.grant({
       id: workspace.url,
@@ -106,6 +129,17 @@ export class WorkspaceService {
       power: Power.edit(),
     })
     return workspace
+  }
+
+  /** For an account made before there were profiles */
+  async addDefaults(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    const profile = await this.profiles.create({
+      account: workspace.fullDoc().account,
+    })
+    await workspace.change((d) => {
+      d.profile = profile.url
+      d.privacy ??= { ...DEFAULT_PRIVACY }
+    })
   }
 
   async findLinked(
@@ -150,6 +184,7 @@ export class WorkspaceService {
     const account = await this.zerno.accounts.find(args.workspace.fullDoc().account)
     await this.zerno.accounts.unlink({ account, device: args.device })
     await args.workspace.change((d) => delete d.devices[args.device])
+    await this.profiles.moveOnline(args.workspace)
   }
 
   rememberDevice(args: {
@@ -215,6 +250,7 @@ export class WorkspaceService {
       group,
       owner,
       messages: {},
+      typing: this.zerno.signals.address(),
     })
     await this.zerno.groups.addDocument({
       group,
@@ -273,6 +309,8 @@ export class WorkspaceService {
       group: args.channel.fullDoc().group,
       member: args.member,
     })
+    const typing = this.zerno.signals.address()
+    await args.channel.change((d) => (d.typing = typing))
   }
 
   /** A grant never lowers a power, so the member is revoked and granted again */

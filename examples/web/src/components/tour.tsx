@@ -64,6 +64,11 @@ const MORE: Step[] = [
   },
   {
     target: "account",
+    title: "Profile and privacy",
+    text: "Set your name and photo in Profile. In Settings, choose whether others see when you are online, typing or were last here.",
+  },
+  {
+    target: "account",
     title: "Your devices",
     text: "On a new device choose Link to an account, then scan its code from Devices. Each device reads and writes as you.",
   },

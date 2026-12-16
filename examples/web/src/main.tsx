@@ -33,6 +33,7 @@ import {
   ChannelService,
   DatabaseService,
   FileService,
+  ProfileService,
   WorkspaceService,
 } from "./service"
 import { ZernoProvider, useDocSelector } from "zerno-react"
@@ -46,13 +47,21 @@ import {
 import { Button } from "@/components/ui/button"
 import { AppRouter } from "./app-router.tsx"
 import { AppSkeleton } from "@/components/app-skeleton.tsx"
-import { Onboarding, OnboardingSkeleton } from "@/components/onboarding.tsx"
+import {
+  Onboarding,
+  OnboardingSkeleton,
+  type AccountSetup,
+} from "@/components/onboarding.tsx"
+import { AccountDefaults } from "@/components/account-defaults.tsx"
 import { ErrorBoundary } from "@/components/error-boundary.tsx"
 import { ErrorScreen } from "@/components/error-screen.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { Tour } from "@/components/tour.tsx"
 import { useSettleInvites } from "@/hooks/use-settle-invites"
+import { OnlineProvider } from "@/hooks/use-online"
+import { ProfilesProvider } from "@/hooks/use-profiles"
+import { useShareProfile } from "@/hooks/use-share-profile"
 import { useJoinNotifications } from "@/hooks/use-join-notifications"
 import {
   canNotify,
@@ -126,8 +135,10 @@ export function AppProvider({
     [storageKey]
   )
 
-  const createAccount = async () => {
-    const handle = await service.workspaces.create()
+  const [hasSkipped, setHasSkipped] = useState(false)
+  const createAccount = async (setup: AccountSetup) => {
+    const handle = await service.workspaces.create(setup)
+    setHasSkipped(setup.hasSkipped ?? false)
     openWorkspace(handle.url)
   }
 
@@ -142,18 +153,24 @@ export function AppProvider({
   }
   return (
     <AppContextProvider workspaceUrl={workspaceUrl} service={service}>
-      {children}
-      <LinkDeviceDialog />
-      <JoinChannelDialog />
-      <InviteSettler />
-      <Tour />
-      {settings.notifications && canNotify && <MessageNotifications />}
+      <ProfilesProvider>
+        <OnlineProvider>
+          {children}
+          <LinkDeviceDialog />
+          <JoinChannelDialog />
+          <Background />
+          <AccountDefaults hasSkipped={hasSkipped} />
+          <Tour />
+          {settings.notifications && canNotify && <MessageNotifications />}
+        </OnlineProvider>
+      </ProfilesProvider>
     </AppContextProvider>
   )
 }
 
-function InviteSettler() {
+function Background() {
   useSettleInvites()
+  useShareProfile()
   useJoinNotifications()
   return null
 }
@@ -256,11 +273,19 @@ async function main() {
 
   const zerno = new Zerno({ repo, backend })
 
-  const workspaces = new WorkspaceService(zerno)
+  const profiles = new ProfileService(zerno)
+  const workspaces = new WorkspaceService(zerno, profiles)
   const files = new FileService(zerno, relays, storage)
   const channels = new ChannelService(zerno, files)
   const database = new DatabaseService(zerno, storage)
-  const service = new Service(zerno, workspaces, channels, database, relays)
+  const service = new Service(
+    zerno,
+    profiles,
+    workspaces,
+    channels,
+    database,
+    relays
+  )
 
   root.render(
     <StrictMode>

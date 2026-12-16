@@ -1,139 +1,116 @@
 import { useEffect, useRef, useState } from "react"
-import { usePresence } from "@automerge/react/slim"
-import type { DocHandle } from "zerno-react"
+import {
+  isSignalAddress,
+  useDocSelector,
+  useZerno,
+  type DocHandle,
+} from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useDeviceOwners } from "@/hooks/use-profiles"
+import { DEFAULT_PRIVACY, type ZernoChannel } from "@/service"
 
-const TYPING_IDLE_MS = 3000
+const IDLE_MS = 3000
+// While typing it is said again this often, and forgotten without it
+const REPEAT_MS = 3000
+const GONE_MS = 8000
 
-// Partial updates can reach a peer before the snapshot, so the identifier
-// travels in the only field there is
-type TypingState = { typing: string | null /* Identifier */ }
+const TYPING = Uint8Array.of(1)
+const IDLE = Uint8Array.of(0)
 
 /**
- * Broadcasts whether `draft` is being typed and returns who else is typing
+ * Tells the channel while `draft` is being typed, unless you turned it off,
+ * and returns who else is typing. Nothing is sent while the draft is idle.
  *
  * @example
  * const [draft, setDraft] = useState("")
- * // Sends: typing while `draft` changes, idle after 3s or once it is cleared
  * const typers = useTyping(channelHandle, draft.trim())
- *
- * return (
- *   <>
- *     {typers.length > 0 && <p>{typers.join(", ")} typing...</p>}
- *     <textarea value={draft} onChange={(e) => setDraft(e.target.value)} />
- *   </>
- * )
  */
-export function useTyping(handle: DocHandle<unknown>, draft: string) {
-  const { account: myId } = useAppContext()
+export function useTyping(
+  handle: DocHandle<ZernoChannel>,
+  draft: string
+): string[] {
+  const zerno = useZerno()
+  const { workspace } = useAppContext()
+  const address = useDocSelector(handle, (d) => d.typing)
+  const isShown = useDocSelector(
+    workspace,
+    (d) => (d.privacy ?? DEFAULT_PRIVACY).typing
+  )
+  const [isTyping, setIsTyping] = useState(false)
 
-  const { peerStates, update } = usePresence<TypingState>({
-    handle,
-    initialState: { typing: null },
-  })
-
-  // `update` broadcasts on every call, so only send changes
-  const sentRef = useRef(false)
+  // The draft a channel opens with was typed earlier
+  const lastRef = useRef(draft)
   useEffect(() => {
-    const send = (typing: boolean) => {
-      if (sentRef.current === typing) return
-      sentRef.current = typing
-      update("typing", typing ? myId : null)
-    }
-
-    send(draft !== "")
-    if (!draft) return
-
-    const idle = setTimeout(() => send(false), TYPING_IDLE_MS)
+    if (lastRef.current === draft) return
+    lastRef.current = draft
+    setIsTyping(draft !== "")
+    const idle = setTimeout(() => setIsTyping(false), IDLE_MS)
     return () => clearTimeout(idle)
-  }, [draft, update])
+  }, [draft])
 
-  // A heartbeat from a peer whose snapshot has not arrived yet adds it
-  // without any state, and older clients send `typing: true`
-  const typers = Object.values(peerStates.value)
-    .map((peer) => peer.value?.typing)
-    .filter((id): id is string => typeof id === "string" && id !== myId)
+  useEffect(() => {
+    if (!isTyping || !isShown) return
+    if (!isSignalAddress(address)) {
+      // A channel made before there was an address
+      const typing = zerno.signals.address()
+      handle.change((d) => (d.typing = typing)).catch(console.error)
+      return
+    }
+    const channel = zerno.signals.open(address)
+    const send = (bytes: Uint8Array) => channel.send(bytes).catch(console.warn)
+    send(TYPING)
+    const repeat = setInterval(() => send(TYPING), REPEAT_MS)
+    return () => {
+      clearInterval(repeat)
+      send(IDLE).finally(() => channel.close())
+    }
+  }, [zerno, handle, address, isTyping, isShown])
 
-  return [...new Set(typers)]
+  return useTypers(handle)
 }
 
-// automerge-repo's Presence wire format, not exported by the package
-const PRESENCE = "__presence"
-// Presence's peer TTL: a peer that sent nothing for this long is gone
-const PEER_TTL_MS = 45_000
-
-type PresenceMessage =
-  | { type: "heartbeat" | "goodbye" }
-  | { type: "update"; channel: string; value: unknown }
-  | { type: "snapshot"; state: { typing?: unknown } }
-
-/**
- * Who is typing in `handle`, without joining its presence: no heartbeats are
- * sent, so it costs nothing on a channel nobody has open
- */
-export function useTypers(handle: DocHandle<unknown> | undefined) {
-  const { account: myId } = useAppContext()
-  const [typing, setTyping] = useState<string[]>([])
+/** Who is typing in the channel now */
+export function useTypers(handle: DocHandle<ZernoChannel> | undefined) {
+  const zerno = useZerno()
+  const { account } = useAppContext()
+  const owners = useDeviceOwners()
+  const address = useDocSelector(handle, (d) => d.typing)
+  const [devices, setDevices] = useState<string[]>([])
 
   useEffect(() => {
-    if (!handle) return
-    const typers = new Map<string, string>()
+    if (!isSignalAddress(address)) return
     const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
-    const set = (sender: string, id: string | null) => {
-      clearTimeout(timers.get(sender))
-      if (id) {
-        typers.set(sender, id)
-        timers.set(
-          sender,
-          setTimeout(() => set(sender, null), PEER_TTL_MS)
-        )
-      } else if (!typers.delete(sender)) {
+    const stop = (device: string) => {
+      clearTimeout(timers.get(device))
+      if (timers.delete(device)) setDevices([...timers.keys()])
+    }
+    const channel = zerno.signals.open(address, ({ sender, bytes }) => {
+      if (bytes[0] !== TYPING[0]) {
+        stop(sender)
         return
       }
-      setTyping([...new Set(typers.values())])
-    }
+      const isNew = !timers.has(sender)
+      clearTimeout(timers.get(sender))
+      timers.set(
+        sender,
+        setTimeout(() => stop(sender), GONE_MS)
+      )
+      if (isNew) setDevices([...timers.keys()])
+    })
 
-    const onMessage = ({
-      senderId,
-      message,
-    }: {
-      senderId: string
-      message: unknown
-    }) => {
-      if (typeof message !== "object" || message === null) return
-      const presence = (message as Record<string, PresenceMessage>)[PRESENCE]
-      if (!presence) return
-      switch (presence.type) {
-        case "goodbye":
-          set(senderId, null)
-          break
-        case "heartbeat":
-          if (typers.has(senderId)) set(senderId, typers.get(senderId)!)
-          break
-        case "update":
-          if (presence.channel !== "typing") break
-          set(
-            senderId,
-            typeof presence.value === "string" ? presence.value : null
-          )
-          break
-        case "snapshot": {
-          const id = presence.state?.typing
-          set(senderId, typeof id === "string" ? id : null)
-          break
-        }
-      }
-    }
-
-    handle.on("ephemeral-message", onMessage)
     return () => {
-      handle.off("ephemeral-message", onMessage)
-      timers.forEach(clearTimeout)
-      setTyping([])
+      channel.close().catch(console.warn)
+      for (const timer of timers.values()) clearTimeout(timer)
+      setDevices([])
     }
-  }, [handle])
+  }, [zerno, address])
 
-  return typing.filter((id) => id !== myId)
+  const typers = new Set<string>()
+  for (const device of devices) {
+    const owner = owners.get(device)
+    if (owner && owner !== account) typers.add(owner)
+  }
+  return [...typers]
 }

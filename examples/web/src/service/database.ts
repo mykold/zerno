@@ -11,6 +11,7 @@ import { fromHex, toHex, type DocHandle, type Zerno } from "zerno-core"
 import type { ZernoChannel } from "./channels.js"
 import type { ZernoFile } from "./files.js"
 import type { ZernoMessageList } from "./messages.js"
+import type { ZernoProfile } from "./profiles.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
 // Keys look like `subduction/trees/<document>/<commits|fragments>/<part>/<head>`
@@ -45,6 +46,7 @@ export type DatabaseEntry = EntryBase &
     | { kind: "files"; url: AutomergeUrl; files: ZernoFile[] }
     | { kind: "channel"; url: AutomergeUrl }
     | { kind: "workspace"; url: AutomergeUrl }
+    | { kind: "profile"; url: AutomergeUrl; account: string }
     | { kind: "unknown"; url: AutomergeUrl }
     | { kind: "access"; name: string }
   )
@@ -136,6 +138,10 @@ export class DatabaseService {
     }
 
     const groups: DatabaseGroup[] = []
+    const profiles = await this.readProfiles(workspace, documents)
+    if (profiles.length > 0) {
+      groups.push(toGroup("profiles", "Profiles", profiles))
+    }
     for (const url of workspace.fullDoc().channels) {
       const group = await this.readChannel(url, documents)
       if (group) groups.push(group)
@@ -188,6 +194,38 @@ export class DatabaseService {
       changes: Automerge.stats(doc).numChanges,
       decryptedSize: Automerge.save(doc).length,
     }
+  }
+
+  private async readProfiles(
+    workspace: DocHandle<ZernoWorkspace>,
+    documents: Map<string, StoredSize>
+  ): Promise<DatabaseEntry[]> {
+    const { account, profile, channels } = workspace.fullDoc()
+    const owners = new Map<AutomergeUrl, string /* Account id */>()
+    if (profile) owners.set(profile, account)
+    for (const url of channels) {
+      if (!documents.has(documentKey(url))) continue
+      const channel = await this.find<ZernoChannel>(url)
+      for (const [id, url] of Object.entries(channel?.profiles ?? {})) {
+        owners.set(url, id)
+      }
+    }
+
+    const entries: DatabaseEntry[] = []
+    for (const [url, account] of owners) {
+      const size = this.take(url, documents)
+      if (!size) continue
+      const doc = await this.find<ZernoProfile>(url)
+      entries.push({
+        ...size,
+        used: doc ? contentSize(doc) : 0,
+        id: url,
+        kind: "profile",
+        url,
+        account,
+      })
+    }
+    return entries
   }
 
   private async readChannel(

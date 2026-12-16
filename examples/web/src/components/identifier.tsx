@@ -6,12 +6,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import {
+  IdentityAvatar,
+  type IdentityAvatarProps,
+} from "@/components/identity-avatar"
 import { Profile } from "@/components/profile"
 import { EmojiText } from "@/components/emoji"
-import { useContact } from "@/hooks/use-contact"
+import { useNames } from "@/hooks/use-profiles"
 import { cn } from "cn"
-import { shrinkIdentifier } from "@/utilities"
 
 export interface IdentifierProps {
   id: string
@@ -44,9 +46,9 @@ export function Identifier({ id, className, style }: IdentifierProps) {
   )
 }
 
-export function IdentifierAvatar({ id, className }: IdentifierProps) {
+export function IdentifierAvatar(props: IdentityAvatarProps) {
   return (
-    <ProfileDialog id={id}>
+    <ProfileDialog id={props.id}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -54,7 +56,7 @@ export function IdentifierAvatar({ id, className }: IdentifierProps) {
           aria-hidden
           className="shrink-0 cursor-pointer self-start rounded-full"
         >
-          <IdentityAvatar id={id} className={className} />
+          <IdentityAvatar {...props} />
         </button>
       </DialogTrigger>
     </ProfileDialog>
@@ -78,10 +80,10 @@ function ProfileDialog({
   )
 }
 
-/** The name you gave `id`, or its short form */
+/** See {@link useNames} */
 export function ContactLabel({ id }: { id: string }) {
-  const contact = useContact(id)
-  return <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
+  const nameOf = useNames()
+  return <EmojiText text={nameOf(id)} />
 }
 
 export function FullIdentifier({ id }: { id: string }) {

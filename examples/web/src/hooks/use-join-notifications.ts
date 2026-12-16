@@ -1,11 +1,11 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "zerno-core"
 import { useDocSelector, useZerno } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useNames } from "@/hooks/use-profiles"
 import type { ZernoChannel } from "@/service"
-import { shrinkIdentifier } from "@/utilities"
 
 function joinedThrough(channel: ZernoChannel, creator: string): Set<string> {
   const ids = new Set<string>()
@@ -24,6 +24,11 @@ export function useJoinNotifications() {
   const { workspace, account } = useAppContext()
   // A string, so typing a draft does not watch the channels again
   const urls = useDocSelector(workspace, (d) => d.channels.join(" "))
+  const nameOf = useNames()
+  const nameOfRef = useRef(nameOf)
+  useEffect(() => {
+    nameOfRef.current = nameOf
+  }, [nameOf])
 
   useEffect(() => {
     let isMounted = true
@@ -41,9 +46,7 @@ export function useJoinNotifications() {
             for (const id of joined) {
               if (seen.has(id)) continue
               const member = doc.invites![id]!.joined!
-              const contact = workspace.fullDoc().contacts[member]
-              const name = contact?.name ?? shrinkIdentifier(member)
-              notify(`${name} joined #${doc.name}`)
+              notify(`${nameOfRef.current(member)} joined #${doc.name}`)
             }
             seen = joined
           }

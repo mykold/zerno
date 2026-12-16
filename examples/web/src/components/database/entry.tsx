@@ -1,4 +1,5 @@
 import {
+  CircleUserRoundIcon,
   FileIcon,
   FileQuestionMarkIcon,
   HashIcon,
@@ -19,6 +20,7 @@ const ICONS: Record<DatabaseEntry["kind"], LucideIcon> = {
   files: FileIcon,
   channel: HashIcon,
   workspace: UserIcon,
+  profile: CircleUserRoundIcon,
   access: KeyRoundIcon,
   unknown: FileQuestionMarkIcon,
 }
@@ -45,6 +47,12 @@ export function EntryName({ entry }: { entry: DatabaseEntry }) {
     }
     case "channel":
       return "Channel details"
+    case "profile":
+      return (
+        <>
+          Profile of <ContactLabel id={entry.account} />
+        </>
+      )
     case "workspace":
       return "Your channels, contacts and drafts"
     case "unknown":

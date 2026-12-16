@@ -116,7 +116,7 @@ function LoadedChannel({
   const { workspace } = useAppContext()
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const unread = useUnread(url, channel)
-  const typers = useTypers(useDocHandle(url))
+  const typers = useTypers(useDocHandle<ZernoChannel>(url))
   const hasDraft = useDocSelector(workspace, (d) =>
     Boolean(d.drafts?.[url]?.content.trim())
   )

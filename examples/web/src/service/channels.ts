@@ -19,6 +19,9 @@ export interface ZernoChannel {
     string /* Device Identifier */,
     AutomergeUrl /* ZernoFileList */
   >
+  profiles?: Record<string /* Account id */, AutomergeUrl /* ZernoProfile */>
+  // Replaced when someone is removed, so they stop hearing it
+  typing?: string /* Signal address */
 }
 
 // Every member sees this, so the link itself is only in the creator's workspace
