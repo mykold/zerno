@@ -11,7 +11,9 @@ import {
   ChannelMessageListSkeleton,
 } from "@/components/chat/list"
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
+import { SelectionBar } from "@/components/channel/selection-bar"
 import { MessageEditingProvider } from "@/hooks/use-message-editing"
+import { MessageSelectionProvider } from "@/hooks/use-message-selection"
 import type { ZernoChannel } from "@/service"
 import {
   Empty,
@@ -153,13 +155,17 @@ export function App() {
             key={selectedChannelUrl}
             channelUrl={selectedChannelUrl}
           >
-            <ChannelMessageList
-              selectedChannelUrl={selectedChannelUrl}
-              selectedChannel={selectedChannel}
-            />
-            <Suspense fallback={<ChannelInputSkeleton />}>
-              <ChannelInput selectedChannelUrl={selectedChannelUrl} />
-            </Suspense>
+            <MessageSelectionProvider>
+              <ChannelMessageList
+                selectedChannelUrl={selectedChannelUrl}
+                selectedChannel={selectedChannel}
+              />
+              <SelectionBar>
+                <Suspense fallback={<ChannelInputSkeleton />}>
+                  <ChannelInput selectedChannelUrl={selectedChannelUrl} />
+                </Suspense>
+              </SelectionBar>
+            </MessageSelectionProvider>
           </MessageEditingProvider>
         </div>
       )}
