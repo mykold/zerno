@@ -31,6 +31,7 @@ import { Toaster } from "@/components/ui/sonner.tsx"
 import {
   Service,
   ChannelService,
+  DatabaseService,
   FileService,
   WorkspaceService,
 } from "./service"
@@ -89,14 +90,15 @@ async function createKeyhiveRepo() {
   const relays = settings.relay.endpoints.map(
     (url) => new WebSocketNetworkAdapter(url)
   )
+  const storage = new IndexedDBStorageAdapter({ database: STORAGE_KEY })
   const backend = await KeyhiveBackend.load({
-    storage: new IndexedDBStorageAdapter({ database: STORAGE_KEY }),
+    storage,
     network: relays,
     relays: [fromBase64(settings.relay.key)],
   })
   const repo = new Repo({ backend })
 
-  return { backend, repo, relays }
+  return { backend, repo, relays, storage }
 }
 
 export interface AppProviderProps {
@@ -247,13 +249,14 @@ async function main() {
     )
     throw e
   }
-  const { backend, repo, relays } = created
+  const { backend, repo, relays, storage } = created
 
   const zerno = new Zerno({ repo, backend })
 
   const workspaces = new WorkspaceService(zerno)
   const channels = new ChannelService(zerno, new FileService(zerno, relays))
-  const service = new Service(zerno, workspaces, channels, relays)
+  const database = new DatabaseService(zerno, storage)
+  const service = new Service(zerno, workspaces, channels, database, relays)
 
   root.render(
     <StrictMode>

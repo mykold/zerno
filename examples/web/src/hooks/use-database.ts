@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { toast } from "sonner"
+
+import { useAppContext } from "@/app-context"
+import type { DatabaseGroup, OpenedDocument } from "@/service"
+
+/** What is stored on this device, `undefined` until it is read */
+export function useDatabase() {
+  const { workspace, service } = useAppContext()
+  const [groups, setGroups] = useState<DatabaseGroup[]>()
+  const [isReading, setIsReading] = useState(true)
+
+  const [reads, setReads] = useState(0)
+
+  useEffect(() => {
+    service.database
+      .read(workspace)
+      .then(setGroups, (e: Error) =>
+        toast.error("Could not read the database", { description: e.message })
+      )
+      .finally(() => setIsReading(false))
+  }, [service, workspace, reads])
+
+  const refresh = () => {
+    setIsReading(true)
+    setReads(reads + 1)
+  }
+  return { groups, isReading, refresh }
+}
+
+/** `undefined` while it opens, `null` when this device cannot read it */
+export function useOpenedDocument(
+  url: AutomergeUrl
+): OpenedDocument | null | undefined {
+  const { service } = useAppContext()
+  const [document, setDocument] = useState<OpenedDocument | null>()
+
+  useEffect(() => {
+    let isMounted = true
+    service.database.open(url).then((document) => {
+      if (isMounted) setDocument(document ?? null)
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [service, url])
+
+  return document
+}
