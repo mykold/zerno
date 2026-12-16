@@ -89,14 +89,15 @@ async function createKeyhiveRepo() {
   const relays = settings.relay.endpoints.map(
     (url) => new WebSocketNetworkAdapter(url)
   )
+  const storage = new IndexedDBStorageAdapter({ database: STORAGE_KEY })
   const backend = await KeyhiveBackend.load({
-    storage: new IndexedDBStorageAdapter({ database: STORAGE_KEY }),
+    storage,
     network: relays,
     relays: [fromBase64(settings.relay.key)],
   })
   const repo = new Repo({ backend })
 
-  return { backend, repo, relays }
+  return { backend, repo, relays, storage }
 }
 
 export interface AppProviderProps {
@@ -224,7 +225,10 @@ async function main() {
   try {
     created = await createKeyhiveRepo()
   } catch (e) {
-    const resetRelay = () => changeSettings({ relay: defaultSettings.relay })
+    const resetRelay = () => {
+      changeSettings({ relay: defaultSettings.relay })
+      location.reload()
+    }
     root.render(
       <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
         <ErrorScreen
@@ -247,12 +251,13 @@ async function main() {
     )
     throw e
   }
-  const { backend, repo, relays } = created
+  const { backend, repo, relays, storage } = created
 
   const zerno = new Zerno({ repo, backend })
 
   const workspaces = new WorkspaceService(zerno)
-  const channels = new ChannelService(zerno, new FileService(zerno, relays))
+  const files = new FileService(zerno, relays, storage)
+  const channels = new ChannelService(zerno, files)
   const service = new Service(zerno, workspaces, channels, relays)
 
   root.render(

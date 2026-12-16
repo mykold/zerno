@@ -1,9 +1,16 @@
 import { useMemo, useState } from "react"
-import { ImageOffIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  CloudOffIcon,
+  ImageOffIcon,
+  LoaderCircleIcon,
+} from "lucide-react"
 
 import type { ZernoPhotoFile } from "@/service"
-import { useFileChunks } from "@/hooks/use-file-chunks"
+import { useFile } from "@/hooks/use-file"
+import { useRelayOffline } from "@/hooks/use-relay-connected"
 import { fileUrl } from "@/lib/file-url"
+import { formatSize } from "@/utilities"
 import { cn } from "cn"
 
 export interface PhotoProps {
@@ -15,7 +22,7 @@ export interface PhotoProps {
 /** Fills its parent: a blurred preview first, then the photo over it */
 export function Photo({ file, fit, className }: PhotoProps) {
   const { id, type, name, photo } = file
-  const chunks = useFileChunks(file)
+  const [state] = useFile(file)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isBroken, setIsBroken] = useState(false)
   const preview = useMemo(
@@ -33,9 +40,16 @@ export function Photo({ file, fit, className }: PhotoProps) {
       {isBroken && (
         <ImageOffIcon className="absolute inset-0 m-auto size-6 text-white drop-shadow" />
       )}
-      {chunks && !isBroken && (
+      {state.status === "waiting" && (
+        <PhotoStatus>
+          <ArrowDownIcon className="size-3.5" />
+          {formatSize(file.size)}
+        </PhotoStatus>
+      )}
+      {state.status === "loading" && <LoadingStatus />}
+      {state.status === "loaded" && !isBroken && (
         <img
-          src={fileUrl(id, chunks, type)}
+          src={fileUrl(id, state.chunks, type)}
           alt={name}
           draggable={false}
           onLoad={() => setIsLoaded(true)}
@@ -49,5 +63,44 @@ export function Photo({ file, fit, className }: PhotoProps) {
         />
       )}
     </>
+  )
+}
+
+function LoadingStatus() {
+  const isOffline = useRelayOffline()
+  if (isOffline) {
+    return (
+      <PhotoStatus>
+        <CloudOffIcon className="size-3.5" />
+        Offline
+      </PhotoStatus>
+    )
+  }
+  return (
+    <PhotoStatus className="delay-700">
+      <LoaderCircleIcon className="size-3.5 animate-spin" />
+      Loading
+    </PhotoStatus>
+  )
+}
+
+interface PhotoStatusProps {
+  className?: string
+  children: React.ReactNode
+}
+
+function PhotoStatus({ className, children }: PhotoStatusProps) {
+  return (
+    <span className="absolute inset-0 grid place-items-center">
+      <span
+        // Late, so a photo that shows up at once does not flash it
+        className={cn(
+          "flex animate-in items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-xs font-medium text-white tabular-nums delay-200 fill-mode-backwards fade-in",
+          className
+        )}
+      >
+        {children}
+      </span>
+    </span>
   )
 }

@@ -1,6 +1,11 @@
-import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
+import {
+  parseAutomergeUrl,
+  type AutomergeUrl,
+  type DocHandle,
+} from "@automerge/automerge-repo"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
-import { Power, type Zerno } from "zerno-core"
+import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
+import { Power, toHex, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 
@@ -92,10 +97,45 @@ export function fileChunks(
 export class FileService {
   private readonly zerno: Zerno
   private readonly relays: WebSocketNetworkAdapter[]
+  private readonly storage: IndexedDBStorageAdapter
 
-  constructor(zerno: Zerno, relays: WebSocketNetworkAdapter[]) {
+  // Opening a list brings all of it from the relay, so only these are opened
+  private readonly requested = new Set<AutomergeUrl /* ZernoFileList */>()
+  private readonly listeners = new Set<() => void>()
+
+  constructor(
+    zerno: Zerno,
+    relays: WebSocketNetworkAdapter[],
+    storage: IndexedDBStorageAdapter
+  ) {
     this.zerno = zerno
     this.relays = relays
+    this.storage = storage
+  }
+
+  /** Lets the file load, with the others in its list */
+  request(file: ZernoFile) {
+    if (this.requested.has(file.list)) return
+    this.requested.add(file.list)
+    for (const listener of this.listeners) listener()
+  }
+
+  isRequested(file: ZernoFile): boolean {
+    return this.requested.has(file.list)
+  }
+
+  onRequest(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** Whether the file is stored here. Asks the disk only, never the relay */
+  async isOnDevice(file: ZernoFile): Promise<boolean> {
+    const list = toHex(parseAutomergeUrl(file.list).binaryDocumentId)
+    const records = await this.storage.loadPrefix(`subduction/trees/${list}/`)
+    let stored = 0
+    for (const [, bytes] of records) stored += bytes.length
+    return stored >= file.size
   }
 
   /** Stores the file, resolves once the relay has it or while offline */
@@ -121,11 +161,14 @@ export class FileService {
       args.onProgress(chunk.length)
     }
 
-    return { ...about, list: list.url, size: bytes.length }
+    const file = { ...about, list: list.url, size: bytes.length }
+    this.request(file)
+    return file
   }
 
   /** The chunks of the file, waits until all of them reach this device */
   async load(file: ZernoFile): Promise<Uint8Array[]> {
+    this.request(file)
     const list = await this.zerno.documents.find<ZernoFileList>(file.list)
     return await new Promise((resolve) => {
       const check = () => {
