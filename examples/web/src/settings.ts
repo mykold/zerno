@@ -1,8 +1,13 @@
 import type { KeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
 
+import { detectDevice } from "./lib/device.ts"
 import { RELAY } from "./sync-server.ts"
 
 const SETTINGS_KEY = "zerno-web.settings"
+
+/** The choices in the settings, in MB */
+export const LOAD_LIMITS = [1, 5, 10] as const
+export type LoadLimit = (typeof LOAD_LIMITS)[number]
 
 export interface Relay {
   key: string /* base64 verifying key */
@@ -17,6 +22,8 @@ export interface Settings {
   notifications: boolean
   /** Percent of the browser's font size; every size in the app follows it */
   scale: number
+  /** Larger files wait for a tap */
+  loadLimit: LoadLimit
 }
 
 export const defaultSettings: Settings = {
@@ -26,6 +33,8 @@ export const defaultSettings: Settings = {
   sound: true,
   notifications: false,
   scale: 100,
+  // A phone is often on mobile data
+  loadLimit: detectDevice().kind === "phone" ? 1 : 10,
 }
 
 let loaded = defaultSettings
@@ -36,14 +45,12 @@ try {
   loadError = new Error(`Saved settings are broken: ${(e as Error).message}`)
 }
 
-export const settings = loaded
+export let settings = loaded
 export const settingsError = loadError
 
 // Only values that differ from the defaults are stored, so a new default
 // reaches everyone who has not changed that setting
-export function changeSettings(changes: Partial<Settings>) {
-  const next = { ...settings, ...changes }
-
+function storeSettings(next: Settings) {
   const stored: Record<string, unknown> = {}
   for (const key of Object.keys(next) as (keyof Settings)[]) {
     const value = JSON.stringify(next[key])
@@ -54,7 +61,38 @@ export function changeSettings(changes: Partial<Settings>) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(stored))
   // automerge-repo logs through `debug`, which reads it from here
   localStorage.setItem("debug", next.repoLogs)
-  location.reload()
+}
+
+// Read each time they are used, the rest only when the app starts
+const LIVE_SETTINGS: (keyof Settings)[] = ["sound", "loadLimit"]
+
+export function needsReload(changes: Partial<Settings>): boolean {
+  for (const key of Object.keys(changes) as (keyof Settings)[]) {
+    if (LIVE_SETTINGS.includes(key)) continue
+    if (JSON.stringify(changes[key]) !== JSON.stringify(settings[key])) {
+      return true
+    }
+  }
+  return false
+}
+
+const listeners = new Set<() => void>()
+
+/** Reloads the page only if the changes need it */
+export function changeSettings(changes: Partial<Settings>) {
+  const next = { ...settings, ...changes }
+  storeSettings(next)
+  if (needsReload(changes)) {
+    location.reload()
+    return
+  }
+  settings = next
+  for (const listener of listeners) listener()
+}
+
+export function onSettingsChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }
 
 export function resetSettings() {
