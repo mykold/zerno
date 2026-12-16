@@ -33,11 +33,14 @@ import { useMessagePages } from "@/hooks/use-message-pages"
 import { useReactions } from "@/hooks/use-reactions"
 import { useNewMessageSound } from "@/hooks/use-message-sound"
 import { useNewMessageTitle } from "@/hooks/use-new-message-title"
+import { useCopyMessages } from "@/hooks/use-copy-messages"
 import { useMessageEditing } from "@/hooks/use-message-editing"
+import { useMessageSelection } from "@/hooks/use-message-selection"
+import { useSelectionKeys } from "@/hooks/use-selection-keys"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
-import type { ZernoChannel } from "@/service"
+import type { ZernoChannel, ZernoMessage } from "@/service"
 import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
 import { EmptyChannel } from "./empty-channel"
@@ -186,12 +189,29 @@ export function ChannelMessageList({
     lastOwnMessageIdRef,
   } = useMessageEditing()
 
+  const { ids, isSelecting, anchor, toggle, selectRange, dropDeleted } =
+    useMessageSelection()
+
   const replyingTo =
     replyToId === undefined ? undefined : (messagesById.get(replyToId) ?? null)
   useEffect(() => {
     messagesByIdRef.current = messagesById
     showReplyingTo(replyingTo)
-  }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo])
+    dropDeleted()
+  }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo, dropDeleted])
+
+  const copyMessages = useCopyMessages()
+  const copyMessage = useCallback(
+    (message: ZernoMessage) => copyMessages([message]),
+    [copyMessages]
+  )
+  const selectMessage = useCallback(
+    (id: string, isRange: boolean) => {
+      if (isRange && anchor) selectRange(anchor, id)
+      else toggle(id)
+    },
+    [anchor, selectRange, toggle]
+  )
 
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const deleteButtonRef = useRef<HTMLButtonElement>(null)
@@ -344,6 +364,15 @@ export function ChannelMessageList({
     },
     [entries]
   )
+  const showMessage = useCallback(
+    (id: string) => {
+      const index = entries.findIndex((entry) => entry.message.id === id)
+      virtuosoRef.current?.scrollIntoView({ index })
+    },
+    [entries]
+  )
+  useSelectionKeys(scrollerElRef, showMessage)
+
   // Search links to a message with `?message=`, jump once it has loaded
   const [searchParams, setSearchParams] = useSearchParams()
   const linkedId = searchParams.get("message")
@@ -426,6 +455,10 @@ export function ChannelMessageList({
             isFresh={Date.now() - entry.message.createdAt < 1000}
             isEditing={editingId === entry.message.id}
             isJumpedTo={jumpedId === entry.message.id}
+            isSelecting={isSelecting}
+            isSelected={ids.has(entry.message.id)}
+            onCopy={copyMessage}
+            onSelect={selectMessage}
             startEditing={startEditing}
             stopEditing={stopEditing}
             startDeleting={setDeletingId}

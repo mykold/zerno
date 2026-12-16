@@ -1,4 +1,10 @@
-import { CopyIcon, PencilIcon, ReplyIcon, Trash2Icon } from "lucide-react"
+import {
+  CircleCheckIcon,
+  CopyIcon,
+  PencilIcon,
+  ReplyIcon,
+  Trash2Icon,
+} from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -11,6 +17,7 @@ export interface MessageAction {
   onSelect: () => void
   variant?: "default" | "destructive"
   disabled?: boolean
+  isInMenuOnly?: boolean
 }
 
 interface MessageActionsArgs {
@@ -20,6 +27,7 @@ interface MessageActionsArgs {
   canCopy: boolean
   onReply: () => void
   onCopy: () => void
+  onSelect: () => void
   onEdit: () => void
   onDelete: () => void
 }
@@ -32,6 +40,7 @@ export function getMessageActions({
   canCopy,
   onReply,
   onCopy,
+  onSelect,
   onEdit,
   onDelete,
 }: MessageActionsArgs): MessageAction[] {
@@ -50,6 +59,12 @@ export function getMessageActions({
       onSelect: onCopy,
     })
   }
+  actions.push({
+    label: "Select",
+    icon: CircleCheckIcon,
+    onSelect,
+    isInMenuOnly: true,
+  })
   if (isOwn) {
     actions.push(
       {
@@ -80,13 +95,14 @@ export function MessageActionButtons({
   actions,
   children,
 }: MessageActionsProps & { children?: React.ReactNode }) {
+  const buttons = actions.filter((action) => !action.isInMenuOnly)
   return (
     <div
       className={messageActionsClass}
       onContextMenu={(e) => e.stopPropagation()}
     >
       {children}
-      {actions.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
+      {buttons.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
         <Button
           key={label}
           variant="ghost"
@@ -107,8 +123,13 @@ export function MessageActionButtons({
 }
 
 export function MessageActionMenuItems({ actions }: MessageActionsProps) {
-  return actions.map(({ label, icon: Icon, ...action }) => (
-    <ContextMenuItem key={label} {...action}>
+  return actions.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
+    <ContextMenuItem
+      key={label}
+      onSelect={onSelect}
+      variant={variant}
+      disabled={disabled}
+    >
       <Icon />
       {label}
     </ContextMenuItem>

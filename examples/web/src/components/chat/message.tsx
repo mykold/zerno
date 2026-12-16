@@ -1,5 +1,12 @@
-import { memo, useRef, useState, type KeyboardEvent } from "react"
+import {
+  memo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { CheckIcon } from "lucide-react"
 import { toast } from "sonner"
 import { useDocText } from "zerno-react"
 
@@ -265,6 +272,9 @@ interface MessageBubbleProps {
   isOwn: boolean
   isAuthorLead: boolean
   isRunTail: boolean
+  isSelecting: boolean
+  onCopy: () => void
+  onSelect: () => void
   onEdit: () => void
   onDelete: () => void
   onReply: () => void
@@ -278,23 +288,22 @@ function MessageBubble({
   isOwn,
   isAuthorLead,
   isRunTail,
+  isSelecting,
+  onCopy,
+  onSelect,
   onEdit,
   onDelete,
   onReply,
   onReact,
 }: MessageBubbleProps) {
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(message.content.val)
-    toast.success("Message copied to clipboard")
-  }
-
   const actions = getMessageActions({
     isOwn,
     canDelete,
     canReply: canWrite,
     canCopy: !!message.content.val,
     onReply,
-    onCopy: handleCopy,
+    onCopy,
+    onSelect,
     onEdit,
     onDelete,
   })
@@ -340,9 +349,11 @@ function MessageBubble({
               </div>
             )}
           </BubbleContent>
-          <MessageActionButtons actions={actions}>
-            {canWrite && <ReactionPicker onReact={onReact} />}
-          </MessageActionButtons>
+          {!isSelecting && (
+            <MessageActionButtons actions={actions}>
+              {canWrite && <ReactionPicker onReact={onReact} />}
+            </MessageActionButtons>
+          )}
         </Bubble>
       </ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -365,6 +376,45 @@ function MessageBubble({
   )
 }
 
+// MARK: SelectionCheckbox
+
+interface SelectionCheckboxProps {
+  isSelected: boolean
+  bottomSpacing: ChatTimelineEntry["bottomSpacing"]
+  onClick: (e: MouseEvent) => void
+}
+
+// Covers the row, so nothing in the message reacts while selecting
+function SelectionCheckbox({
+  isSelected,
+  bottomSpacing,
+  onClick,
+}: SelectionCheckboxProps) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={isSelected}
+      aria-label="Select message"
+      onClick={onClick}
+      className={cn(
+        "absolute -inset-x-3 inset-y-0 z-20 flex cursor-default items-center justify-end pr-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset md:-inset-x-6 md:pr-6",
+        bottomSpacingClass[bottomSpacing],
+        isSelected && "bg-foreground/8"
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-5 place-items-center rounded-full border border-muted-foreground/50",
+          isSelected && "border-transparent bg-foreground text-background"
+        )}
+      >
+        {isSelected && <CheckIcon className="size-3.5" />}
+      </span>
+    </button>
+  )
+}
+
 // MARK: ChatMessageEntry
 
 export interface ChatMessageEntryProps extends ChatTimelineEntry {
@@ -381,6 +431,10 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
   isEditing: boolean
   /** Blinks after a reply jumped to it */
   isJumpedTo: boolean
+  isSelecting: boolean
+  isSelected: boolean
+  onCopy: (message: ZernoMessage) => void
+  onSelect: (id: string, isRange: boolean) => void
   startEditing: (id: string) => void
   stopEditing: () => void
   startDeleting: (id: string) => void
@@ -406,14 +460,19 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   isFresh,
   isEditing,
   isJumpedTo,
+  isSelecting,
+  isSelected,
+  onCopy,
+  onSelect,
   startEditing,
   stopEditing,
   startDeleting,
 }: ChatMessageEntryProps) {
   return (
     <div
+      data-message-id={message.id}
       className={cn(
-        "group/row transition-colors",
+        "group/row relative transition-colors",
         bottomSpacingClass[bottomSpacing],
         isFresh && "animate-in duration-200 fade-in slide-in-from-bottom-2",
         isMention &&
@@ -455,7 +514,10 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
               isOwn={isOwn}
               isAuthorLead={isAuthorLead}
               isRunTail={isRunTail}
+              isSelecting={isSelecting}
               canWrite={canWrite}
+              onCopy={() => onCopy(message)}
+              onSelect={() => onSelect(message.id, false)}
               onEdit={() => startEditing(message.id)}
               onDelete={() => startDeleting(message.id)}
               onReply={() => onReply(message)}
@@ -472,6 +534,13 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
           )}
         </MessageContent>
       </Message>
+      {isSelecting && (
+        <SelectionCheckbox
+          isSelected={isSelected}
+          bottomSpacing={bottomSpacing}
+          onClick={(e) => onSelect(message.id, e.shiftKey)}
+        />
+      )}
     </div>
   )
 })

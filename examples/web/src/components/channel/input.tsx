@@ -219,7 +219,12 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
       return
     }
 
-    if (e.key === "ArrowUp" && !content && lastOwnMessageIdRef.current) {
+    if (
+      e.key === "ArrowUp" &&
+      !e.shiftKey &&
+      !content &&
+      lastOwnMessageIdRef.current
+    ) {
       e.preventDefault()
       startEditing(lastOwnMessageIdRef.current)
       return
