@@ -14,6 +14,7 @@ export type { DocHandleMap, UseDocHandlesParams } from "./use-doc-handles.js";
 export { useDevices } from "./use-devices.js";
 export { useDocSelector } from "./use-doc-selector.js";
 export { useDocText } from "./use-doc-text.js";
+export type { UseDocTextOptions } from "./use-doc-text.js";
 export { useGroupMembers } from "./use-group-members.js";
 export { useKeyhiveVersion } from "./use-keyhive-version.js";
 export { useMembers } from "./use-members.js";

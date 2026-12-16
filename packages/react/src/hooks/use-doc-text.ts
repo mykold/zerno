@@ -6,16 +6,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  getCursor,
-  getCursorPosition,
-  updateText,
-} from "@automerge/automerge-repo/slim";
+import { updateText } from "@automerge/automerge-repo/slim";
 import type {
   DocHandle,
   DocHandleChangePayload,
+  UrlHeads,
 } from "@automerge/automerge-repo/slim";
 import type { Doc, Prop } from "@automerge/automerge/slim";
+
+import { findCaret, holdCaret, type Caret } from "../caret.js";
 
 // A change is stored forever, so a letter is not worth one
 const PAUSE_MS = 1000;
@@ -27,12 +26,17 @@ function readText(doc: unknown, path: Prop[]): string | undefined {
   return value;
 }
 
+export interface UseDocTextOptions {
+  /** Stored with every change, such as who made it */
+  message?: string;
+}
+
 /**
  * Binds a `<textarea>` to the collaborative text at `path` in a handle's
  * document. The text is written once typing pauses, the page is hidden or the
- * component goes away; until then it wins over an edit from another peer. An
- * edit from another peer keeps the caret where it was in the text around it.
- * Writing creates the maps missing on the path.
+ * component goes away, and merged with what other peers wrote meanwhile. Their
+ * edits keep the caret where it was in the text around it. Writing creates the
+ * maps missing on the path.
  *
  * @example
  * ```tsx
@@ -52,13 +56,16 @@ export function useDocText<T>(
   handle: DocHandle<T>,
   path: Prop[],
   textarea: React.RefObject<HTMLTextAreaElement | null>,
+  { message }: UseDocTextOptions = {},
 ): [string, (text: string) => void] {
   const pathKey = JSON.stringify(path);
   const selection = useRef<[number, number] | null>(null);
+  const held = useRef<[Caret, Caret] | null>(null);
   const [typed, setTyped] = useState<string>();
   const unwritten = useRef<{
     text: string;
     hadText: boolean;
+    heads: UrlHeads;
     timer: ReturnType<typeof setTimeout>;
   }>(undefined);
 
@@ -76,16 +83,14 @@ export function useDocText<T>(
           after !== undefined &&
           after !== element.value
         ) {
-          const move = (position: number) =>
-            getCursorPosition(
-              patchInfo.after,
-              path,
-              getCursor(patchInfo.before, path, position),
-            );
           try {
+            const [start, end] = held.current ?? [
+              holdCaret(patchInfo.before, path, element.selectionStart),
+              holdCaret(patchInfo.before, path, element.selectionEnd),
+            ];
             selection.current = [
-              move(element.selectionStart),
-              move(element.selectionEnd),
+              findCaret(patchInfo.after, path, start),
+              findCaret(patchInfo.after, path, end),
             ];
           } catch {
             // The text was replaced as a whole (two peers created it at
@@ -120,10 +125,29 @@ export function useDocText<T>(
 
   const write = useCallback(() => {
     if (!unwritten.current) return;
-    const { text, hadText } = unwritten.current;
+    const { text, hadText, heads } = unwritten.current;
     forget();
     // Removed meanwhile, e.g. sent from another device
     if (hadText && readText(handle.doc(), path) === undefined) return;
+    const options = message === undefined ? {} : { message };
+    if (hadText) {
+      // From the text it was typed over, so edits made meanwhile stay
+      handle.changeAt(
+        heads,
+        (d: T) => {
+          updateText(d as Doc<T>, path, text);
+          const element = textarea.current;
+          if (element?.value !== text) return;
+          held.current = [
+            holdCaret(d as Doc<T>, path, element.selectionStart),
+            holdCaret(d as Doc<T>, path, element.selectionEnd),
+          ];
+        },
+        options,
+      );
+      held.current = null;
+      return;
+    }
     handle.change((d: T) => {
       let parent = d as Record<Prop, unknown>;
       for (const key of path.slice(0, -1)) {
@@ -132,8 +156,8 @@ export function useDocText<T>(
       }
       parent[path[path.length - 1]!] ??= "";
       updateText(d as Doc<T>, path, text);
-    });
-  }, [handle, pathKey, forget]);
+    }, options);
+  }, [handle, pathKey, textarea, message, forget]);
 
   useEffect(() => {
     const onHide = () => {
@@ -154,10 +178,12 @@ export function useDocText<T>(
         return;
       }
       const hadText = unwritten.current?.hadText ?? current !== undefined;
+      const heads = unwritten.current?.heads ?? handle.heads();
       clearTimeout(unwritten.current?.timer);
       unwritten.current = {
         text: next,
         hadText,
+        heads,
         timer: setTimeout(write, PAUSE_MS),
       };
       setTyped(next);

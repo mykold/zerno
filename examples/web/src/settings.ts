@@ -9,6 +9,8 @@ const SETTINGS_KEY = "zerno-web.settings"
 export const LOAD_LIMITS = [1, 5, 10] as const
 export type LoadLimit = (typeof LOAD_LIMITS)[number]
 
+export type NotesSort = "edited" | "created" | "title"
+
 export interface Relay {
   key: string /* base64 verifying key */
   endpoints: string[]
@@ -24,6 +26,9 @@ export interface Settings {
   scale: number
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
+  /** In pixels, when the notes are next to the chat */
+  notesWidth: number
+  notesSort: NotesSort
 }
 
 export const defaultSettings: Settings = {
@@ -35,6 +40,8 @@ export const defaultSettings: Settings = {
   scale: 100,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
+  notesWidth: 480,
+  notesSort: "edited",
 }
 
 let loaded = defaultSettings
@@ -69,6 +76,8 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "notifications",
   "scale",
   "loadLimit",
+  "notesWidth",
+  "notesSort",
 ]
 
 function needsReload(changes: Partial<Settings>): boolean {

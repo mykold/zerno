@@ -387,7 +387,13 @@ export function ChannelMessageList({
       return
     }
     jumpTo(linkedId)
-    setSearchParams({}, { replace: true })
+    setSearchParams(
+      (params) => {
+        params.delete("message")
+        return params
+      },
+      { replace: true }
+    )
   }, [linkedId, entries, jumpTo, setSearchParams, hasOlder, loadOlder])
 
   useEffect(() => {

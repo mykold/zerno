@@ -4,6 +4,7 @@ import { Power, toHex } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
 import type { FileService, ZernoFile } from "./files.js"
+import { NoteService, type ZernoNoteInfo } from "./notes.js"
 import {
   PAGE_SIZE,
   type ZernoMessage,
@@ -24,8 +25,16 @@ export interface ZernoChannel {
     AutomergeUrl /* ZernoFileList */
   >
   profiles?: Record<string /* Account id */, AutomergeUrl /* ZernoProfile */>
-  // Replaced when someone is removed, so they stop hearing it
+  notes?: Record<AutomergeUrl /* ZernoNote */, ZernoNoteInfo>
+  // Replaced when someone is removed, so they stop hearing them
   typing?: string /* Signal address */
+  live?: ZernoLive
+}
+
+/** Where members tell each other what they are typing in the notes */
+export interface ZernoLive {
+  address: string /* Signal address */
+  key: string /* The relay hears the signals, but does not have it */
 }
 
 // Every member sees this, so the link itself is only in the creator's workspace
@@ -41,10 +50,12 @@ export interface ZernoInvite {
 export class ChannelService {
   private readonly zerno: Zerno
   public readonly files: FileService
+  public readonly notes: NoteService
 
   constructor(zerno: Zerno, files: FileService) {
     this.zerno = zerno
     this.files = files
+    this.notes = new NoteService(zerno)
   }
 
   async find(

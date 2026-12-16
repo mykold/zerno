@@ -163,6 +163,11 @@ export const TOPICS: Topic[] = [
         text: "Press its name to see who is here, add people, rename or close it.",
       },
       {
+        target: "notes",
+        title: "Notes",
+        text: "Texts that the whole channel writes together, also offline. You see where others are, and can go back to any earlier version.",
+      },
+      {
         title: "Powers",
         text: "With read someone reads a channel, with edit also writes and adds people, with admin also removes anyone. One invite link lets one person in.",
       },

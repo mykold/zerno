@@ -296,7 +296,12 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
               <button
                 type="button"
                 aria-label="Show the message you reply to"
-                onClick={() => setSearchParams({ message: replyToId! })}
+                onClick={() =>
+                  setSearchParams((params) => {
+                    params.set("message", replyToId!)
+                    return params
+                  })
+                }
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <ReplyIcon className="size-3.5 shrink-0" />

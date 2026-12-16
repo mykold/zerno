@@ -57,6 +57,14 @@ export function formatSeen(seen: number): string {
   return `Last here on ${day}`
 }
 
+export function formatAgo(timestamp: number): string {
+  const minutes = Math.floor((Date.now() - timestamp) / 60_000)
+  if (minutes < 1) return "just now"
+  if (minutes < 60) return `${minutes} min ago`
+  if (dayDiff(timestamp) <= 0) return `${Math.floor(minutes / 60)} h ago`
+  return formatDay(timestamp)
+}
+
 export function formatDate(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }

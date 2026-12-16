@@ -11,6 +11,7 @@ import { fromHex, toHex, type DocHandle, type Zerno } from "zerno-core"
 import type { ZernoChannel } from "./channels.js"
 import type { ZernoFile } from "./files.js"
 import type { ZernoMessageList } from "./messages.js"
+import type { ZernoNote } from "./notes.js"
 import type { ZernoProfile } from "./profiles.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
@@ -45,6 +46,7 @@ export type DatabaseEntry = EntryBase &
     | { kind: "messages"; url: AutomergeUrl; author: string; count: number }
     | { kind: "files"; url: AutomergeUrl; files: ZernoFile[] }
     | { kind: "channel"; url: AutomergeUrl }
+    | { kind: "note"; url: AutomergeUrl; title: string }
     | { kind: "workspace"; url: AutomergeUrl }
     | { kind: "profile"; url: AutomergeUrl; account: string }
     | { kind: "unknown"; url: AutomergeUrl }
@@ -245,6 +247,20 @@ export class DatabaseService {
       },
     ]
     if (!channel) return toGroup(url, "Channel without access", entries)
+
+    for (const url of Object.keys(channel.notes ?? {}) as AutomergeUrl[]) {
+      const size = this.take(url, documents)
+      if (!size) continue
+      const note = await this.find<ZernoNote>(url)
+      entries.push({
+        ...size,
+        used: note ? contentSize(note) : 0,
+        id: url,
+        kind: "note",
+        url,
+        title: note?.title ?? "",
+      })
+    }
 
     const filesOf = new Map<AutomergeUrl /* ZernoFileList */, ZernoFile[]>()
     for (const list of Object.values(channel.files ?? {})) {

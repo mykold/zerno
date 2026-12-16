@@ -29,10 +29,53 @@ export function isSignalAddress(value: unknown): value is string {
   }
 }
 
+const IV_LENGTH = 12;
+
+class SignalCipher {
+  private readonly key: Promise<CryptoKey>;
+
+  constructor(key: string) {
+    this.key = crypto.subtle.importKey(
+      "raw",
+      new Uint8Array(fromHex(key)),
+      "AES-GCM",
+      false,
+      ["encrypt", "decrypt"],
+    );
+  }
+
+  async encrypt(bytes: Uint8Array): Promise<Uint8Array> {
+    const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+    const encrypted = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      await this.key,
+      new Uint8Array(bytes),
+    );
+    const message = new Uint8Array(IV_LENGTH + encrypted.byteLength);
+    message.set(iv);
+    message.set(new Uint8Array(encrypted), IV_LENGTH);
+    return message;
+  }
+
+  /** `undefined` when it was encrypted with another key */
+  async decrypt(message: Uint8Array): Promise<Uint8Array | undefined> {
+    try {
+      const decrypted = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: new Uint8Array(message.subarray(0, IV_LENGTH)) },
+        await this.key,
+        new Uint8Array(message.subarray(IV_LENGTH)),
+      );
+      return new Uint8Array(decrypted);
+    } catch {
+      return undefined;
+    }
+  }
+}
+
 /**
- * Short messages that are never stored. They are not encrypted, and anyone who
- * knows the address hears them, so keep it in a document and replace it once
- * someone should stop hearing.
+ * Short messages that are never stored. Anyone who knows the address hears
+ * them, and the relay reads them unless there is a key, so keep both in a
+ * document and replace them once someone should stop hearing.
  */
 export class SignalService {
   constructor(private readonly backend: KeyhiveBackend) {}
@@ -45,8 +88,21 @@ export class SignalService {
     }
   }
 
-  /** Calls `onSignal` for everyone else's signals until the channel is closed */
-  open(address: string, onSignal?: (signal: Signal) => void): SignalChannel {
+  /** A random key to encrypt signals with */
+  key(): string {
+    return toHex(crypto.getRandomValues(new Uint8Array(32)));
+  }
+
+  /**
+   * Calls `onSignal` for everyone else's signals until the channel is closed.
+   * With a `key` only those who have it can read them.
+   */
+  open(
+    address: string,
+    onSignal?: (signal: Signal) => void,
+    key?: string,
+  ): SignalChannel {
+    const cipher = key === undefined ? undefined : new SignalCipher(key);
     const session = this.backend.open(sedimentreeId(address));
     const me = toHex(this.backend.keyhive().id.toBytes());
 
@@ -54,13 +110,18 @@ export class SignalService {
       for await (const event of session.events) {
         if (event.type !== "extension" || event.kind !== "ephemeral") continue;
         const { sender, bytes } = event.payload;
-        if (sender !== me) onSignal?.({ sender, bytes });
+        if (sender === me || !onSignal) continue;
+        const read = cipher ? await cipher.decrypt(bytes) : bytes;
+        if (read) onSignal({ sender, bytes: read });
       }
     };
     listen().catch(console.error);
 
     return {
-      send: (bytes) => session.publishEphemeral(bytes),
+      send: async (bytes) => {
+        const message = cipher ? await cipher.encrypt(bytes) : bytes;
+        await session.publishEphemeral(message);
+      },
       close: () => session.close(),
     };
   }

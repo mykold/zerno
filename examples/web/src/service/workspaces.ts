@@ -2,7 +2,7 @@ import type { AutomergeUrl, DocHandle, NetworkAdapter } from "zerno-core"
 import { Power, accountId, decodeContactCard, toHex } from "zerno-core"
 import type { Account, Zerno } from "zerno-core"
 
-import type { ZernoChannel } from "./channels.js"
+import type { ZernoChannel, ZernoLive } from "./channels.js"
 import { DraftService, type ZernoDraft } from "./drafts.js"
 import {
   DEFAULT_PRIVACY,
@@ -170,7 +170,9 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     code: string
   }): Promise<void> {
-    const account = await this.zerno.accounts.find(args.workspace.fullDoc().account)
+    const account = await this.zerno.accounts.find(
+      args.workspace.fullDoc().account
+    )
     await this.zerno.accounts.link({
       account,
       contactCard: decodeContactCard(args.code.trim()),
@@ -181,7 +183,9 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     device: string
   }): Promise<void> {
-    const account = await this.zerno.accounts.find(args.workspace.fullDoc().account)
+    const account = await this.zerno.accounts.find(
+      args.workspace.fullDoc().account
+    )
     await this.zerno.accounts.unlink({ account, device: args.device })
     await args.workspace.change((d) => delete d.devices[args.device])
     await this.profiles.moveOnline(args.workspace)
@@ -250,7 +254,9 @@ export class WorkspaceService {
       group,
       owner,
       messages: {},
+      notes: {},
       typing: this.zerno.signals.address(),
+      live: this.newLive(),
     })
     await this.zerno.groups.addDocument({
       group,
@@ -310,7 +316,16 @@ export class WorkspaceService {
       member: args.member,
     })
     const typing = this.zerno.signals.address()
-    await args.channel.change((d) => (d.typing = typing))
+    const live = this.newLive()
+    await args.channel.change((d) => {
+      d.typing = typing
+      d.live = live
+    })
+  }
+
+  private newLive(): ZernoLive {
+    const { signals } = this.zerno
+    return { address: signals.address(), key: signals.key() }
   }
 
   /** A grant never lowers a power, so the member is revoked and granted again */

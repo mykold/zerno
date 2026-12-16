@@ -45,7 +45,10 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   }, [messages, nameOf, deferredQuery])
 
   const pick = (id: string) => {
-    setSearchParams({ message: id })
+    setSearchParams((params) => {
+      params.set("message", id)
+      return params
+    })
     setOpen(false)
   }
 

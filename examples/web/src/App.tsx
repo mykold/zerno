@@ -12,6 +12,8 @@ import {
 } from "@/components/chat/list"
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
 import { SelectionBar } from "@/components/channel/selection-bar"
+import { NotesPane } from "@/components/notes/notes-pane"
+import { useNotesView } from "@/hooks/use-notes-view"
 import { MessageEditingProvider } from "@/hooks/use-message-editing"
 import { MessageSelectionProvider } from "@/hooks/use-message-selection"
 import type { ZernoChannel } from "@/service"
@@ -32,6 +34,7 @@ import {
   ShieldQuestionIcon,
 } from "lucide-react"
 import { Suspense } from "react"
+import { cn } from "cn"
 
 export function NoChannelSelected() {
   return (
@@ -136,6 +139,7 @@ export function App() {
   })
   const state = useDocumentProgress(selectedChannelUrl)
   const power = usePower(selectedChannelUrl)
+  const { view: notesView } = useNotesView()
 
   return (
     <Layout sidebar={<AppSidebar />}>
@@ -148,25 +152,41 @@ export function App() {
       ) : !selectedChannel ? (
         <ChannelSkeleton />
       ) : (
-        <div className="relative flex h-dvh w-full flex-col bg-background">
-          <ChannelHeader url={selectedChannelUrl} channel={selectedChannel} />
-          {/* Keyed so the refs never carry one channel's state into another */}
-          <MessageEditingProvider
-            key={selectedChannelUrl}
-            channelUrl={selectedChannelUrl}
+        <div className="@container/channel relative flex h-dvh w-full bg-background">
+          <div
+            className={cn(
+              "relative flex min-w-0 flex-1 flex-col",
+              // Without room for both the notes cover the chat
+              notesView && "@max-3xl/channel:invisible"
+            )}
           >
-            <MessageSelectionProvider>
-              <ChannelMessageList
-                selectedChannelUrl={selectedChannelUrl}
-                selectedChannel={selectedChannel}
-              />
-              <SelectionBar>
-                <Suspense fallback={<ChannelInputSkeleton />}>
-                  <ChannelInput selectedChannelUrl={selectedChannelUrl} />
-                </Suspense>
-              </SelectionBar>
-            </MessageSelectionProvider>
-          </MessageEditingProvider>
+            <ChannelHeader url={selectedChannelUrl} channel={selectedChannel} />
+            {/* Keyed so the refs never carry one channel's state into another */}
+            <MessageEditingProvider
+              key={selectedChannelUrl}
+              channelUrl={selectedChannelUrl}
+            >
+              <MessageSelectionProvider>
+                <ChannelMessageList
+                  selectedChannelUrl={selectedChannelUrl}
+                  selectedChannel={selectedChannel}
+                />
+                <SelectionBar>
+                  <Suspense fallback={<ChannelInputSkeleton />}>
+                    <ChannelInput selectedChannelUrl={selectedChannelUrl} />
+                  </Suspense>
+                </SelectionBar>
+              </MessageSelectionProvider>
+            </MessageEditingProvider>
+          </div>
+          {notesView && (
+            <NotesPane
+              key={`notes-${selectedChannelUrl}`}
+              channelUrl={selectedChannelUrl}
+              channel={selectedChannel}
+              view={notesView}
+            />
+          )}
         </div>
       )}
     </Layout>

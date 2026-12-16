@@ -1,5 +1,7 @@
 export * from "zerno-core";
 
+export { findCaret, holdCaret } from "./caret.js";
+export type { Caret } from "./caret.js";
 export { ZernoProvider, useZerno } from "./ZernoProvider.js";
 export type { ZernoProviderProps } from "./ZernoProvider.js";
 export {
@@ -22,6 +24,7 @@ export type {
   DocumentProgress,
   UseDocumentChangeFn,
   UseDocHandlesParams,
+  UseDocTextOptions,
   UseDocHandleSuspendingParams,
   UseDocHandleSynchronousParams,
 } from "./hooks/index.js";

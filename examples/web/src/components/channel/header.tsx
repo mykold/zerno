@@ -1,6 +1,12 @@
 import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { ChevronDownIcon, HashIcon, UsersIcon, WifiOffIcon } from "lucide-react"
+import {
+  ChevronDownIcon,
+  HashIcon,
+  NotebookPenIcon,
+  UsersIcon,
+  WifiOffIcon,
+} from "lucide-react"
 import { useGroupMembers } from "zerno-react"
 
 import { EmojiText } from "@/components/emoji"
@@ -14,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAppContext } from "@/app-context"
+import { useNotesView } from "@/hooks/use-notes-view"
 import { useOnline } from "@/hooks/use-online"
 import { useRelayOffline } from "@/hooks/use-relay-connected"
 import type { ZernoChannel } from "@/service"
@@ -28,6 +35,7 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
   const members = useGroupMembers(channel.group)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const isOffline = useRelayOffline()
+  const notes = useNotesView()
   const online = useOnline()
   const onlineCount = members.filter(
     (member) => member.id !== account && online.has(member.id)
@@ -80,6 +88,17 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
           </TooltipContent>
         </Tooltip>
       )}
+      <Button
+        variant={notes.view ? "secondary" : "ghost"}
+        size="icon-sm"
+        aria-label="Notes"
+        aria-expanded={!!notes.view}
+        data-tour="notes"
+        className="text-muted-foreground"
+        onClick={() => (notes.view ? notes.close() : notes.open("list"))}
+      >
+        <NotebookPenIcon />
+      </Button>
       <ChannelSearch channel={channel} />
       <ChannelSheet url={url} open={isSheetOpen} setOpen={setIsSheetOpen} />
     </header>

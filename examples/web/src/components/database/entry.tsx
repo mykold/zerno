@@ -6,6 +6,7 @@ import {
   ImageIcon,
   KeyRoundIcon,
   MessageSquareIcon,
+  NotebookPenIcon,
   UserIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -19,6 +20,7 @@ const ICONS: Record<DatabaseEntry["kind"], LucideIcon> = {
   messages: MessageSquareIcon,
   files: FileIcon,
   channel: HashIcon,
+  note: NotebookPenIcon,
   workspace: UserIcon,
   profile: CircleUserRoundIcon,
   access: KeyRoundIcon,
@@ -47,6 +49,8 @@ export function EntryName({ entry }: { entry: DatabaseEntry }) {
     }
     case "channel":
       return "Channel details"
+    case "note":
+      return <EmojiText text={`Note ${entry.title}`.trim()} />
     case "profile":
       return (
         <>

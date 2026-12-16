@@ -1,0 +1,198 @@
+import { useState } from "react"
+import { ChevronLeftIcon, HistoryIcon, XIcon } from "lucide-react"
+import type { AutomergeUrl } from "zerno-core"
+import { useDocHandle, useDocument, type DocHandle } from "zerno-react"
+
+import { useAppContext } from "@/app-context"
+import { IdentityAvatar } from "@/components/identity-avatar"
+import { NoteEditor } from "@/components/notes/note-editor"
+import { NoteHistory } from "@/components/notes/note-history"
+import { NoteMenu } from "@/components/notes/note-menu"
+import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Toggle } from "@/components/ui/toggle"
+import type { LiveState } from "@/hooks/use-live-text"
+import type { NotePerson } from "@/hooks/use-note-people"
+import { useNotesView } from "@/hooks/use-notes-view"
+import { useNames } from "@/hooks/use-profiles"
+import {
+  lastEdit,
+  type ZernoChannel,
+  type ZernoNote,
+  type ZernoNoteInfo,
+} from "@/service"
+import { formatAgo, formatDateTime, identifierColor } from "@/utilities"
+
+export interface NoteViewProps {
+  channel: DocHandle<ZernoChannel>
+  url: AutomergeUrl
+  /** `undefined` once someone deletes the note */
+  info: ZernoNoteInfo | undefined
+  canWrite: boolean
+  people: NotePerson[]
+  onShare: (state: LiveState) => void
+}
+
+export function NoteView({
+  channel,
+  url,
+  info,
+  canWrite,
+  people,
+  onShare,
+}: NoteViewProps) {
+  const { open, close } = useNotesView()
+  const note = useDocHandle<ZernoNote>(url, { suspense: false })
+  const [doc] = useDocument<ZernoNote>(url, { suspense: false })
+  const [isHistory, setIsHistory] = useState(false)
+
+  return (
+    <>
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={() => open("list")}
+        >
+          <ChevronLeftIcon />
+          All notes
+        </Button>
+        <div className="flex min-w-0 flex-1 justify-end px-1">
+          <People people={people} />
+        </div>
+        {info && doc && (
+          <>
+            <Toggle
+              size="sm"
+              aria-label="History"
+              pressed={isHistory}
+              onPressedChange={setIsHistory}
+            >
+              <HistoryIcon />
+            </Toggle>
+            <NoteMenu
+              channel={channel}
+              url={url}
+              info={info}
+              note={doc}
+              canWrite={canWrite}
+            />
+          </>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Close notes"
+          onClick={close}
+        >
+          <XIcon />
+        </Button>
+      </header>
+      {!info ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>This note was deleted</EmptyTitle>
+            <EmptyDescription>It is no longer in the channel.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : !note || !doc ? (
+        <div className="flex flex-col gap-4 p-6">
+          <Skeleton className="h-7 w-1/2" />
+          <Skeleton className="h-24" />
+        </div>
+      ) : isHistory ? (
+        <NoteHistory
+          note={note}
+          doc={doc}
+          canWrite={canWrite}
+          onRestore={() => setIsHistory(false)}
+        />
+      ) : (
+        <>
+          <NoteEditor
+            note={note}
+            doc={doc}
+            canWrite={canWrite}
+            people={people}
+            onShare={onShare}
+          />
+          <Details info={info} note={doc} />
+        </>
+      )}
+    </>
+  )
+}
+
+// MARK: People
+
+/** Pressing someone goes to where they are in the text */
+function People({ people }: { people: NotePerson[] }) {
+  const nameOf = useNames()
+  const unique = new Map(people.map((person) => [person.id, person]))
+
+  const show = ({ device }: NotePerson) => {
+    const caret = document.querySelector(`[data-caret="${device}"]`)
+    if (!caret) return
+    caret.scrollIntoView({ block: "center", behavior: "smooth" })
+    caret
+      .querySelector("[data-name]")
+      ?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], {
+        duration: 2500,
+      })
+  }
+
+  return (
+    <div className="flex -space-x-1">
+      {[...unique.values()].slice(0, 5).map((person) => (
+        <button
+          key={person.id}
+          type="button"
+          title={nameOf(person.id)}
+          aria-label={`Go to ${nameOf(person.id)}`}
+          onClick={() => show(person)}
+          style={{ borderColor: identifierColor(person.id) }}
+          className="cursor-pointer rounded-full border-2 bg-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <IdentityAvatar id={person.id} className="size-6" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// MARK: Details
+
+function Details({ info, note }: { info: ZernoNoteInfo; note: ZernoNote }) {
+  const { account } = useAppContext()
+  const nameOf = useNames()
+  const who = (id: string) => (id === account ? "you" : nameOf(id))
+  const words = note.text.match(/\S+/g)?.length ?? 0
+
+  const edited = lastEdit(note)
+
+  return (
+    <footer className="flex shrink-0 items-end gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
+      <div className="min-w-0 flex-1">
+        {edited && (
+          <p className="truncate" title={formatDateTime(edited.time)}>
+            Edited {formatAgo(edited.time)} by{" "}
+            {who(edited.author ?? info.author)}
+          </p>
+        )}
+        <p className="truncate">
+          Created {formatDateTime(info.created)} by {who(info.author)}
+        </p>
+      </div>
+      <span className="shrink-0 tabular-nums">
+        {words} {words === 1 ? "word" : "words"}
+      </span>
+    </footer>
+  )
+}
