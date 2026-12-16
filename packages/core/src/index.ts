@@ -13,6 +13,7 @@ export {
   InviteService,
   InviteUsedError,
 } from "./invites.js";
+export { SignalService, isSignalAddress } from "./signals.js";
 export { MemoryStorageAdapter } from "./memory-storage.js";
 export {
   IdentityService,
@@ -25,6 +26,7 @@ export type { GroupMember } from "./groups.js";
 export type { DocMember } from "./power.js";
 export type { Account } from "./accounts.js";
 export type { Invite } from "./invites.js";
+export type { Signal, SignalChannel } from "./signals.js";
 
 /** A document handle of a Repo on the keyhive backend */
 export type DocHandle<T> = RepoDocHandle<T, KeyhiveExtensions>;
