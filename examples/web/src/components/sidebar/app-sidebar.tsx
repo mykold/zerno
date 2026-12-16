@@ -20,10 +20,9 @@ import { IdentityAvatar } from "@/components/identity-avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
 import { ContactLabel } from "@/components/identifier"
+import { OwnStatus } from "@/components/own-status"
 import { useProfile } from "@/hooks/use-profiles"
-import { useRelayConnected, useRelayOffline } from "@/hooks/use-relay-connected"
 import { openSettings } from "@/hooks/use-settings-dialog"
-import { DEFAULT_PRIVACY } from "@/service"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
@@ -67,29 +66,6 @@ function AppSidebarFooter() {
         </SidebarMenuItem>
       </SidebarMenu>
     </SidebarFooter>
-  )
-}
-
-// MARK: OwnStatus
-
-/** What others see of you right now */
-function OwnStatus() {
-  const { workspace, service } = useAppContext()
-  const privacy = useDocSelector(workspace, (d) => d.privacy) ?? DEFAULT_PRIVACY
-  const isConnected = useRelayConnected()
-  const hasLostRelay = useRelayOffline()
-
-  let status = "Connecting"
-  if (hasLostRelay || service.relays.length === 0) status = "Offline"
-  if (isConnected) status = privacy.online ? "Online" : "Hidden from others"
-
-  return (
-    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      {status === "Online" && (
-        <span aria-hidden className="size-2 shrink-0 rounded-full bg-online" />
-      )}
-      <span className="truncate">{status}</span>
-    </span>
   )
 }
 

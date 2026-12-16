@@ -186,7 +186,7 @@
   --chart-5: oklch(0.269 0 0);
   /* Fills in the database view, under text of the usual colour */
   --data: #9cc6f8;
-  --online: oklch(0.62 0.17 149);
+  --online: oklch(0.6 0.1 149);
   --radius: 0.625rem;
   --bubble: oklch(0.95 0 0);
   --sidebar: oklch(0.97 0 0);
@@ -224,7 +224,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --data: #1d5fae;
-  --online: oklch(0.74 0.18 149);
+  --online: oklch(0.68 0.09 149);
   --bubble: oklch(0.27 0 0);
   --sidebar: oklch(0.16 0 0);
   --sidebar-foreground: oklch(0.985 0 0);

@@ -7,6 +7,7 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { setOwnTyping } from "@/hooks/use-own-status"
 import { useDeviceOwners } from "@/hooks/use-profiles"
 import { DEFAULT_PRIVACY, type ZernoChannel } from "@/service"
 
@@ -60,9 +61,11 @@ export function useTyping(
     const channel = zerno.signals.open(address)
     const send = (bytes: Uint8Array) => channel.send(bytes).catch(console.warn)
     send(TYPING)
+    setOwnTyping(true)
     const repeat = setInterval(() => send(TYPING), REPEAT_MS)
     return () => {
       clearInterval(repeat)
+      setOwnTyping(false)
       send(IDLE).finally(() => channel.close())
     }
   }, [zerno, handle, address, isTyping, isShown])

@@ -49,7 +49,7 @@ export function formatDay(timestamp: number): string {
 /** `seen` is the start of an hour, so nothing here is more exact */
 export function formatSeen(seen: number): string {
   const hours = Math.floor((Date.now() - seen) / 3_600_000)
-  if (hours < 1) return "Last here within the hour"
+  if (hours < 1) return "Last here this hour"
   if (hours === 1) return "Last here an hour ago"
   if (hours < 24) return `Last here ${hours} hours ago`
   const day = formatDay(seen)
