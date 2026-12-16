@@ -8,6 +8,7 @@ import {
   type ZernoUnsentFile,
 } from "@/service"
 import { prepareFile } from "@/lib/prepare-file"
+import { formatSize } from "@/utilities"
 
 // Survives a visit to another channel, on this device only
 const unsent = new Map<AutomergeUrl /* channel */, ZernoUnsentFile[]>()
@@ -33,7 +34,9 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
       try {
         const file = await prepareFile(original)
         if (file.bytes.length > MAX_FILE_SIZE) {
-          toast.error(`${original.name} is larger than 10 MB`)
+          toast.error(
+            `${original.name} is larger than ${formatSize(MAX_FILE_SIZE)}`
+          )
         } else {
           update((files) => [...files, file])
         }

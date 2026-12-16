@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import {
+  AlertCircleIcon,
   ChevronRightIcon,
   MonitorIcon,
   PencilIcon,
@@ -77,7 +78,10 @@ import { deviceCode } from "@/lib/device-link"
 import {
   changeSettings,
   defaultSettings,
+  LOAD_LIMITS,
+  needsReload,
   settings,
+  type LoadLimit,
   type Settings,
 } from "@/settings"
 
@@ -103,6 +107,7 @@ interface Form {
   sound: boolean
   notifications: boolean
   scale: number
+  loadLimit: LoadLimit
 }
 
 interface FormErrors {
@@ -119,7 +124,12 @@ function toForm(settings: Settings): Form {
     sound: settings.sound,
     notifications: settings.notifications,
     scale: settings.scale,
+    loadLimit: settings.loadLimit,
   }
+}
+
+function toSettings({ endpoints, key, ...rest }: Form): Settings {
+  return { ...rest, relay: { key, endpoints } }
 }
 
 function checkEndpoints(endpoints: string[]): FormErrors["endpoint"] {
@@ -161,7 +171,7 @@ export function SettingsDialog({ open, onOpenChange }: DialogProps) {
           }
         }}
       >
-        <SettingsForm />
+        <SettingsForm onSaved={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
@@ -169,7 +179,7 @@ export function SettingsDialog({ open, onOpenChange }: DialogProps) {
 
 // MARK: SettingsForm
 
-function SettingsForm() {
+function SettingsForm({ onSaved }: { onSaved: () => void }) {
   const { account } = useAppContext()
   const devices = useDevices(account)
   const install = useInstall()
@@ -186,6 +196,7 @@ function SettingsForm() {
   }
 
   const dirty = JSON.stringify(form) !== JSON.stringify(toForm(settings))
+  const willReload = dirty && needsReload(toSettings(form))
 
   const save = () => {
     const endpointError = checkEndpoints(form.endpoints)
@@ -200,14 +211,8 @@ function SettingsForm() {
       return
     }
 
-    changeSettings({
-      relay: { key: form.key, endpoints: form.endpoints },
-      keyhiveLogs: form.keyhiveLogs,
-      repoLogs: form.repoLogs,
-      sound: form.sound,
-      notifications: form.notifications,
-      scale: form.scale,
-    })
+    changeSettings(toSettings(form))
+    onSaved()
   }
 
   return (
@@ -223,7 +228,7 @@ function SettingsForm() {
           )}
 
           <Item size="xs" className="border-0 px-2">
-            <ItemContent className="min-w-0">
+            <ItemContent className="min-w-56">
               <ItemTitle>Interface size</ItemTitle>
               <ItemDescription>Text, buttons and spacing</ItemDescription>
             </ItemContent>
@@ -292,6 +297,34 @@ function SettingsForm() {
               </ItemActions>
             </Item>
           )}
+
+          <Item size="xs" className="border-0 px-2">
+            <ItemContent className="min-w-56">
+              <ItemTitle>Load files automatically</ItemTitle>
+              <ItemDescription>
+                Photos and files up to this size, larger ones wait for a tap
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                spacing={0}
+                aria-label="Load files automatically up to"
+                value={String(form.loadLimit)}
+                onValueChange={(v) =>
+                  v && update({ loadLimit: Number(v) as LoadLimit })
+                }
+              >
+                {LOAD_LIMITS.map((limit) => (
+                  <ToggleGroupItem key={limit} value={String(limit)}>
+                    {limit} MB
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </ItemActions>
+          </Item>
 
           <RelaySection form={form} errors={errors} onChange={update} />
 
@@ -362,14 +395,24 @@ function SettingsForm() {
         </div>
       </ScrollArea>
 
-      <DialogFooter className="flex-row items-center justify-end p-4 pt-2">
-        <BuildVersion className="mr-auto" />
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button onClick={save} disabled={!dirty}>
-          Save and reload
-        </Button>
+      <DialogFooter className="flex-col gap-2 p-4 pt-2 sm:flex-row sm:items-center">
+        {willReload ? (
+          <span className="flex items-center gap-1.5 text-xs text-amber-700 sm:mr-auto dark:text-amber-400">
+            <AlertCircleIcon className="size-3.5 shrink-0" />
+            Page will reload on save
+          </span>
+        ) : (
+          <BuildVersion className="sm:mr-auto" />
+        )}
+
+        <div className="flex justify-end gap-2">
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button onClick={save} disabled={!dirty}>
+            Save
+          </Button>
+        </div>
       </DialogFooter>
     </>
   )

@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { useEffect, useRef } from "react"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -9,7 +9,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import type { ZernoPhotoFile } from "@/service"
-import { useFileChunks } from "@/hooks/use-file-chunks"
+import { useFile } from "@/hooks/use-file"
 import { downloadFile } from "@/lib/file-url"
 import { Photo } from "./photo"
 
@@ -52,7 +52,12 @@ function PhotoViewerContent({
   onIndexChange,
 }: PhotoViewerProps & { index: number }) {
   const file = photos[index]
-  const chunks = useFileChunks(file)
+  const [state, request] = useFile(file)
+  const isWaiting = state.status === "waiting"
+  // Looking at a photo is asking for it
+  useEffect(() => {
+    if (isWaiting) request()
+  })
   const touchX = useRef<number>(null)
 
   const move = (step: number) => {
@@ -96,8 +101,10 @@ function PhotoViewerContent({
           variant="ghost"
           size="icon"
           aria-label="Download"
-          disabled={!chunks}
-          onClick={() => downloadFile(file.name, chunks!)}
+          disabled={state.status !== "loaded"}
+          onClick={() => {
+            if (state.status === "loaded") downloadFile(file.name, state.chunks)
+          }}
           className="hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
         >
           <DownloadIcon />

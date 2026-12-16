@@ -90,6 +90,17 @@ function buildVersion() {
   return version
 }
 
+function repoUrl() {
+  try {
+    const url = git("remote get-url origin")
+      .replace(/^git@([^:]+):/, "https://$1/")
+      .replace(/\.git$/, "")
+    return url.startsWith("http") ? url : ""
+  } catch {
+    return ""
+  }
+}
+
 const ENVIRONMENTS = ["production", "development"]
 
 // https://vite.dev/config/
@@ -104,6 +115,7 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.ENVIRONMENT": JSON.stringify(mode),
       "import.meta.env.BUILD_VERSION": JSON.stringify(buildVersion()),
       "import.meta.env.BUILD_DATE": JSON.stringify(Date.now()),
+      "import.meta.env.REPO_URL": JSON.stringify(repoUrl()),
     },
     resolve: {
       alias: [

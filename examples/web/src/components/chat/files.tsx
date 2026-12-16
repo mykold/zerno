@@ -10,6 +10,8 @@ import {
   type ZernoPhoto,
   type ZernoPhotoFile,
 } from "@/service"
+import { useFile } from "@/hooks/use-file"
+import { useRelayOffline } from "@/hooks/use-relay-connected"
 import { downloadFile } from "@/lib/file-url"
 import { formatSize } from "@/utilities"
 import { cn } from "cn"
@@ -31,6 +33,40 @@ function photoSize({ width, height }: ZernoPhoto) {
   return { width: boxWidth, aspectRatio: `${boxWidth} / ${boxHeight}` }
 }
 
+interface PhotoTileProps {
+  file: ZernoPhotoFile
+  isAlbum: boolean
+  /** An odd album starts with a wide one */
+  isWide: boolean
+  onOpen: () => void
+}
+
+function PhotoTile({ file, isAlbum, isWide, onOpen }: PhotoTileProps) {
+  const [state, request] = useFile(file)
+  const isWaiting = state.status === "waiting"
+
+  return (
+    <button
+      type="button"
+      aria-label={
+        isWaiting
+          ? `Load ${file.name}, ${formatSize(file.size)}`
+          : `Open ${file.name}`
+      }
+      onClick={isWaiting ? request : onOpen}
+      style={isAlbum ? undefined : photoSize(file.photo)}
+      className={cn(
+        "relative max-w-full overflow-hidden outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+        !isWaiting && "cursor-zoom-in",
+        isWide && "col-span-2",
+        isAlbum && (isWide ? "aspect-video" : "aspect-4/3")
+      )}
+    >
+      <Photo file={file} fit={isAlbum ? "cover" : "contain"} />
+    </button>
+  )
+}
+
 function Photos({ photos }: { photos: ZernoPhotoFile[] }) {
   const [viewing, setViewing] = useState<number | null>(null)
   const isAlbum = photos.length > 1
@@ -43,26 +79,15 @@ function Photos({ photos }: { photos: ZernoPhotoFile[] }) {
           width: isAlbum ? MAX_WIDTH : photoSize(photos[0].photo).width,
         }}
       >
-        {photos.map((file, i) => {
-          // An odd album starts with a wide one
-          const isWide = i === 0 && photos.length % 2 === 1
-          return (
-            <button
-              key={file.id}
-              type="button"
-              aria-label={`Open ${file.name}`}
-              onClick={() => setViewing(i)}
-              style={isAlbum ? undefined : photoSize(file.photo)}
-              className={cn(
-                "relative max-w-full cursor-zoom-in overflow-hidden outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring focus-visible:after:ring-inset",
-                isWide && "col-span-2",
-                isAlbum && (isWide ? "aspect-video" : "aspect-4/3")
-              )}
-            >
-              <Photo file={file} fit={isAlbum ? "cover" : "contain"} />
-            </button>
-          )
-        })}
+        {photos.map((file, i) => (
+          <PhotoTile
+            key={file.id}
+            file={file}
+            isAlbum={isAlbum}
+            isWide={i === 0 && photos.length % 2 === 1}
+            onOpen={() => setViewing(i)}
+          />
+        ))}
       </div>
       <PhotoViewer photos={photos} index={viewing} onIndexChange={setViewing} />
     </>
@@ -73,11 +98,17 @@ function Photos({ photos }: { photos: ZernoPhotoFile[] }) {
 
 function FileCard({ file }: { file: ZernoFile }) {
   const { service } = useAppContext()
-  const [isLoading, setIsLoading] = useState(false)
+  const [state] = useFile(file)
+  const [isDownloading, setIsDownloading] = useState(false)
+  const isOffline = useRelayOffline()
 
-  // Files can be large, so nothing is fetched until asked for
+  let status = formatSize(file.size)
+  if (state.status === "waiting") status += ", not loaded"
+  if (state.status === "loading")
+    status += isOffline ? ", offline" : ", loading…"
+
   const download = async () => {
-    setIsLoading(true)
+    setIsDownloading(true)
     try {
       downloadFile(file.name, await service.channels.files.load(file))
     } catch (e) {
@@ -85,13 +116,13 @@ function FileCard({ file }: { file: ZernoFile }) {
         description: (e as Error).message,
       })
     }
-    setIsLoading(false)
+    setIsDownloading(false)
   }
 
   return (
     <Button
       variant="ghost"
-      disabled={isLoading}
+      disabled={isDownloading}
       aria-label={`Download ${file.name}`}
       onClick={download}
       className="h-auto w-72 max-w-full justify-start gap-2.5 rounded-none px-2.5 py-2 text-left font-normal disabled:opacity-100"
@@ -101,12 +132,9 @@ function FileCard({ file }: { file: ZernoFile }) {
       </span>
       <span className="grid min-w-0 flex-1 text-sm">
         <span className="truncate font-medium">{file.name}</span>
-        <span className="text-xs text-muted-foreground">
-          {formatSize(file.size)}
-          {isLoading && ", downloading…"}
-        </span>
+        <span className="text-xs text-muted-foreground">{status}</span>
       </span>
-      {isLoading ? (
+      {isDownloading ? (
         <LoaderCircleIcon className="animate-spin text-muted-foreground" />
       ) : (
         <DownloadIcon className="text-muted-foreground" />

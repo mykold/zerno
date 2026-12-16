@@ -18,6 +18,14 @@ const formats = {
     day: "numeric",
     year: "numeric",
   }),
+  dateTime: new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }),
 }
 
 function dayDiff(timestamp: number): number {
@@ -42,6 +50,10 @@ export function formatDate(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }
 
+export function formatDateTime(timestamp: number): string {
+  return formats.dateTime.format(timestamp)
+}
+
 export function formatMessageTimestamp(timestamp: number): {
   date?: string
   time: string
@@ -55,7 +67,7 @@ export function formatMessageTimestamp(timestamp: number): {
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${Number((bytes / 1024 / 1024).toFixed(1))} MB`
 }
 
 // MARK: shrinkIdentifier

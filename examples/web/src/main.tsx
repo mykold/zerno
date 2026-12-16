@@ -226,7 +226,10 @@ async function main() {
   try {
     created = await createKeyhiveRepo()
   } catch (e) {
-    const resetRelay = () => changeSettings({ relay: defaultSettings.relay })
+    const resetRelay = () => {
+      changeSettings({ relay: defaultSettings.relay })
+      location.reload()
+    }
     root.render(
       <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
         <ErrorScreen
@@ -254,7 +257,8 @@ async function main() {
   const zerno = new Zerno({ repo, backend })
 
   const workspaces = new WorkspaceService(zerno)
-  const channels = new ChannelService(zerno, new FileService(zerno, relays))
+  const files = new FileService(zerno, relays, storage)
+  const channels = new ChannelService(zerno, files)
   const database = new DatabaseService(zerno, storage)
   const service = new Service(zerno, workspaces, channels, database, relays)
 
