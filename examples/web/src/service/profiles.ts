@@ -118,19 +118,30 @@ export class ProfileService {
     return profile
   }
 
+  /** Changes what is given; an empty name or an `undefined` avatar removes it */
   async edit(args: {
     workspace: DocHandle<ZernoWorkspace>
     name?: string
     avatar?: ZernoAvatar
   }): Promise<void> {
-    const name = cleanName(args.name ?? "")
+    const { avatar } = args
     const profile = await this.mine(args.workspace)
     await profile.change((d) => {
-      if (!name) delete d.name
-      else if (d.name !== name) d.name = name
-
-      if (!args.avatar) delete d.avatar
-      else if (d.avatar?.id !== args.avatar.id) d.avatar = args.avatar
+      if (args.name !== undefined) {
+        const name = cleanName(args.name)
+        if (name) d.name = name
+        else delete d.name
+      }
+      if ("avatar" in args) {
+        // Copied down to the bytes: Automerge marks what it reads from a
+        // document and refuses to write it back
+        if (avatar) {
+          const { id, type, bytes } = avatar
+          d.avatar = { id, type, bytes: bytes.slice() }
+        } else {
+          delete d.avatar
+        }
+      }
     })
   }
 

@@ -4,13 +4,26 @@ import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { QrCode } from "@/components/qr-code"
 import { useLinkedCode } from "@/hooks/use-linked-code"
 import { useLinkedWorkspace } from "@/hooks/use-linked-workspace"
 import { deviceLink } from "@/lib/device-link"
 import { PrivacySwitches } from "@/components/privacy-switches"
-import { ProfileFields, type ProfileDraft } from "@/components/profile-fields"
-import { DEFAULT_PRIVACY, type Service, type ZernoPrivacy } from "@/service"
+import { PhotoField } from "@/components/photo-field"
+import {
+  DEFAULT_PRIVACY,
+  MAX_NAME_LENGTH,
+  type Service,
+  type ZernoAvatar,
+  type ZernoPrivacy,
+} from "@/service"
+
+interface ProfileDraft {
+  name: string
+  avatar?: ZernoAvatar
+}
 
 /** What someone chooses before their account exists */
 export interface AccountSetup extends ProfileDraft {
@@ -131,10 +144,28 @@ function SetUp({ onBack, onCreate }: SetUpProps) {
           </p>
         </div>
         <section className="grid gap-3" aria-label="Profile">
-          <ProfileFields
-            draft={profile}
-            onChange={(changes) => setProfile((p) => ({ ...p, ...changes }))}
+          <PhotoField
+            avatar={profile.avatar}
+            onChange={(avatar) => setProfile((p) => ({ ...p, avatar }))}
           />
+          <div className="grid gap-1">
+            <Label
+              className="text-xs font-normal text-muted-foreground"
+              htmlFor="setup-name"
+            >
+              Name
+            </Label>
+            <Input
+              id="setup-name"
+              value={profile.name}
+              maxLength={MAX_NAME_LENGTH}
+              onChange={(e) =>
+                setProfile((p) => ({ ...p, name: e.target.value }))
+              }
+              placeholder="e.g. Alice"
+              autoComplete="off"
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             Everyone in your channels sees these. Both are optional.
           </p>
@@ -219,7 +250,7 @@ function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
         )}
       </div>
       <p className="text-center text-sm text-muted-foreground">
-        No camera? Send it the link and open it there, or paste it in Account,
+        No camera? Send it the link and open it there, or paste it in Settings,
         then Devices
       </p>
       <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">

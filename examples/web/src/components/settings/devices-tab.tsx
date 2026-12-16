@@ -1,0 +1,337 @@
+import { useRef, useState } from "react"
+import { flushSync } from "react-dom"
+import {
+  MonitorIcon,
+  PencilIcon,
+  SmartphoneIcon,
+  TabletIcon,
+  Trash2Icon,
+  type LucideIcon,
+} from "lucide-react"
+import { toast } from "sonner"
+import { useDevices, useDocSelector } from "zerno-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { useAppContext } from "@/app-context"
+import { useOnlineDevices } from "@/hooks/use-online"
+import { deviceCode } from "@/lib/device-link"
+import type { ZernoDevice } from "@/service"
+import { formatDate, shrinkIdentifier } from "@/utilities"
+
+const DEVICE_KINDS: [ZernoDevice["kind"], string, LucideIcon][] = [
+  ["phone", "Phone", SmartphoneIcon],
+  ["tablet", "Tablet", TabletIcon],
+  ["desktop", "Desktop", MonitorIcon],
+]
+
+const DEVICE_ICONS: Record<ZernoDevice["kind"], LucideIcon> = {
+  phone: SmartphoneIcon,
+  tablet: TabletIcon,
+  desktop: MonitorIcon,
+}
+
+export function DevicesTab() {
+  const { workspace, account, service } = useAppContext()
+  const devices = useDevices(account)
+  const records = useDocSelector(workspace, (d) => d.devices)
+  const online = useOnlineDevices()
+  const [me] = useState(() => service.zerno.identity.id("string"))
+  const [code, setCode] = useState("")
+  const [isLinking, setIsLinking] = useState(false)
+  const [editing, setEditing] = useState<string>()
+  const [removing, setRemoving] = useState<{ id: string; name: string }>()
+  const rows = useRef(new Map<string, HTMLButtonElement>())
+
+  const link = async () => {
+    if (!code.trim()) return
+    setIsLinking(true)
+    try {
+      await service.workspaces.linkDevice({
+        workspace,
+        code: deviceCode(code),
+      })
+      setCode("")
+      toast.success("Device linked")
+    } catch (e) {
+      toast.error("Could not link device", {
+        description: (e as Error).message,
+      })
+    }
+    setIsLinking(false)
+  }
+
+  const unlink = async (device: string) => {
+    setRemoving(undefined)
+    try {
+      await service.workspaces.unlinkDevice({ workspace, device })
+      toast.success("Device removed")
+    } catch (e) {
+      toast.error("Could not remove device", {
+        description: (e as Error).message,
+      })
+    }
+  }
+
+  const stopEditing = (id: string) => {
+    flushSync(() => setEditing(undefined))
+    rows.current.get(id)?.focus()
+  }
+
+  const save = (id: string, kind: ZernoDevice["kind"], name: string) => {
+    try {
+      service.workspaces.editDevice({ workspace, id, kind, name })
+    } catch (e) {
+      toast.error("Could not save device", {
+        description: (e as Error).message,
+      })
+      return
+    }
+    stopEditing(id)
+  }
+
+  return (
+    <>
+      <p className="mb-2 text-sm text-muted-foreground">
+        Each device reads and writes as you.
+      </p>
+      <div className="-mx-4 flex flex-col divide-y">
+        {[...devices]
+          .sort((a, b) => Number(b === me) - Number(a === me))
+          .map((id) => {
+            const record = records[id]
+            if (record && editing === id) {
+              return (
+                <div key={id} className="px-4 py-1.5">
+                  <DeviceEditor
+                    device={record}
+                    onCancel={() => stopEditing(id)}
+                    onSave={(kind, name) => save(id, kind, name)}
+                  />
+                </div>
+              )
+            }
+
+            let Icon = MonitorIcon
+            let name = shrinkIdentifier(id)
+            if (record) {
+              Icon = DEVICE_ICONS[record.kind]
+              name = record.name
+            }
+
+            return (
+              <div key={id} className="flex min-w-0 items-center gap-2 pr-4">
+                <button
+                  type="button"
+                  ref={(button) => {
+                    if (button) rows.current.set(id, button)
+                    else rows.current.delete(id)
+                  }}
+                  disabled={!record}
+                  aria-label={`Rename ${name}`}
+                  onClick={() => setEditing(id)}
+                  className="group/row flex min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50 disabled:pointer-events-none"
+                >
+                  <Icon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                      <span className="truncate">{name}</span>
+                      {record && (
+                        <PencilIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 pointer-coarse:opacity-100" />
+                      )}
+                    </span>
+                    {record && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {online.has(id) && "Online, added "}
+                        {!online.has(id) && "Added "}
+                        {formatDate(record.added)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {id === me ? (
+                  <Badge variant="secondary">this device</Badge>
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="text-muted-foreground"
+                        aria-label={`Remove ${name}`}
+                        onClick={() => setRemoving({ id, name })}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="text-xs">
+                      Remove device
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            )
+          })}
+      </div>
+
+      <section
+        className="mt-4 grid gap-1.5"
+        aria-label="Link a device"
+        data-tour="link-device"
+      >
+        <h4 className="text-xs text-muted-foreground">Link a device</h4>
+        <p className="text-sm text-muted-foreground">
+          On the new device open Zerno and choose Link to an account. Scan its
+          code with the camera of this device, or paste its link here.
+        </p>
+        <InputGroup className="mt-1">
+          <InputGroupInput
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && link()}
+            placeholder="Paste a device link"
+            aria-label="Device link"
+            autoComplete="off"
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="xs"
+              onClick={link}
+              disabled={isLinking || !code.trim()}
+            >
+              Link
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </section>
+
+      <Dialog
+        open={removing !== undefined}
+        onOpenChange={(open) => !open && setRemoving(undefined)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {removing?.name}?</DialogTitle>
+            <DialogDescription>
+              It stops getting new messages. What it already has stays on it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => removing && unlink(removing.id)}
+              autoFocus
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+interface DeviceEditorProps {
+  device: ZernoDevice
+  onCancel: () => void
+  onSave: (kind: ZernoDevice["kind"], name: string) => void
+}
+
+function DeviceEditor({ device, onCancel, onSave }: DeviceEditorProps) {
+  const [kind, setKind] = useState(device.kind)
+  const [name, setName] = useState(device.name)
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      onCancel()
+      return
+    }
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return
+    e.preventDefault()
+    onSave(kind, name)
+  }
+
+  return (
+    <div
+      data-inline-editor
+      onKeyDown={handleKeyDown}
+      className="flex flex-col gap-1.5 py-1"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={kind}
+          onValueChange={(v) => v && setKind(v as ZernoDevice["kind"])}
+          aria-label="Device type"
+        >
+          {DEVICE_KINDS.map(([value, label, Icon]) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              aria-label={label}
+              className="text-muted-foreground data-[state=on]:text-foreground"
+            >
+              <Icon />
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="Device name"
+          autoComplete="off"
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          className="h-7 min-w-0 flex-1"
+        />
+      </div>
+      <div className="flex gap-3">
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-muted-foreground"
+          onClick={onCancel}
+        >
+          <span className="pointer-coarse:hidden">escape to </span>cancel
+        </Button>
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-muted-foreground"
+          onClick={() => onSave(kind, name)}
+          disabled={!name.trim()}
+        >
+          <span className="pointer-coarse:hidden">enter to </span>save
+        </Button>
+      </div>
+    </div>
+  )
+}

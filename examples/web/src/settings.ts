@@ -63,10 +63,15 @@ function storeSettings(next: Settings) {
   localStorage.setItem("debug", next.repoLogs)
 }
 
-// Read each time they are used, the rest only when the app starts
-const LIVE_SETTINGS: (keyof Settings)[] = ["sound", "loadLimit"]
+// Apply at once, the rest only when the app starts
+const LIVE_SETTINGS: (keyof Settings)[] = [
+  "sound",
+  "notifications",
+  "scale",
+  "loadLimit",
+]
 
-export function needsReload(changes: Partial<Settings>): boolean {
+function needsReload(changes: Partial<Settings>): boolean {
   for (const key of Object.keys(changes) as (keyof Settings)[]) {
     if (LIVE_SETTINGS.includes(key)) continue
     if (JSON.stringify(changes[key]) !== JSON.stringify(settings[key])) {

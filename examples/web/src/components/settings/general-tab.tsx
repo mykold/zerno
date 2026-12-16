@@ -1,0 +1,160 @@
+import { useSyncExternalStore } from "react"
+
+import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { BuildVersion } from "@/components/build-version"
+import { InstallItem } from "@/components/install-item"
+import { Setting } from "@/components/settings/setting"
+import { useTheme } from "@/components/theme-provider"
+import { useInstall } from "@/hooks/use-install"
+import { canNotify } from "@/hooks/use-message-notifications"
+import { startTour } from "@/hooks/use-tour"
+import {
+  changeSettings,
+  LOAD_LIMITS,
+  onSettingsChange,
+  settings,
+  type LoadLimit,
+} from "@/settings"
+
+const THEMES = ["light", "dark", "system"] as const
+const SCALES = [80, 90, 100, 110, 120]
+
+export function GeneralTab() {
+  const { sound, notifications, scale, loadLimit } = useSyncExternalStore(
+    onSettingsChange,
+    () => settings
+  )
+  const { theme, setTheme } = useTheme()
+  const install = useInstall()
+
+  const isBlocked = canNotify && Notification.permission === "denied"
+
+  const turnNotifications = async (on: boolean) => {
+    if (on) on = (await Notification.requestPermission()) === "granted"
+    changeSettings({ notifications: on })
+  }
+
+  return (
+    <div className="grid gap-1">
+      {install && (
+        <InstallItem install={install} variant="muted" className="mb-1" />
+      )}
+
+      <Setting title="Theme" wraps tour="theme">
+        <Choice
+          label="Theme"
+          value={theme}
+          options={THEMES}
+          onChange={setTheme}
+          show={(theme) => theme[0].toUpperCase() + theme.slice(1)}
+        />
+      </Setting>
+
+      <Setting title="Interface size" about="Text, buttons and spacing" wraps>
+        <Choice
+          label="Interface size"
+          value={scale}
+          options={SCALES}
+          onChange={(scale) => changeSettings({ scale })}
+          show={(scale) => `${scale}%`}
+        />
+      </Setting>
+
+      {canNotify && (
+        <Setting
+          title="Notifications"
+          about={
+            isBlocked
+              ? "Blocked in the browser settings"
+              : "Shown by the system while Zerno is in the background"
+          }
+          htmlFor="settings-notifications"
+          tour="notifications"
+        >
+          <Switch
+            id="settings-notifications"
+            checked={notifications}
+            disabled={isBlocked}
+            onCheckedChange={turnNotifications}
+          />
+        </Setting>
+      )}
+
+      <Setting
+        title="Sound"
+        about="When a message arrives in the background"
+        htmlFor="settings-sound"
+      >
+        <Switch
+          id="settings-sound"
+          checked={sound}
+          onCheckedChange={(sound) => changeSettings({ sound })}
+        />
+      </Setting>
+
+      <Setting
+        title="Load files automatically"
+        about="Photos and files up to this size, larger ones wait for a tap"
+        wraps
+      >
+        <Choice
+          label="Load files automatically up to"
+          value={loadLimit}
+          options={LOAD_LIMITS}
+          onChange={(loadLimit: LoadLimit) => changeSettings({ loadLimit })}
+          show={(limit) => `${limit} MB`}
+        />
+      </Setting>
+
+      <Setting title="Tour" about="Shows where things are">
+        <Button variant="outline" size="sm" onClick={startTour}>
+          Show tour
+        </Button>
+      </Setting>
+
+      <BuildVersion className="mt-3" />
+    </div>
+  )
+}
+
+// MARK: Choice
+
+interface ChoiceProps<T> {
+  label: string
+  value: T
+  options: readonly T[]
+  onChange: (value: T) => void
+  show: (option: T) => string
+}
+
+/** One of a few options, all of them in sight */
+function Choice<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  show,
+}: ChoiceProps<T>) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      spacing={0}
+      aria-label={label}
+      value={String(value)}
+      onValueChange={(picked) => {
+        const option = options.find((option) => String(option) === picked)
+        if (option !== undefined) onChange(option)
+      }}
+    >
+      {options.map((option) => (
+        <ToggleGroupItem key={option} value={String(option)}>
+          {show(option)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}

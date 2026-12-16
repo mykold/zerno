@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { SettingsDialog } from "@/components/sidebar/settings-dialog"
+import { openSettings } from "@/hooks/use-settings-dialog"
 import { useRelayConnected } from "@/hooks/use-relay-connected"
 
 // Another device may have done it already, its changes come first
@@ -18,7 +18,6 @@ export function AccountDefaults({ hasSkipped }: { hasSkipped: boolean }) {
   const hasProfile = useDocSelector(workspace, (d) => Boolean(d.profile))
   const isConnected = useRelayConnected()
   const [isTold, setIsTold] = useState(hasSkipped)
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
 
   useEffect(() => {
     if (hasProfile || !isConnected) return
@@ -36,15 +35,9 @@ export function AccountDefaults({ hasSkipped }: { hasSkipped: boolean }) {
     toast.info("People in your channels see when you're online and typing", {
       id: "privacy-defaults",
       duration: 15_000,
-      action: { label: "Settings", onClick: () => setIsSettingsOpen(true) },
+      action: { label: "Settings", onClick: () => openSettings("privacy") },
     })
   }, [isTold])
 
-  return (
-    <SettingsDialog
-      open={isSettingsOpen}
-      onOpenChange={setIsSettingsOpen}
-      showsPrivacy
-    />
-  )
+  return null
 }

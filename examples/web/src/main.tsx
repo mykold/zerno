@@ -1,4 +1,10 @@
-import { StrictMode, Suspense, useCallback, useState } from "react"
+import {
+  StrictMode,
+  Suspense,
+  useCallback,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { createRoot } from "react-dom/client"
 
 import "./forget-v2.ts"
@@ -19,6 +25,7 @@ import { Zerno, fromBase64 } from "zerno-core"
 import "./index.css"
 import {
   changeSettings,
+  onSettingsChange,
   defaultSettings,
   resetSettings,
   settings,
@@ -77,7 +84,11 @@ const WORKSPACE_STORAGE_KEY = "zerno-web.workspace-url"
 // Started on import, so it downloads and compiles while storage is cleaned up
 const wasmReady = initializeWasm(automergeWasmUrl)
 
-document.documentElement.style.fontSize = `${settings.scale}%`
+function applyScale() {
+  document.documentElement.style.fontSize = `${settings.scale}%`
+}
+applyScale()
+onSettingsChange(applyScale)
 
 if (import.meta.env.ENVIRONMENT === "production") {
   registerServiceWorker().catch(console.error)
@@ -123,6 +134,10 @@ export function AppProvider({
   storageKey,
 }: AppProviderProps) {
   useInstallToast()
+  const hasNotifications = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.notifications
+  )
 
   const [workspaceUrl, setWorkspaceUrl] = useState(
     () => localStorage.getItem(storageKey) as AutomergeUrl | null
@@ -162,7 +177,7 @@ export function AppProvider({
           <Background />
           <AccountDefaults hasSkipped={hasSkipped} />
           <Tour />
-          {settings.notifications && canNotify && <MessageNotifications />}
+          {hasNotifications && canNotify && <MessageNotifications />}
         </OnlineProvider>
       </ProfilesProvider>
     </AppContextProvider>

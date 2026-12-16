@@ -5,16 +5,11 @@ import {
   CopyIcon,
   HashIcon,
   KeyRoundIcon,
-  SmartphoneIcon,
+  PencilIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import {
-  useDevices,
-  useDocSelector,
-  useDocuments,
-  useGroupMembers,
-} from "zerno-react"
+import { useDocSelector, useDocuments, useGroupMembers } from "zerno-react"
 
 import {
   Dialog,
@@ -25,124 +20,132 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
-import { ItemTitle } from "@/components/ui/item"
+import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { EmojiText } from "@/components/emoji"
-import { Identicon, IdentityAvatar } from "@/components/identity-avatar"
-import { ProfileFields, type ProfileDraft } from "@/components/profile-fields"
-import { FullIdentifier } from "@/components/identifier"
+import { IdentityAvatar } from "@/components/identity-avatar"
 import { List, ListButton } from "@/components/channel/channel-sheet/layout"
-import { DevicesDialog } from "@/components/sidebar/settings-dialog"
 import { useAppContext } from "@/app-context"
 import { useAddressBook } from "@/hooks/use-address-book"
 import { useContact } from "@/hooks/use-contact"
 import { useOnline } from "@/hooks/use-online"
 import { useNames, useProfile } from "@/hooks/use-profiles"
-import {
-  cleanName,
-  type ZernoChannel,
-  type ZernoMessageList,
-  type ZernoProfile,
-} from "@/service"
+import type { ZernoChannel, ZernoMessageList } from "@/service"
 import { formatDay, formatSeen, shrinkIdentifier } from "@/utilities"
+import { cn } from "cn"
 
+/** Someone else; your own is in the settings */
 export function Profile({ id }: { id: string }) {
-  const { account, service } = useAppContext()
   const contact = useContact(id)
-  const profile = useProfile(id)
+  const ownName = useProfile(id)?.name
   const name = useNames()(id)
-  const hasName = Boolean(contact?.name ?? profile?.name)
-  const addressBook = useAddressBook()
-
-  const isSelf = account === id
-  const isKnown = isSelf || addressBook.includes(id)
-
-  const copyAccountCode = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        await service.workspaces.accountCode(id)
-      )
-      toast.success("Account code copied to clipboard")
-    } catch (e) {
-      toast.error("Could not copy account code", {
-        description: (e as Error).message,
-      })
-    }
-  }
+  const isKnown = useAddressBook().includes(id)
+  const [editing, setEditing] = useState<"name" | "note">()
+  const stopEditing = () => setEditing(undefined)
 
   return (
-    <div className="grid gap-4">
-      <DialogHeader className="flex-row items-center gap-3 pr-8">
-        {/* Yours is in the form below */}
-        {!(isSelf && profile) && <AvatarViewer id={id} />}
-        <div className="grid min-w-0 gap-0.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DialogTitle className="truncate text-base">
-                  <EmojiText text={name} />
-                </DialogTitle>
-              </TooltipTrigger>
-              <FullIdentifier id={id} />
-            </Tooltip>
-            {isSelf && <Badge variant="secondary">you</Badge>}
-            {!hasName && <CopyIdentifier id={id} />}
+    <div className="grid gap-5">
+      <DialogHeader className="flex-row items-center gap-4 pr-8">
+        <AvatarViewer id={id} />
+        <div className="grid min-w-0 flex-1 gap-1">
+          <div className="flex min-w-0 items-center gap-1">
+            <DialogTitle className="truncate text-lg font-semibold">
+              <EmojiText text={name} />
+            </DialogTitle>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
+              aria-label="Change the name you see"
+              onClick={() => setEditing("name")}
+            >
+              <PencilIcon />
+            </Button>
           </div>
-          {hasName && <CopyIdentifier id={id} short />}
-          {!isSelf && <Presence id={id} />}
+          {contact?.name && ownName && (
+            <p className="truncate text-sm text-muted-foreground">
+              Goes by <EmojiText text={ownName} />
+            </p>
+          )}
+          <Presence id={id} />
         </div>
         <DialogDescription className="sr-only">
           What you know about this person
         </DialogDescription>
       </DialogHeader>
 
-      {isKnown && (
-        <List>
-          <ListButton
-            icon={<KeyRoundIcon />}
-            onClick={copyAccountCode}
-            actions={<CopyIcon className="size-4" />}
-            chevron={false}
-          >
-            <ItemTitle className="font-normal">Copy account code</ItemTitle>
-          </ListButton>
-          {isSelf && <DevicesRow />}
-        </List>
-      )}
-
-      {isSelf && profile && (
-        <ProfileForm
-          key={`${profile.name}\n${profile.avatar?.id}`}
+      {editing === "name" && (
+        <ContactEditor
           id={id}
-          profile={profile}
+          field="name"
+          about={
+            ownName
+              ? `Only you see it. Empty shows ${ownName} again.`
+              : "Only you see it."
+          }
+          placeholder={ownName ?? "e.g. Alice"}
+          onClose={stopEditing}
         />
       )}
 
-      {!isSelf && (
-        <ContactForm
-          key={`${contact?.name}\n${contact?.note}`}
+      {editing === "note" ? (
+        <ContactEditor
           id={id}
-          ownName={profile?.name}
-          name={contact?.name}
-          note={contact?.note}
+          field="note"
+          about="Only you see it."
+          placeholder="e.g. Met at the meetup"
+          onClose={stopEditing}
         />
+      ) : (
+        <Note text={contact?.note} onEdit={() => setEditing("note")} />
       )}
 
       <MutualChannels id={id} />
+
+      <div className="border-t pt-2">
+        {isKnown && (
+          <CopyAccountCode id={id} about="To add them to a channel" />
+        )}
+        <div className="flex items-center justify-between py-2">
+          <span className="text-xs text-muted-foreground">Identifier</span>
+          <CopyIdentifier id={id} short />
+        </div>
+      </div>
     </div>
+  )
+}
+
+// MARK: Note
+
+function Note({ text, onEdit }: { text?: string; onEdit: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={text ? `Edit the note: ${text}` : undefined}
+      className="flex cursor-pointer items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <span
+        className={cn(
+          "max-h-32 min-w-0 flex-1 overflow-y-auto text-sm wrap-break-word whitespace-pre-wrap",
+          !text && "text-muted-foreground"
+        )}
+      >
+        {text ? <EmojiText text={text} /> : "Add a note"}
+      </span>
+      <PencilIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+    </button>
   )
 }
 
 // MARK: CopyIdentifier
 
 /** Copies the whole `id`; `short` also shows its short form */
-function CopyIdentifier({ id, short }: { id: string; short?: boolean }) {
+export function CopyIdentifier({ id, short }: { id: string; short?: boolean }) {
   const [copied, setCopied] = useState(false)
 
   const copy = async () => {
@@ -168,24 +171,36 @@ function CopyIdentifier({ id, short }: { id: string; short?: boolean }) {
   )
 }
 
-// MARK: DevicesRow
+// MARK: CopyAccountCode
 
-function DevicesRow() {
-  const { account } = useAppContext()
-  const devices = useDevices(account)
-  const [open, setOpen] = useState(false)
+/** Needs `id` to be known: yourself or someone you share a channel with */
+export function CopyAccountCode({ id, about }: { id: string; about?: string }) {
+  const { service } = useAppContext()
+
+  const copy = async () => {
+    try {
+      const code = await service.workspaces.accountCode(id)
+      await navigator.clipboard.writeText(code)
+      toast.success("Account code copied to clipboard")
+    } catch (e) {
+      toast.error("Could not copy account code", {
+        description: (e as Error).message,
+      })
+    }
+  }
 
   return (
-    <>
+    <List>
       <ListButton
-        icon={<SmartphoneIcon />}
-        onClick={() => setOpen(true)}
-        actions={<span className="tabular-nums">{devices.length}</span>}
+        icon={<KeyRoundIcon />}
+        onClick={copy}
+        actions={<CopyIcon className="size-4" />}
+        chevron={false}
       >
-        <ItemTitle className="font-normal">Devices</ItemTitle>
+        <ItemTitle className="font-normal">Copy account code</ItemTitle>
+        {about && <ItemDescription>{about}</ItemDescription>}
       </ListButton>
-      <DevicesDialog open={open} onOpenChange={setOpen} />
-    </>
+    </List>
   )
 }
 
@@ -206,121 +221,57 @@ function Presence({ id }: { id: string }) {
   return <p className="text-xs text-muted-foreground">{formatSeen(seen)}</p>
 }
 
-// MARK: ProfileForm
+// MARK: ContactEditor
 
-function ProfileForm({ id, profile }: { id: string; profile: ZernoProfile }) {
-  const { workspace, service } = useAppContext()
-  const saved = { name: profile.name ?? "", avatar: profile.avatar }
-  const [draft, setDraft] = useState<ProfileDraft>(saved)
-  const [isSaving, setIsSaving] = useState(false)
-
-  const changed =
-    cleanName(draft.name) !== saved.name ||
-    draft.avatar?.id !== saved.avatar?.id
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSaving(true)
-    try {
-      await service.profiles.edit({ workspace, ...draft })
-      toast.success("Profile saved")
-    } catch (e) {
-      toast.error("Could not save your profile", {
-        description: (e as Error).message,
-      })
-    }
-    setIsSaving(false)
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="grid gap-3">
-      <ProfileFields
-        draft={draft}
-        onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))}
-        fallback={<Identicon id={id} className="size-14" />}
-      />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          Everyone in your channels sees these.
-        </p>
-        <Button type="submit" disabled={!changed || isSaving}>
-          Save
-        </Button>
-      </div>
-    </form>
-  )
+interface ContactEditorProps {
+  id: string
+  field: "name" | "note"
+  about: string
+  placeholder: string
+  onClose: () => void
 }
 
-// MARK: ContactForm
-
-function ContactForm({
+/** Your own name or note for someone */
+function ContactEditor({
   id,
-  ownName,
-  name = "",
-  note = "",
-}: {
-  id: string
-  /** The name they chose themselves */
-  ownName?: string
-  name?: string
-  note?: string
-}) {
+  field,
+  about,
+  placeholder,
+  onClose,
+}: ContactEditorProps) {
   const { workspace, service } = useAppContext()
-  const [nameDraft, setNameDraft] = useState(name)
-  const [noteDraft, setNoteDraft] = useState(note)
+  const { name = "", note = "" } = useContact(id) ?? {}
+  const [draft, setDraft] = useState(field === "name" ? name : note)
 
-  const changed = nameDraft.trim() !== name || noteDraft.trim() !== note
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault()
-    service.workspaces.editContact({
-      workspace,
-      id,
-      contact: { name: nameDraft.trim(), note: noteDraft.trim() },
-    })
-    toast.success("Contact saved")
+    const contact = { name, note, [field]: draft.trim() }
+    service.workspaces.editContact({ workspace, id, contact })
+    onClose()
   }
 
+  const Field = field === "name" ? Input : Textarea
   return (
-    <form onSubmit={handleSubmit} className="grid gap-3">
-      <div className="grid gap-1">
-        <Label
-          className="text-xs font-normal text-muted-foreground"
-          htmlFor="contact-name"
-        >
-          Your name for them
-        </Label>
-        <Input
-          id="contact-name"
-          value={nameDraft}
-          onChange={(e) => setNameDraft(e.target.value)}
-          placeholder={ownName ?? "e.g. Alice"}
-          autoComplete="off"
-        />
-        {name && ownName && (
-          <p className="text-xs text-muted-foreground">
-            They call themselves <EmojiText text={ownName} />
-          </p>
-        )}
-      </div>
-      <div className="grid gap-1">
-        <Label
-          className="text-xs font-normal text-muted-foreground"
-          htmlFor="contact-note"
-        >
-          Note
-        </Label>
-        <Textarea
-          id="contact-note"
-          value={noteDraft}
-          onChange={(e) => setNoteDraft(e.target.value)}
-          placeholder="e.g. Met at the meetup"
-          className="min-h-16"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Only you see these.</p>
-        <Button type="submit" disabled={!changed}>
+    <form
+      data-inline-editor
+      onSubmit={save}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      className="grid gap-2"
+    >
+      <Field
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        aria-label={field === "name" ? "Your name for them" : "Note"}
+        placeholder={placeholder}
+        autoComplete="off"
+        autoFocus
+      />
+      <div className="flex items-center gap-2">
+        <p className="mr-auto text-xs text-muted-foreground">{about}</p>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm">
           Save
         </Button>
       </div>
@@ -376,7 +327,7 @@ function MutualChannels({ id }: { id: string }) {
   // itself until one does
   return (
     <div className="hidden gap-1 has-[li]:grid">
-      <h3 className="text-xs text-muted-foreground">Channels</h3>
+      <h3 className="text-xs text-muted-foreground">Channels in common</h3>
       <ScrollArea className="-mx-2 max-h-[min(16rem,40dvh)]">
         <ul className="grid gap-1 px-2">
           {rows.map((row) => (
@@ -439,7 +390,7 @@ function AvatarViewer({ id }: { id: string }) {
           aria-label="Open avatar"
           className="shrink-0 cursor-zoom-in rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <IdentityAvatar id={id} className="size-12" />
+          <IdentityAvatar id={id} className="size-20" />
         </button>
       </DialogTrigger>
       <DialogContent className="w-auto max-w-none border-none bg-transparent p-0 shadow-none sm:max-w-none">

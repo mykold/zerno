@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import { useState, type CSSProperties } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import {
@@ -12,6 +12,8 @@ import {
 } from "@/components/identity-avatar"
 import { Profile } from "@/components/profile"
 import { EmojiText } from "@/components/emoji"
+import { useAppContext } from "@/app-context"
+import { openSettings } from "@/hooks/use-settings-dialog"
 import { useNames } from "@/hooks/use-profiles"
 import { cn } from "cn"
 
@@ -70,10 +72,32 @@ function ProfileDialog({
   id: string
   children: React.ReactNode
 }) {
+  const { account } = useAppContext()
+  const [isOpen, setIsOpen] = useState(false)
+
+  // Yours is the one you can edit
+  const onOpenChange = (open: boolean) => {
+    if (id === account) openSettings("profile")
+    else setIsOpen(open)
+  }
+
   return (
-    <Dialog>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       {children}
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent
+        className="sm:max-w-sm"
+        // Opening a profile is not a wish to rename the person
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).focus()
+        }}
+        onEscapeKeyDown={(e) => {
+          // Escape in an inline editor cancels the edit, not the dialog
+          if ((e.target as Element).closest("[data-inline-editor]")) {
+            e.preventDefault()
+          }
+        }}
+      >
         <Profile id={id} />
       </DialogContent>
     </Dialog>

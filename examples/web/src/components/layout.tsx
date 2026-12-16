@@ -1,4 +1,5 @@
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { SettingsDialog } from "@/components/settings/settings-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 export interface LayoutProps {
@@ -13,6 +14,7 @@ export default function Layout({ sidebar, children }: LayoutProps) {
         {sidebar}
         <main className="w-full min-w-0 flex-1">{children}</main>
       </SidebarProvider>
+      <SettingsDialog />
     </TooltipProvider>
   )
 }
