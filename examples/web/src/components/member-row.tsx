@@ -10,6 +10,8 @@ import {
 } from "@/components/identifier"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { useAppContext } from "@/app-context"
+import { cn } from "cn"
+import { useOnline } from "@/hooks/use-online"
 
 export interface Member {
   id: string
@@ -17,19 +19,21 @@ export interface Member {
   addedBy?: string
 }
 
-/** You first, then the owner, then by power */
+/** You first, then the owner, then who is online, then by power */
 export function useSortedMembers(members: Member[], owner: string): Member[] {
   const { account } = useAppContext()
+  const online = useOnline()
   return useMemo(
     () =>
       [...members].sort(
         (a, b) =>
           Number(b.id === account) - Number(a.id === account) ||
           Number(b.id === owner) - Number(a.id === owner) ||
+          Number(online.has(b.id)) - Number(online.has(a.id)) ||
           b.power.level - a.power.level ||
           a.id.localeCompare(b.id)
       ),
-    [members, owner, account]
+    [members, owner, account, online]
   )
 }
 
@@ -47,6 +51,7 @@ export function MemberRow({
   onClick?: () => void
 }) {
   const { account } = useAppContext()
+  const isOnline = useOnline().has(member.id)
   if (onClick) {
     return (
       <button
@@ -54,9 +59,10 @@ export function MemberRow({
         onClick={onClick}
         className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
       >
-        <IdentityAvatar id={member.id} className="size-6" />
+        <IdentityAvatar id={member.id} className="size-6" isOnline={isOnline} />
         <span className="min-w-0 flex-1 truncate text-sm">
           <ContactLabel id={member.id} />
+          {isOnline && <span className="sr-only">, online</span>}
         </span>
         <PowerBadge power={member.power} />
         <ChevronRightIcon className="size-4 text-muted-foreground" />
@@ -65,15 +71,19 @@ export function MemberRow({
   }
   return (
     <div className="flex items-center gap-2 px-2 py-1.5">
-      <IdentifierAvatar id={member.id} className="size-6" />
+      <IdentifierAvatar id={member.id} className="size-6" isOnline={isOnline} />
       <span className="flex min-w-0 flex-1 gap-1 text-sm font-normal">
         <Identifier id={member.id} className="min-w-0" />
         {member.id === account && (
           <span className="text-muted-foreground">(you)</span>
         )}
+        {isOnline && <span className="sr-only">, online</span>}
       </span>
       {member.id === owner && <Badge variant="secondary">owner</Badge>}
-      <PowerBadge power={member.power} />
+      {/* An owner is always an admin, a phone has no room to say both */}
+      <span className={cn("flex", member.id === owner && "max-sm:hidden")}>
+        <PowerBadge power={member.power} />
+      </span>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { IdentityService } from "./identity.js";
 import { GroupService } from "./groups.js";
 import { AccountService } from "./accounts.js";
 import { InviteService } from "./invites.js";
+import { SignalService } from "./signals.js";
 
 export interface ZernoOptions {
   repo: Repo<KeyhiveExtensions>;
@@ -26,6 +27,7 @@ export class Zerno {
   public readonly groups: GroupService;
   public readonly accounts: AccountService;
   public readonly invites: InviteService;
+  public readonly signals: SignalService;
 
   constructor({ repo, backend }: ZernoOptions) {
     this.repo = repo;
@@ -37,10 +39,20 @@ export class Zerno {
     this.accounts = new AccountService(local, this.identity);
     this.groups = new GroupService(local);
     this.invites = new InviteService(local, this.accounts);
+    this.signals = new SignalService(backend);
   }
 
   /** Calls `listener` whenever keyhive state changes, local or synced */
   onKeyhiveChange(listener: () => void): () => void {
     return this.backend.keyhive().onChange(listener);
+  }
+
+  /**
+   * Folds the keyhive events stored since the start into its archive. The next
+   * start does it otherwise, several times slower.
+   */
+  async compact(): Promise<void> {
+    const local = this.backend.keyhive();
+    await local.queue.run(() => local.storage.ingestEvents(local.keyhive()));
   }
 }

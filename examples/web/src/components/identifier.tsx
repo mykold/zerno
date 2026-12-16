@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import { useState, type CSSProperties } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import {
@@ -6,12 +6,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import {
+  IdentityAvatar,
+  type IdentityAvatarProps,
+} from "@/components/identity-avatar"
 import { Profile } from "@/components/profile"
 import { EmojiText } from "@/components/emoji"
-import { useContact } from "@/hooks/use-contact"
+import { useAppContext } from "@/app-context"
+import { openSettings } from "@/hooks/use-settings-dialog"
+import { useNames } from "@/hooks/use-profiles"
 import { cn } from "cn"
-import { shrinkIdentifier } from "@/utilities"
 
 export interface IdentifierProps {
   id: string
@@ -44,9 +48,9 @@ export function Identifier({ id, className, style }: IdentifierProps) {
   )
 }
 
-export function IdentifierAvatar({ id, className }: IdentifierProps) {
+export function IdentifierAvatar(props: IdentityAvatarProps) {
   return (
-    <ProfileDialog id={id}>
+    <ProfileDialog id={props.id}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -54,7 +58,7 @@ export function IdentifierAvatar({ id, className }: IdentifierProps) {
           aria-hidden
           className="shrink-0 cursor-pointer self-start rounded-full"
         >
-          <IdentityAvatar id={id} className={className} />
+          <IdentityAvatar {...props} />
         </button>
       </DialogTrigger>
     </ProfileDialog>
@@ -68,20 +72,42 @@ function ProfileDialog({
   id: string
   children: React.ReactNode
 }) {
+  const { account } = useAppContext()
+  const [isOpen, setIsOpen] = useState(false)
+
+  // Yours is the one you can edit
+  const onOpenChange = (open: boolean) => {
+    if (id === account) openSettings("profile")
+    else setIsOpen(open)
+  }
+
   return (
-    <Dialog>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       {children}
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent
+        className="sm:max-w-sm"
+        // Opening a profile is not a wish to rename the person
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).focus()
+        }}
+        onEscapeKeyDown={(e) => {
+          // Escape in an inline editor cancels the edit, not the dialog
+          if ((e.target as Element).closest("[data-inline-editor]")) {
+            e.preventDefault()
+          }
+        }}
+      >
         <Profile id={id} />
       </DialogContent>
     </Dialog>
   )
 }
 
-/** The name you gave `id`, or its short form */
+/** See {@link useNames} */
 export function ContactLabel({ id }: { id: string }) {
-  const contact = useContact(id)
-  return <EmojiText text={contact?.name ?? shrinkIdentifier(id)} />
+  const nameOf = useNames()
+  return <EmojiText text={nameOf(id)} />
 }
 
 export function FullIdentifier({ id }: { id: string }) {

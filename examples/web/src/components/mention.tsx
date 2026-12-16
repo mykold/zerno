@@ -1,11 +1,8 @@
 import type { Components } from "react-markdown"
-import { useDocSelector } from "zerno-react"
 
-import { useAppContext } from "@/app-context"
 import { EmojiText } from "@/components/emoji"
 import { Identifier } from "@/components/identifier"
-import type { ZernoContact } from "@/service"
-import { shrinkIdentifier } from "@/utilities"
+import { useNames } from "@/hooks/use-profiles"
 
 // Messages store mentions as `@<identifier>`, names are only yours
 export const MENTION_PATTERN = /@([0-9a-f]{64})\b/g
@@ -20,12 +17,9 @@ export function linkMentions(content: string): string {
 /** Plain text with mentions as names, for previews and search */
 export function labelMentions(
   content: string,
-  contacts: Record<string, ZernoContact>
+  nameOf: (id: string) => string
 ): string {
-  return content.replace(
-    MENTION_PATTERN,
-    (_, id: string) => `@${contacts[id]?.name ?? shrinkIdentifier(id)}`
-  )
+  return content.replace(MENTION_PATTERN, (_, id: string) => `@${nameOf(id)}`)
 }
 
 export function mentions(content: string): string[] {
@@ -55,7 +49,5 @@ export function Mention({ id }: { id: string }) {
 }
 
 export function MentionLabels({ content }: { content: string }) {
-  const { workspace } = useAppContext()
-  const contacts = useDocSelector(workspace, (d) => d.contacts)
-  return <EmojiText text={labelMentions(content, contacts)} />
+  return <EmojiText text={labelMentions(content, useNames())} />
 }

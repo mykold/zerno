@@ -21,21 +21,24 @@ export function useAddressBook(): string[] {
   })
   const [ids, setIds] = useState<string[]>([])
 
-  const groups = useMemo(
-    () => [...new Set([...channels.values()].map((channel) => channel.group))],
-    [channels]
-  )
+  // A string, so a change in a channel does not collect everyone again
+  const groups = useMemo(() => {
+    const groups = new Set<string>()
+    for (const channel of channels.values()) groups.add(channel.group)
+    return [...groups].join(" ")
+  }, [channels])
 
   useEffect(() => {
     let isMounted = true
     const collect = async () => {
       const ids = new Set<string>()
-      for (const group of groups) {
+      for (const group of groups.split(" ").filter(Boolean)) {
         for (const member of await zerno.groups.members(group)) {
           ids.add(toHex(member.id.toBytes()))
         }
+        if (!isMounted) return
       }
-      if (isMounted) setIds([...ids])
+      setIds([...ids])
     }
     collect().catch(console.error)
     return () => {

@@ -4,7 +4,11 @@ import { Power, toHex } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
 import type { FileService, ZernoFile } from "./files.js"
-import { PAGE_SIZE, type ZernoMessageList } from "./messages.js"
+import {
+  PAGE_SIZE,
+  type ZernoMessage,
+  type ZernoMessageList,
+} from "./messages.js"
 
 export interface ZernoChannel {
   name: string
@@ -19,6 +23,9 @@ export interface ZernoChannel {
     string /* Device Identifier */,
     AutomergeUrl /* ZernoFileList */
   >
+  profiles?: Record<string /* Account id */, AutomergeUrl /* ZernoProfile */>
+  // Replaced when someone is removed, so they stop hearing it
+  typing?: string /* Signal address */
 }
 
 // Every member sees this, so the link itself is only in the creator's workspace
@@ -66,8 +73,32 @@ export class ChannelService {
       author,
       messages: [],
       reactions: {},
+      keepsReactions: true,
       clock: 0,
     })
+  }
+
+  /**
+   * The pages of `device` that can have a reaction to a message: a page
+   * started after it was seen has only messages with a later clock
+   */
+  private async pagesSince(
+    channel: DocHandle<ZernoChannel>,
+    device: string,
+    clock: number
+  ): Promise<DocHandle<ZernoMessageList>[]> {
+    const pages: DocHandle<ZernoMessageList>[] = []
+    let url: AutomergeUrl | undefined = channel.fullDoc().messages[device]
+    while (url) {
+      const page: DocHandle<ZernoMessageList> =
+        await this.zerno.documents.find<ZernoMessageList>(url)
+      pages.push(page)
+      const { keepsReactions, messages, previous } = page.fullDoc()
+      if (!keepsReactions) break
+      if (messages.some((message) => message.clock <= clock)) break
+      url = previous
+    }
+    return pages
   }
 
   private async startMessageList(
@@ -101,16 +132,11 @@ export class ChannelService {
     let messageList = await this.myMessageList(args.channel, args.author)
 
     if (messageList.fullDoc().messages.length >= PAGE_SIZE) {
-      const reactions: ZernoMessageList["reactions"] = {}
-      for (const [id, emoji] of Object.entries(
-        messageList.fullDoc().reactions
-      )) {
-        reactions[id] = [...emoji]
-      }
       messageList = await this.startMessageList(args.channel, {
         author: args.author,
         messages: [],
-        reactions,
+        reactions: {},
+        keepsReactions: true,
         clock: messageList.fullDoc().clock,
         previous: messageList.url,
       })
@@ -131,39 +157,39 @@ export class ChannelService {
     })
   }
 
-  /** Adds your `emoji` to message `id`, or takes it back from all your devices */
+  /** Adds your `emoji` to the message, or takes it back from all your devices */
   async toggleReaction(args: {
     channel: DocHandle<ZernoChannel>
-    id: string
+    message: ZernoMessage
     emoji: string
     author: string
   }) {
+    const { id, clock } = args.message
     const account = await this.zerno.accounts.find(args.author)
     const mine: DocHandle<ZernoMessageList>[] = []
     for (const device of await this.zerno.accounts.devices(account)) {
-      const url = args.channel.fullDoc().messages[toHex(device.toBytes())]
-      if (url) mine.push(await this.zerno.documents.find<ZernoMessageList>(url))
+      mine.push(
+        ...(await this.pagesSince(args.channel, toHex(device.toBytes()), clock))
+      )
     }
 
-    const isReacted = mine.some((list) =>
-      list.fullDoc().reactions[args.id]?.includes(args.emoji)
+    const reacted = mine.filter((list) =>
+      list.fullDoc().reactions[id]?.includes(args.emoji)
     )
-    if (isReacted) {
-      for (const list of mine) {
+    if (reacted.length > 0) {
+      for (const list of reacted) {
         await list.change((d) => {
-          const emojis = d.reactions[args.id]
-          if (!emojis) return
-          const index = emojis.indexOf(args.emoji)
-          if (index !== -1) emojis.splice(index, 1)
-          if (emojis.length === 0) delete d.reactions[args.id]
+          const emojis = d.reactions[id]
+          emojis.splice(emojis.indexOf(args.emoji), 1)
+          if (emojis.length === 0) delete d.reactions[id]
         })
       }
     } else {
       const list = await this.myMessageList(args.channel, args.author)
       await list.change((d) => {
         // Read back after assigning: the assigned [] is not the document's list
-        d.reactions[args.id] ??= []
-        d.reactions[args.id].push(args.emoji)
+        d.reactions[id] ??= []
+        d.reactions[id].push(args.emoji)
       })
     }
   }

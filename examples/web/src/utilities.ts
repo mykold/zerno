@@ -46,6 +46,17 @@ export function formatDay(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }
 
+/** `seen` is the start of an hour, so nothing here is more exact */
+export function formatSeen(seen: number): string {
+  const hours = Math.floor((Date.now() - seen) / 3_600_000)
+  if (hours < 1) return "Last here this hour"
+  if (hours === 1) return "Last here an hour ago"
+  if (hours < 24) return `Last here ${hours} hours ago`
+  const day = formatDay(seen)
+  if (day === "Yesterday") return "Last here yesterday"
+  return `Last here on ${day}`
+}
+
 export function formatDate(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }

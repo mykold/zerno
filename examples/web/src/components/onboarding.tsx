@@ -4,33 +4,46 @@ import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { QrCode } from "@/components/qr-code"
 import { useLinkedCode } from "@/hooks/use-linked-code"
 import { useLinkedWorkspace } from "@/hooks/use-linked-workspace"
 import { deviceLink } from "@/lib/device-link"
-import type { Service } from "@/service"
+import { PrivacySwitches } from "@/components/privacy-switches"
+import { PhotoField } from "@/components/photo-field"
+import {
+  DEFAULT_PRIVACY,
+  MAX_NAME_LENGTH,
+  type Service,
+  type ZernoAvatar,
+  type ZernoPrivacy,
+} from "@/service"
+
+interface ProfileDraft {
+  name: string
+  avatar?: ZernoAvatar
+}
+
+/** What someone chooses before their account exists */
+export interface AccountSetup extends ProfileDraft {
+  privacy: ZernoPrivacy
+  hasSkipped?: boolean
+}
 
 export interface OnboardingProps {
   service: Service
-  onCreate: () => Promise<void>
+  onCreate: (setup: AccountSetup) => Promise<void>
   onLinked: (url: AutomergeUrl) => void
 }
 
 export function Onboarding({ service, onCreate, onLinked }: OnboardingProps) {
-  const [isCreating, setIsCreating] = useState(false)
+  const [isSettingUp, setIsSettingUp] = useState(false)
   const [isLinking, setIsLinking] = useState(false)
   const [linkedCode] = useLinkedCode()
 
-  const handleCreate = async () => {
-    setIsCreating(true)
-    try {
-      await onCreate()
-    } catch (e) {
-      toast.error("Could not create account", {
-        description: (e as Error).message,
-      })
-      setIsCreating(false)
-    }
+  if (isSettingUp) {
+    return <SetUp onBack={() => setIsSettingUp(false)} onCreate={onCreate} />
   }
 
   if (isLinking) {
@@ -55,14 +68,8 @@ export function Onboarding({ service, onCreate, onLinked }: OnboardingProps) {
           Settings, then Devices
         </p>
       )}
-      <Button onClick={handleCreate} disabled={isCreating}>
-        Create account
-      </Button>
-      <Button
-        variant="outline"
-        onClick={() => setIsLinking(true)}
-        disabled={isCreating}
-      >
+      <Button onClick={() => setIsSettingUp(true)}>Create account</Button>
+      <Button variant="outline" onClick={() => setIsLinking(true)}>
         Link to an account
       </Button>
     </OnboardingFrame>
@@ -91,6 +98,109 @@ function OnboardingFrame({ children }: { children: React.ReactNode }) {
     </div>
   )
 }
+
+// MARK: SetUp
+
+interface SetUpProps {
+  onBack: () => void
+  onCreate: (setup: AccountSetup) => Promise<void>
+}
+
+function SetUp({ onBack, onCreate }: SetUpProps) {
+  const [profile, setProfile] = useState<ProfileDraft>({ name: "" })
+  const [privacy, setPrivacy] = useState(DEFAULT_PRIVACY)
+  const [isCreating, setIsCreating] = useState(false)
+
+  const create = async (setup: AccountSetup) => {
+    setIsCreating(true)
+    try {
+      await onCreate(setup)
+    } catch (e) {
+      toast.error("Could not create account", {
+        description: (e as Error).message,
+      })
+      setIsCreating(false)
+    }
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    create({ ...profile, privacy })
+  }
+
+  const skip = () =>
+    create({ name: "", privacy: DEFAULT_PRIVACY, hasSkipped: true })
+
+  return (
+    <div className="h-dvh w-full overflow-y-auto bg-background text-foreground">
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-6 px-4 py-6"
+      >
+        <div className="grid gap-1">
+          <h1 className="text-xl font-semibold">Set up your account</h1>
+          <p className="text-sm text-muted-foreground">
+            You can change all of this later.
+          </p>
+        </div>
+        <section className="grid gap-3" aria-label="Profile">
+          <PhotoField
+            avatar={profile.avatar}
+            onChange={(avatar) => setProfile((p) => ({ ...p, avatar }))}
+          />
+          <div className="grid gap-1">
+            <Label
+              className="text-xs font-normal text-muted-foreground"
+              htmlFor="setup-name"
+            >
+              Name
+            </Label>
+            <Input
+              id="setup-name"
+              value={profile.name}
+              maxLength={MAX_NAME_LENGTH}
+              onChange={(e) =>
+                setProfile((p) => ({ ...p, name: e.target.value }))
+              }
+              placeholder="e.g. Alice"
+              autoComplete="off"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Everyone in your channels sees these. Both are optional.
+          </p>
+        </section>
+        <section className="-mx-2 grid gap-1" aria-label="Privacy">
+          <PrivacySwitches privacy={privacy} onChange={setPrivacy} />
+        </section>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBack}
+            disabled={isCreating}
+          >
+            Back
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="ml-auto"
+            onClick={skip}
+            disabled={isCreating}
+          >
+            Skip
+          </Button>
+          <Button type="submit" disabled={isCreating}>
+            Create account
+          </Button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+// MARK: LinkAccount
 
 interface LinkAccountProps {
   service: Service
@@ -140,7 +250,7 @@ function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
         )}
       </div>
       <p className="text-center text-sm text-muted-foreground">
-        No camera? Send it the link and open it there, or paste it in Account,
+        No camera? Send it the link and open it there, or paste it in Settings,
         then Devices
       </p>
       <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">

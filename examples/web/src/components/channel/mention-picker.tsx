@@ -1,9 +1,10 @@
 import { useState } from "react"
 import type { DocHandle } from "zerno-react"
-import { useDocSelector, useGroupMembers } from "zerno-react"
+import { useGroupMembers } from "zerno-react"
 
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { useAppContext } from "@/app-context"
+import { useNames } from "@/hooks/use-profiles"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 import { shrinkIdentifier } from "@/utilities"
@@ -31,7 +32,7 @@ export function useMentionPicker(
 ) {
   const { service, workspace, account: myId } = useAppContext()
   const members = useGroupMembers(channel.fullDoc().group)
-  const contacts = useDocSelector(workspace, (d) => d.contacts)
+  const nameOf = useNames()
 
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
@@ -40,6 +41,16 @@ export function useMentionPicker(
   const before = content.slice(0, caret)
   const query = QUERY_PATTERN.exec(before)?.[1]
 
+  // The draft knows who is mentioned by the label, so two people never share
+  // one
+  const labelOf = (id: string) => {
+    const name = nameOf(id)
+    const isShared = members.some(
+      (member) => member.id !== id && nameOf(member.id) === name
+    )
+    return isShared ? `${name} (${shrinkIdentifier(id)})` : name
+  }
+
   const suggestions: Suggestion[] =
     query === undefined || before === dismissed
       ? []
@@ -47,7 +58,7 @@ export function useMentionPicker(
           .filter((member) => member.id !== myId)
           .map((member) => ({
             id: member.id,
-            label: contacts[member.id]?.name ?? shrinkIdentifier(member.id),
+            label: labelOf(member.id),
           }))
           .filter(
             ({ id, label }) =>

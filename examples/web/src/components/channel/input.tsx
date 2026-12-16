@@ -35,7 +35,7 @@ import { useTyping } from "@/hooks/use-typing"
 import { TypingDots } from "@/components/typing-dots"
 import { useDroppedFiles } from "@/hooks/use-dropped-files"
 import { useUnsentFiles } from "@/hooks/use-unsent-files"
-import { useContact } from "@/hooks/use-contact"
+import { useNames } from "@/hooks/use-profiles"
 import { ContactLabel } from "@/components/identifier"
 import { UnsentFiles } from "@/components/channel/unsent-files"
 import { useMentionPicker } from "@/components/channel/mention-picker"
@@ -44,7 +44,6 @@ import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
 import { saveFiles } from "@/lib/save-files"
 import { messageText, type ZernoChannel } from "@/service"
-import { shrinkIdentifier } from "@/utilities"
 
 const FOOTER =
   "shrink-0 bg-background px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
@@ -130,8 +129,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   })
   const typers = useTyping(channel, content.trim())
   const channelName = useDocSelector(channel, (d) => d.name)
-  const replyAuthor = replyingTo?.author ?? ""
-  const replyContact = useContact(replyAuthor)
+  const nameOf = useNames()
   const mentionPicker = useMentionPicker(
     channel,
     content,
@@ -176,6 +174,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     const args = { workspace, channelUrl: selectedChannelUrl }
     const files = unsent.files
     service.workspaces.drafts.clear(args)
+    setContent("")
     unsent.clear()
     try {
       await service.channels.sendMessage({
@@ -245,7 +244,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
 
   let placeholder = `Message #${channelName}`
   if (replyingTo) {
-    placeholder = `Reply to ${replyContact?.name ?? shrinkIdentifier(replyAuthor)}`
+    placeholder = `Reply to ${nameOf(replyingTo.author)}`
   }
 
   return (

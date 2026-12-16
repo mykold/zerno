@@ -2,6 +2,7 @@ import {
   forwardRef,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -44,6 +45,7 @@ import { EmptyChannel } from "./empty-channel"
 const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
 const FIRST_ITEM_INDEX = 1_000_000
 const STICK_THRESHOLD = 32
+const MARK_READ_MS = 10_000
 const UNSTICK_KEYS = ["ArrowUp", "PageUp", "Home"]
 
 const VirtuosoList = forwardRef<
@@ -130,6 +132,7 @@ export function ChannelMessageList({
     () => new Map(messages.map((message) => [message.id, message])),
     [messages]
   )
+  const { messagesByIdRef } = useMessageEditing()
 
   const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
     suspense: true,
@@ -141,7 +144,7 @@ export function ChannelMessageList({
       try {
         await service.channels.toggleReaction({
           channel,
-          id,
+          message: messagesByIdRef.current.get(id)!,
           emoji,
           author: myId,
         })
@@ -150,7 +153,7 @@ export function ChannelMessageList({
         toast.error("Could not react", { description: message })
       }
     },
-    [service, channel, myId]
+    [service, channel, myId, messagesByIdRef]
   )
 
   // TODO: Make this configurable
@@ -180,7 +183,6 @@ export function ChannelMessageList({
     startReplying,
     replyToId,
     showReplyingTo,
-    messagesByIdRef,
     lastOwnMessageIdRef,
   } = useMessageEditing()
 
@@ -235,25 +237,40 @@ export function ChannelMessageList({
   // Newest message per author: what scrolling to the bottom has shown
   const latestByAuthor = useMemo(() => {
     const latest: Record<string, number> = {}
-    for (const message of messages) latest[message.author] = message.clock
+    for (const message of messages) {
+      if (message.author !== myId) latest[message.author] = message.clock
+    }
     return latest
-  }, [messages])
+  }, [messages, myId])
 
   // Read means seen: the newest message is on screen in a visible tab
+  const seenRef = useRef<Record<string, number>>({})
   useEffect(() => {
     if (!isAtBottom) return
-    const markRead = () => {
-      if (document.visibilityState !== "visible") return
+    const see = () => {
+      if (!document.hidden) seenRef.current = latestByAuthor
+    }
+    see()
+    document.addEventListener("visibilitychange", see)
+    return () => document.removeEventListener("visibilitychange", see)
+  }, [isAtBottom, latestByAuthor])
+
+  // A write stays in the workspace forever, so not one for every message
+  useLayoutEffect(() => {
+    const markRead = () =>
       service.workspaces.markRead({
         workspace,
         channelUrl: selectedChannelUrl,
-        until: latestByAuthor,
+        until: seenRef.current,
       })
-    }
-    markRead()
+    const timer = setInterval(markRead, MARK_READ_MS)
     document.addEventListener("visibilitychange", markRead)
-    return () => document.removeEventListener("visibilitychange", markRead)
-  }, [isAtBottom, latestByAuthor, service, workspace, selectedChannelUrl])
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", markRead)
+      markRead()
+    }
+  }, [service, workspace, selectedChannelUrl])
   // Follows the bottom when the viewport shrinks, e.g. when the on-screen
   // keyboard opens
   const detachScrollerRef = useRef<() => void>(undefined)

@@ -1,7 +1,6 @@
 import { useDeferredValue, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { SearchIcon } from "lucide-react"
-import { useDocSelector } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,7 +15,7 @@ import { IdentityAvatar } from "@/components/identity-avatar"
 import { useMessagePages } from "@/hooks/use-message-pages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
-import { useAppContext } from "@/app-context"
+import { useNames } from "@/hooks/use-profiles"
 import { messageText, type ZernoChannel } from "@/service"
 import { formatMessageTimestamp } from "@/utilities"
 
@@ -28,8 +27,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   const [query, setQuery] = useState("")
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
   const [, setSearchParams] = useSearchParams()
-  const { workspace } = useAppContext()
-  const contacts = useDocSelector(workspace, (d) => d.contacts)
+  const nameOf = useNames()
 
   const { messages, hasOlder, loadOlder } = useMessagePages(channel)
 
@@ -38,13 +36,13 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
     // ponytail: scans every message per keystroke, index if channels get big
     const results = []
     for (let i = messages.length - 1; i >= 0; i--) {
-      const text = labelMentions(messageText(messages[i]), contacts)
+      const text = labelMentions(messageText(messages[i]), nameOf)
       if (!text.toLowerCase().includes(deferredQuery)) continue
       results.push({ message: messages[i], text })
       if (results.length === MAX_RESULTS) break
     }
     return results
-  }, [messages, contacts, deferredQuery])
+  }, [messages, nameOf, deferredQuery])
 
   const pick = (id: string) => {
     setSearchParams({ message: id })

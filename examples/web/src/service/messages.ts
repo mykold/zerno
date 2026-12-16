@@ -2,7 +2,9 @@ import type { AutomergeUrl, ImmutableString } from "@automerge/automerge-repo"
 
 import { isPhoto, type ZernoFile } from "./files.js"
 
-export const PAGE_SIZE = 100
+// Every page is a document with its own keys, and keyhive slows down with the
+// square of their number; a page of 300 opens about as fast as one of 100
+export const PAGE_SIZE = 300
 
 export interface ZernoMessage {
   id: string
@@ -25,6 +27,9 @@ export interface ZernoMessageList {
   reactions: Record<string /* ZernoMessage.id */, string[] /* emoji */>
   clock: number /* ZernoMessage.clock */
   previous?: AutomergeUrl /* ZernoMessageList */
+  // Reactions stay in the page that was the newest when they were made. A page
+  // from before that has a copy of all the older ones instead
+  keepsReactions?: boolean
 }
 
 export function compareMessages(a: ZernoMessage, b: ZernoMessage): number {
