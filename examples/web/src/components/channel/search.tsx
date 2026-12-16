@@ -17,8 +17,7 @@ import { useMessagePages } from "@/hooks/use-message-pages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
 import { useAppContext } from "@/app-context"
-import { messageText } from "@/lib/attachments"
-import type { ZernoChannel } from "@/service"
+import { messageText, type ZernoChannel } from "@/service"
 import { formatMessageTimestamp } from "@/utilities"
 
 const MAX_RESULTS = 50

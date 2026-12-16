@@ -33,15 +33,14 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
-import { messageText } from "@/lib/attachments"
-import type { ZernoMessage } from "@/service"
+import { messageText, type ZernoMessage } from "@/service"
 import type { ChatTimelineEntry } from "./timeline"
 import {
   getMessageActions,
   MessageActionButtons,
   MessageActionMenuItems,
 } from "./actions"
-import { Attachments } from "./attachments"
+import { Files } from "./files"
 import { MessageSheet } from "./message-sheet"
 import { QuickReactionItems, ReactionPicker, Reactions } from "./reactions"
 import type { Reaction } from "@/hooks/use-reactions"
@@ -140,7 +139,7 @@ function MessageInlineEditor({
   )
 
   // A message with files may lose its text
-  const canSave = !!draft.trim() || !!message.attachments
+  const canSave = !!draft.trim() || !!message.files
 
   const handleSave = async () => {
     if (!messageList) return
@@ -178,9 +177,9 @@ function MessageInlineEditor({
   return (
     <Bubble variant="outline" className="max-w-[min(80%,40rem)]">
       <BubbleContent className="py-1">
-        {message.attachments && (
+        {message.files && (
           <div className="-mx-3 -mt-1 mb-1">
-            <Attachments attachments={message.attachments} />
+            <Files files={message.files} />
           </div>
         )}
         <Textarea
@@ -323,14 +322,12 @@ function MessageBubble({
           )}
           <BubbleContent className="border-0 p-0">
             {/* As wide as the files, so a long caption wraps under them */}
-            {message.attachments && (
-              <Attachments attachments={message.attachments} />
-            )}
+            {message.files && <Files files={message.files} />}
             {(message.content.val || message.editedAt) && (
               <div
                 className={cn(
                   "border border-transparent px-2.5 py-1",
-                  message.attachments && "w-0 min-w-full"
+                  message.files && "w-0 min-w-full"
                 )}
               >
                 <MessageExpandableContent content={message.content.val} />

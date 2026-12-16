@@ -1,29 +1,26 @@
 import { useMemo, useState } from "react"
 import { ImageOffIcon } from "lucide-react"
-import { useDocument } from "zerno-react"
 
-import { readFile, type ZernoFilePage } from "@/service"
-import { objectUrl, type ImageAttachment } from "@/lib/attachments"
+import type { ZernoPhotoFile } from "@/service"
+import { useFileChunks } from "@/hooks/use-file-chunks"
+import { fileUrl } from "@/lib/file-url"
 import { cn } from "cn"
 
 export interface PhotoProps {
-  attachment: ImageAttachment
+  file: ZernoPhotoFile
   fit: "cover" | "contain"
   className?: string
 }
 
 /** Fills its parent: a blurred preview first, then the photo over it */
-export function Photo({ attachment, fit, className }: PhotoProps) {
-  const { id, type, name, image } = attachment
-  const [page] = useDocument<ZernoFilePage>(attachment.page, {
-    suspense: false,
-  })
-  const chunks = page && readFile(page, attachment)
+export function Photo({ file, fit, className }: PhotoProps) {
+  const { id, type, name, photo } = file
+  const chunks = useFileChunks(file)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isBroken, setIsBroken] = useState(false)
   const preview = useMemo(
-    () => objectUrl(`${id}-preview`, [image.preview], "image/webp"),
-    [id, image.preview]
+    () => fileUrl(`${id}-preview`, [photo.preview], "image/webp"),
+    [id, photo.preview]
   )
 
   return (
@@ -38,7 +35,7 @@ export function Photo({ attachment, fit, className }: PhotoProps) {
       )}
       {chunks && !isBroken && (
         <img
-          src={objectUrl(id, chunks, type)}
+          src={fileUrl(id, chunks, type)}
           alt={name}
           draggable={false}
           onLoad={() => setIsLoaded(true)}

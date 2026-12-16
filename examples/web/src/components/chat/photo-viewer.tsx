@@ -6,27 +6,27 @@ import {
   XIcon,
 } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
-import { useDocument } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
-import { readFile, type ZernoFilePage } from "@/service"
-import { saveAs, type ImageAttachment } from "@/lib/attachments"
+import type { ZernoPhotoFile } from "@/service"
+import { useFileChunks } from "@/hooks/use-file-chunks"
+import { downloadFile } from "@/lib/file-url"
 import { Photo } from "./photo"
 
 const SWIPE_PX = 50
 
-export interface ImageViewerProps {
-  photos: ImageAttachment[]
+export interface PhotoViewerProps {
+  photos: ZernoPhotoFile[]
   /** `null` closes it */
   index: number | null
   onIndexChange: (index: number | null) => void
 }
 
-export function ImageViewer({
+export function PhotoViewer({
   photos,
   index,
   onIndexChange,
-}: ImageViewerProps) {
+}: PhotoViewerProps) {
   return (
     <DialogPrimitive.Root
       open={index !== null}
@@ -35,29 +35,32 @@ export function ImageViewer({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
         {index !== null && (
-          <Viewer photos={photos} index={index} onIndexChange={onIndexChange} />
+          <PhotoViewerContent
+            photos={photos}
+            index={index}
+            onIndexChange={onIndexChange}
+          />
         )}
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   )
 }
 
-function Viewer({
+function PhotoViewerContent({
   photos,
   index,
   onIndexChange,
-}: ImageViewerProps & { index: number }) {
-  const photo = photos[index]
-  const [page] = useDocument<ZernoFilePage>(photo.page, { suspense: false })
-  const chunks = page && readFile(page, photo)
+}: PhotoViewerProps & { index: number }) {
+  const file = photos[index]
+  const chunks = useFileChunks(file)
   const touchX = useRef<number>(null)
 
-  const go = (step: number) => {
+  const move = (step: number) => {
     const next = index + step
     if (next >= 0 && next < photos.length) onIndexChange(next)
   }
 
-  const { width, height } = photo.image
+  const { width, height } = file.photo
 
   return (
     <DialogPrimitive.Content
@@ -67,8 +70,8 @@ function Viewer({
       onContextMenu={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft") go(-1)
-        if (e.key === "ArrowRight") go(1)
+        if (e.key === "ArrowLeft") move(-1)
+        if (e.key === "ArrowRight") move(1)
       }}
       onTouchStart={(e) => {
         touchX.current = e.touches.length === 1 ? e.touches[0].clientX : null
@@ -76,13 +79,13 @@ function Viewer({
       onTouchEnd={(e) => {
         if (touchX.current === null) return
         const moved = e.changedTouches[0].clientX - touchX.current
-        if (Math.abs(moved) > SWIPE_PX) go(moved > 0 ? -1 : 1)
+        if (Math.abs(moved) > SWIPE_PX) move(moved > 0 ? -1 : 1)
       }}
       className="fixed inset-0 z-50 flex flex-col text-white outline-none select-none"
     >
       <div className="flex shrink-0 items-center gap-1 p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <DialogPrimitive.Title className="min-w-0 flex-1 truncate px-2 text-sm font-medium">
-          {photo.name}
+          {file.name}
           {photos.length > 1 && (
             <span className="ml-2 font-normal text-white/60 tabular-nums">
               {index + 1} of {photos.length}
@@ -94,7 +97,7 @@ function Viewer({
           size="icon"
           aria-label="Download"
           disabled={!chunks}
-          onClick={() => saveAs(photo.name, chunks!)}
+          onClick={() => downloadFile(file.name, chunks!)}
           className="hover:bg-white/15 hover:text-white dark:hover:bg-white/15"
         >
           <DownloadIcon />
@@ -115,22 +118,26 @@ function Viewer({
         onClick={(e) => e.target === e.currentTarget && onIndexChange(null)}
       >
         <div
-          key={photo.id}
+          key={file.id}
           className="relative max-h-full max-w-full overflow-hidden"
           style={{
             aspectRatio: `${width} / ${height}`,
             width: `min(${width}px, 100%, calc((100dvh - 5rem) * ${width / height}))`,
           }}
         >
-          <Photo attachment={photo} fit="contain" />
+          <Photo file={file} fit="contain" />
         </div>
         {photos.length > 1 && (
           <>
-            <Step side="left" disabled={index === 0} onClick={() => go(-1)} />
-            <Step
+            <StepButton
+              side="left"
+              disabled={index === 0}
+              onClick={() => move(-1)}
+            />
+            <StepButton
               side="right"
               disabled={index === photos.length - 1}
-              onClick={() => go(1)}
+              onClick={() => move(1)}
             />
           </>
         )}
@@ -139,7 +146,7 @@ function Viewer({
   )
 }
 
-function Step({
+function StepButton({
   side,
   ...props
 }: {

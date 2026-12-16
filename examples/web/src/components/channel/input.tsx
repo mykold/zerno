@@ -33,20 +33,17 @@ import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useTyping } from "@/hooks/use-typing"
 import { TypingDots } from "@/components/typing-dots"
-import {
-  saveFiles,
-  useAttachments,
-  useDroppedFiles,
-} from "@/hooks/use-attachments"
+import { useDroppedFiles } from "@/hooks/use-dropped-files"
+import { useUnsentFiles } from "@/hooks/use-unsent-files"
 import { useContact } from "@/hooks/use-contact"
 import { ContactLabel } from "@/components/identifier"
-import { AttachmentTray } from "@/components/channel/attachment-tray"
+import { UnsentFiles } from "@/components/channel/unsent-files"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { MentionLabels } from "@/components/mention"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
-import { messageText } from "@/lib/attachments"
-import type { ZernoChannel } from "@/service"
+import { saveFiles } from "@/lib/save-files"
+import { messageText, type ZernoChannel } from "@/service"
 import { shrinkIdentifier } from "@/utilities"
 
 const FOOTER =
@@ -143,12 +140,12 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   )
 
   const canWrite = !!myPower?.atLeast(Power.edit())
-  const attachments = useAttachments(selectedChannelUrl)
+  const unsent = useUnsentFiles(selectedChannelUrl)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const addFiles = (files: File[]) => {
     if (!canWrite) return
     composerRef.current?.focus()
-    attachments.add(files)
+    unsent.add(files)
   }
   const isDragging = useDroppedFiles(addFiles)
 
@@ -167,8 +164,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   }
 
   const canSend =
-    attachments.preparing === 0 &&
-    (!!content.trim() || attachments.files.length > 0)
+    unsent.preparingCount === 0 && (!!content.trim() || unsent.files.length > 0)
 
   const handleSendMessage = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -178,21 +174,21 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     // already be typed by the time it is sent
     const message = mentionPicker.toMessage(content.trim())
     const args = { workspace, channelUrl: selectedChannelUrl }
-    const files = attachments.files
+    const files = unsent.files
     service.workspaces.drafts.clear(args)
-    attachments.clear()
+    unsent.clear()
     try {
       await service.channels.sendMessage({
         channel,
         author: account,
         content: message,
         replyTo: replyToId,
-        attachments: await saveFiles(service, channel, files),
+        files: await saveFiles(service, channel, files),
         after: clockRef.current,
       })
     } catch (e) {
       setContent(content)
-      attachments.restore(files)
+      unsent.restore(files)
       service.workspaces.drafts.reply({ ...args, replyTo: replyToId })
       toast.error("Could not send message", {
         description: (e as Error).message,
@@ -326,10 +322,10 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
               </Button>
             </div>
           )}
-          <AttachmentTray
-            files={attachments.files}
-            preparing={attachments.preparing}
-            onRemove={attachments.remove}
+          <UnsentFiles
+            files={unsent.files}
+            preparingCount={unsent.preparingCount}
+            onRemove={unsent.remove}
           />
           <div className="flex items-end gap-0.5 p-1">
             <input
