@@ -10,6 +10,7 @@ import type { StorageAdapter } from "@automerge/automerge-repo-subduction";
  */
 export class NodeFSStorageAdapter implements StorageAdapter {
   private readonly ready: Promise<string | undefined>;
+  private lastSave: Promise<void> = Promise.resolve();
 
   constructor(private readonly directory: string) {
     this.ready = mkdir(directory, { recursive: true });
@@ -40,7 +41,14 @@ export class NodeFSStorageAdapter implements StorageAdapter {
     return keys.sort();
   }
 
-  async saveBatch(entries: readonly [string, Uint8Array][]): Promise<void> {
+  // One batch at a time: two saves of a key would share its temporary file
+  saveBatch(entries: readonly [string, Uint8Array][]): Promise<void> {
+    const save = this.lastSave.then(() => this.save(entries));
+    this.lastSave = save.catch(() => {});
+    return save;
+  }
+
+  private async save(entries: readonly [string, Uint8Array][]): Promise<void> {
     await this.ready;
     await Promise.all(
       entries.map(async ([key, data]) => {

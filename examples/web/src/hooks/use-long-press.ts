@@ -6,6 +6,7 @@ const MOVE_TOLERANCE_PX = 10
 export function useLongPress(onLongPress: () => void) {
   const timer = useRef(0)
   const start = useRef<{ x: number; y: number }>(undefined)
+  const isFired = useRef(false)
 
   const cancel = () => {
     clearTimeout(timer.current)
@@ -16,7 +17,9 @@ export function useLongPress(onLongPress: () => void) {
     if (e.pointerType === "mouse") return
     e.preventDefault()
     start.current = { x: e.clientX, y: e.clientY }
+    isFired.current = false
     timer.current = window.setTimeout(() => {
+      isFired.current = true
       navigator.vibrate?.(10)
       onLongPress()
     }, LONG_PRESS_MS)
@@ -31,6 +34,11 @@ export function useLongPress(onLongPress: () => void) {
     if (distance > MOVE_TOLERANCE_PX) cancel()
   }
 
+  // Lifting the finger would click whatever has opened under it
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (isFired.current) e.preventDefault()
+  }
+
   const onContextMenu = (e: React.MouseEvent) => {
     if (start.current) e.preventDefault()
   }
@@ -40,6 +48,7 @@ export function useLongPress(onLongPress: () => void) {
     onPointerMove,
     onPointerUp: cancel,
     onPointerCancel: cancel,
+    onTouchEnd,
     onContextMenu,
   }
 }

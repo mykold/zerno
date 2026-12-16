@@ -1,0 +1,206 @@
+import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
+import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
+import { Power, type Zerno } from "zerno-core"
+
+import type { ZernoChannel } from "./channels.js"
+
+const MB = 1024 * 1024
+
+export const MAX_FILE_SIZE = 10 * MB
+export const MAX_FILES_PER_MESSAGE = 10
+
+const MAX_FILES_PER_LIST = 10
+const MAX_LIST_SIZE = 4 * MB
+// Larger files get a list of their own
+const MAX_SHARED_FILE_SIZE = MB
+
+// A change travels as one frame and everything else waits behind it, so on a
+// slow connection a whole file in one change stops the chat
+const CHUNK_SIZE = 128 * 1024
+
+/** What is shown as a photo; everything else, SVG included, is a download */
+const PHOTO_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]
+
+/** A file in a message. Its bytes are in `list` */
+export interface ZernoFile {
+  id: string
+  list: AutomergeUrl /* ZernoFileList */
+  name: string
+  type: string /* MIME */
+  size: number /* bytes */
+  photo?: ZernoPhoto
+}
+
+export interface ZernoPhoto {
+  width: number
+  height: number
+  /** A tiny version, shown until the file arrives */
+  preview: Uint8Array
+}
+
+/** A file picked on this device and not sent yet */
+export interface ZernoUnsentFile {
+  id: string
+  name: string
+  type: string /* MIME */
+  bytes: Uint8Array
+  photo?: ZernoPhoto
+}
+
+// Only the sender writes their file list, like their message list
+export interface ZernoFileList {
+  files: Record<string /* ZernoFile.id */, Uint8Array[] /* chunks */>
+}
+
+/** A file that passed {@link isPhoto} */
+export type ZernoPhotoFile = ZernoFile & { photo: ZernoPhoto }
+
+// `type` comes from the sender, so it is checked against what we show
+export function isPhoto(file: ZernoFile): file is ZernoPhotoFile {
+  return !!file.photo && PHOTO_TYPES.includes(file.type)
+}
+
+function sizeOf(chunks: Uint8Array[]): number {
+  let size = 0
+  for (const chunk of chunks) size += chunk.length
+  return size
+}
+
+function hasRoom(list: ZernoFileList, size: number): boolean {
+  const files = Object.values(list.files)
+  let used = 0
+  for (const chunks of files) used += sizeOf(chunks)
+  return files.length < MAX_FILES_PER_LIST && used + size <= MAX_LIST_SIZE
+}
+
+/** The chunks of `file`, `undefined` until all of them are on this device */
+export function fileChunks(
+  list: ZernoFileList,
+  file: ZernoFile
+): Uint8Array[] | undefined {
+  const chunks = list.files[file.id]
+  if (!chunks || sizeOf(chunks) !== file.size) return undefined
+  return chunks
+}
+
+export class FileService {
+  private readonly zerno: Zerno
+  private readonly relays: WebSocketNetworkAdapter[]
+
+  constructor(zerno: Zerno, relays: WebSocketNetworkAdapter[]) {
+    this.zerno = zerno
+    this.relays = relays
+  }
+
+  /** Stores the file, resolves once the relay has it or while offline */
+  async save(args: {
+    channel: DocHandle<ZernoChannel>
+    file: ZernoUnsentFile
+    onProgress: (bytes: number) => void
+  }): Promise<ZernoFile> {
+    const { bytes, ...about } = args.file
+    const list = await this.myFileList(args.channel, bytes.length)
+
+    await list.change((d) => {
+      d.files[about.id] = []
+    })
+    for (let start = 0; start < bytes.length; start += CHUNK_SIZE) {
+      const chunk = bytes.slice(start, start + CHUNK_SIZE)
+      // Listens before the change, so a quick answer is not missed
+      const delivered = this.waitForDelivery(list)
+      await list.change((d) => {
+        d.files[about.id].push(chunk)
+      })
+      await delivered
+      args.onProgress(chunk.length)
+    }
+
+    return { ...about, list: list.url, size: bytes.length }
+  }
+
+  /** The chunks of the file, waits until all of them reach this device */
+  async load(file: ZernoFile): Promise<Uint8Array[]> {
+    const list = await this.zerno.documents.find<ZernoFileList>(file.list)
+    return await new Promise((resolve) => {
+      const check = () => {
+        const chunks = fileChunks(list.fullDoc(), file)
+        if (!chunks) return
+        list.removeListener("change", check)
+        resolve(chunks)
+      }
+      list.on("change", check)
+      check()
+    })
+  }
+
+  /** Its bytes stay in the encrypted history of the list */
+  async delete(file: ZernoFile) {
+    const list = await this.zerno.documents.find<ZernoFileList>(file.list)
+    await list.change((d) => {
+      delete d.files[file.id]
+    })
+  }
+
+  /** This device's file list in `channel`, a new one if `size` does not fit */
+  private async myFileList(
+    channel: DocHandle<ZernoChannel>,
+    size: number
+  ): Promise<DocHandle<ZernoFileList>> {
+    if (size > MAX_SHARED_FILE_SIZE) return await this.startFileList(channel)
+
+    const device = this.zerno.identity.id("string")
+    const current = channel.fullDoc().files?.[device]
+    if (current) {
+      const list = await this.zerno.documents.find<ZernoFileList>(current)
+      if (hasRoom(list.fullDoc(), size)) return list
+    }
+
+    const list = await this.startFileList(channel)
+    await channel.change((d) => {
+      d.files ??= {}
+      d.files[device] = list.url
+    })
+    return list
+  }
+
+  private async startFileList(
+    channel: DocHandle<ZernoChannel>
+  ): Promise<DocHandle<ZernoFileList>> {
+    const list = await this.zerno.documents.create<ZernoFileList>({ files: {} })
+    await this.zerno.groups.addDocument({
+      group: channel.fullDoc().group,
+      id: list.url,
+      power: Power.read(),
+    })
+    return list
+  }
+
+  /** Resolves once a relay has every change of the list, or is gone */
+  private waitForDelivery(list: DocHandle<ZernoFileList>): Promise<void> {
+    return new Promise((resolve) => {
+      const unsubscribes: (() => void)[] = []
+      const finish = () => {
+        list.removeListener("remote-heads", onRemoteHeads)
+        for (const unsubscribe of unsubscribes) unsubscribe()
+        resolve()
+      }
+      const onRemoteHeads = ({ heads }: { heads: string[] }) => {
+        if (heads.join() === list.heads().join()) finish()
+      }
+      const onStatus = () => {
+        if (!this.relays.some((relay) => relay.status === "connected")) finish()
+      }
+      list.on("remote-heads", onRemoteHeads)
+      for (const relay of this.relays) {
+        unsubscribes.push(relay.subscribe(onStatus))
+      }
+      onStatus()
+    })
+  }
+}

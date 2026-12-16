@@ -420,7 +420,7 @@ export function ChannelMessageList({
           variant="outline"
           size="icon"
           aria-label="Scroll to the newest messages"
-          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-in rounded-full bg-background shadow-md duration-150 zoom-in-90 fade-in"
+          className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-in rounded-full bg-background shadow-md duration-150 zoom-in-90 fade-in dark:bg-background dark:hover:bg-muted"
           onClick={() => {
             stickRef.current = true
             scrollToBottom()

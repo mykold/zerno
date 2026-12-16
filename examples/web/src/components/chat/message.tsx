@@ -33,13 +33,14 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
-import type { ZernoMessage } from "@/service"
+import { messageText, type ZernoMessage } from "@/service"
 import type { ChatTimelineEntry } from "./timeline"
 import {
   getMessageActions,
   MessageActionButtons,
   MessageActionMenuItems,
 } from "./actions"
+import { Files } from "./files"
 import { MessageSheet } from "./message-sheet"
 import { QuickReactionItems, ReactionPicker, Reactions } from "./reactions"
 import type { Reaction } from "@/hooks/use-reactions"
@@ -137,9 +138,12 @@ function MessageInlineEditor({
     textareaRef
   )
 
+  // A message with files may lose its text
+  const canSave = !!draft.trim() || !!message.files
+
   const handleSave = async () => {
     if (!messageList) return
-    if (!draft.trim()) return
+    if (!canSave) return
     onClose()
     try {
       await service.channels.editMessage({
@@ -173,6 +177,11 @@ function MessageInlineEditor({
   return (
     <Bubble variant="outline" className="max-w-[min(80%,40rem)]">
       <BubbleContent className="py-1">
+        {message.files && (
+          <div className="-mx-3 -mt-1 mb-1">
+            <Files files={message.files} />
+          </div>
+        )}
         <Textarea
           ref={textareaRef}
           value={draft}
@@ -198,7 +207,7 @@ function MessageInlineEditor({
             size="sm"
             className="h-auto p-0 text-muted-foreground"
             onClick={handleSave}
-            disabled={!messageList || !draft.trim()}
+            disabled={!messageList || !canSave}
           >
             <span className="pointer-coarse:hidden">enter to </span>save
           </Button>
@@ -235,7 +244,7 @@ function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
             <ContactLabel id={message.author} />
           </span>
           <span className="min-w-0 truncate text-muted-foreground group-hover/quote:text-foreground">
-            <MentionLabels content={message.content.val} />
+            <MentionLabels content={messageText(message)} />
           </span>
         </button>
       ) : (
@@ -283,6 +292,7 @@ function MessageBubble({
     isOwn,
     canDelete,
     canReply: canWrite,
+    canCopy: !!message.content.val,
     onReply,
     onCopy: handleCopy,
     onEdit,
@@ -310,10 +320,24 @@ function MessageBubble({
               {formatMessageTimestamp(message.createdAt).time}
             </span>
           )}
-          <BubbleContent className="px-2.5 py-1">
-            <MessageExpandableContent content={message.content.val} />
-            {message.editedAt && (
-              <span className="text-xs text-muted-foreground"> (edited)</span>
+          <BubbleContent className="border-0 p-0">
+            {/* As wide as the files, so a long caption wraps under them */}
+            {message.files && <Files files={message.files} />}
+            {(message.content.val || message.editedAt) && (
+              <div
+                className={cn(
+                  "border border-transparent px-2.5 py-1",
+                  message.files && "w-0 min-w-full"
+                )}
+              >
+                <MessageExpandableContent content={message.content.val} />
+                {message.editedAt && (
+                  <span className="text-xs text-muted-foreground">
+                    {" "}
+                    (edited)
+                  </span>
+                )}
+              </div>
             )}
           </BubbleContent>
           <MessageActionButtons actions={actions}>

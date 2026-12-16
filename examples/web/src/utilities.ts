@@ -50,6 +50,14 @@ export function formatMessageTimestamp(timestamp: number): {
   return { date: formatDay(timestamp), time: formats.time.format(timestamp) }
 }
 
+// MARK: formatSize
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
 // MARK: shrinkIdentifier
 
 export function shrinkIdentifier(

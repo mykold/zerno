@@ -40,7 +40,7 @@ export function MessageSheet({
       >
         <SheetTitle className="sr-only">Message</SheetTitle>
         {canReact && (
-          <div className="mb-1 flex justify-between border-b pb-2">
+          <div className="mb-1 flex justify-between border-b pr-10 pb-2">
             {quick.map((emoji) => (
               <Button
                 key={emoji}

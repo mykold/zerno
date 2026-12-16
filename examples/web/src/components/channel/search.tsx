@@ -17,7 +17,7 @@ import { useMessagePages } from "@/hooks/use-message-pages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
 import { useAppContext } from "@/app-context"
-import type { ZernoChannel } from "@/service"
+import { messageText, type ZernoChannel } from "@/service"
 import { formatMessageTimestamp } from "@/utilities"
 
 const MAX_RESULTS = 50
@@ -38,7 +38,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
     // ponytail: scans every message per keystroke, index if channels get big
     const results = []
     for (let i = messages.length - 1; i >= 0; i--) {
-      const text = labelMentions(messages[i].content.val, contacts)
+      const text = labelMentions(messageText(messages[i]), contacts)
       if (!text.toLowerCase().includes(deferredQuery)) continue
       results.push({ message: messages[i], text })
       if (results.length === MAX_RESULTS) break

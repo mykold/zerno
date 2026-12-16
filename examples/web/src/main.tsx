@@ -28,7 +28,12 @@ import { deletePendingStorage } from "./storage.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider, useAppContext } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
-import { Service, ChannelService, WorkspaceService } from "./service"
+import {
+  Service,
+  ChannelService,
+  FileService,
+  WorkspaceService,
+} from "./service"
 import { ZernoProvider, useDocSelector } from "zerno-react"
 import {
   AppWindowIcon,
@@ -247,7 +252,7 @@ async function main() {
   const zerno = new Zerno({ repo, backend })
 
   const workspaces = new WorkspaceService(zerno)
-  const channels = new ChannelService(zerno)
+  const channels = new ChannelService(zerno, new FileService(zerno, relays))
   const service = new Service(zerno, workspaces, channels, relays)
 
   root.render(

@@ -3,14 +3,22 @@ import { ImmutableString } from "@automerge/automerge"
 import { Power, toHex } from "zerno-core"
 import type { Zerno } from "zerno-core"
 
+import type { FileService, ZernoFile } from "./files.js"
 import { PAGE_SIZE, type ZernoMessageList } from "./messages.js"
 
 export interface ZernoChannel {
   name: string
   group: string /* GroupId */
   owner: string /* Account id */
-  messages: Record<string /* Device Identifier */, AutomergeUrl /* ZernoMessageList */>
+  messages: Record<
+    string /* Device Identifier */,
+    AutomergeUrl /* ZernoMessageList */
+  >
   invites?: Record<string /* Invite identity */, ZernoInvite>
+  files?: Record<
+    string /* Device Identifier */,
+    AutomergeUrl /* ZernoFileList */
+  >
 }
 
 // Every member sees this, so the link itself is only in the creator's workspace
@@ -25,9 +33,11 @@ export interface ZernoInvite {
 
 export class ChannelService {
   private readonly zerno: Zerno
+  public readonly files: FileService
 
-  constructor(zerno: Zerno) {
+  constructor(zerno: Zerno, files: FileService) {
     this.zerno = zerno
+    this.files = files
   }
 
   async find(
@@ -85,13 +95,16 @@ export class ChannelService {
     author: string
     content: string
     replyTo?: string
+    files?: ZernoFile[]
     after: number
   }) {
     let messageList = await this.myMessageList(args.channel, args.author)
 
     if (messageList.fullDoc().messages.length >= PAGE_SIZE) {
       const reactions: ZernoMessageList["reactions"] = {}
-      for (const [id, emoji] of Object.entries(messageList.fullDoc().reactions)) {
+      for (const [id, emoji] of Object.entries(
+        messageList.fullDoc().reactions
+      )) {
         reactions[id] = [...emoji]
       }
       messageList = await this.startMessageList(args.channel, {
@@ -113,6 +126,7 @@ export class ChannelService {
         clock,
         createdAt: Date.now(),
         ...(args.replyTo && { replyTo: args.replyTo }),
+        ...(args.files?.length && { files: args.files }),
       })
     })
   }
@@ -176,10 +190,15 @@ export class ChannelService {
     const messageList = await this.zerno.documents.find<ZernoMessageList>(
       args.messageList
     )
+    const files =
+      messageList.fullDoc().messages.find((message) => message.id === args.id)
+        ?.files ?? []
     await messageList.change((d) => {
       const index = d.messages.findIndex((message) => message.id === args.id)
       if (index === -1) throw new Error("Message not found")
       d.messages.splice(index, 1)
     })
+
+    for (const file of files) await this.files.delete(file)
   }
 }
