@@ -1,16 +1,44 @@
 import { useEffect, useState } from "react"
 import { CheckIcon, CopyIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Power, useDocument, useGroupMembers, usePower } from "zerno-react"
+import {
+  Power,
+  useDocHandle,
+  useDocument,
+  useGroupMembers,
+  usePower,
+} from "zerno-react"
 
 import { ItemTitle } from "@/components/ui/item"
-import { MemberRow, useSortedMembers } from "@/components/member-row"
+import {
+  MemberRow,
+  useSortedMembers,
+  type Member,
+} from "@/components/member-row"
 import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
+import { useOnline } from "@/hooks/use-online"
+import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { useTypers } from "@/hooks/use-typing"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
 import { List, ListButton, PaneBody } from "./layout"
 import { useCanManage } from "./member"
+
+// MARK: useOnlineGroups
+
+/** Who is here now and who is not; one group while the relay is away */
+function useOnlineGroups(members: Member[]) {
+  const online = useOnline()
+  const isConnected = useRelayConnected()
+  if (!isConnected) return [{ title: "Members", members }]
+
+  const groups = [
+    { title: "Online", members: members.filter(({ id }) => online.has(id)) },
+    { title: "Offline", members: members.filter(({ id }) => !online.has(id)) },
+  ]
+  return groups.filter(({ members }) => members.length > 0)
+}
 
 // MARK: ChannelView
 
@@ -20,6 +48,8 @@ export function ChannelView({ url, setView }: ViewProps) {
     useGroupMembers(channel.group),
     channel.owner
   )
+  const groups = useOnlineGroups(members)
+  const typers = useTypers(useDocHandle<ZernoChannel>(url))
   const canEdit = usePower(url)?.atLeast(Power.edit()) ?? false
   const canManage = useCanManage(url)
   const [copied, setCopied] = useState(false)
@@ -50,32 +80,37 @@ export function ChannelView({ url, setView }: ViewProps) {
           className="-mx-2 flex min-w-0 flex-col gap-1"
           aria-label="Members"
         >
-          <h3 className="px-2 text-xs text-muted-foreground">
-            {members.length} {members.length === 1 ? "member" : "members"}
-          </h3>
           {canEdit && (
             <button
               type="button"
-              className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
               onClick={() => setView({ name: "add" })}
             >
-              <span className="flex size-6 items-center justify-center rounded-full border border-dashed text-muted-foreground">
-                <PlusIcon className="size-3.5" />
+              <span className="flex size-8 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+                <PlusIcon className="size-4" />
               </span>
               Add people
             </button>
           )}
-          {members.map((member) => (
-            <MemberRow
-              key={member.id}
-              member={member}
-              owner={channel.owner}
-              onClick={
-                canManage(member)
-                  ? () => setView({ name: "member", id: member.id })
-                  : undefined
-              }
-            />
+          {groups.map(({ title, members }) => (
+            <div key={title} role="group" aria-label={title} className="mt-2">
+              <h3 className="px-2 text-xs text-muted-foreground">
+                {title}, {members.length}
+              </h3>
+              {members.map((member) => (
+                <MemberRow
+                  key={member.id}
+                  member={member}
+                  owner={channel.owner}
+                  isTyping={typers.includes(member.id)}
+                  onClick={
+                    canManage(member)
+                      ? () => setView({ name: "member", id: member.id })
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
           ))}
         </section>
       </PaneBody>

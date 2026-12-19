@@ -1,6 +1,6 @@
 import { memo } from "react"
 
-import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { fromHex } from "zerno-react"
 import { useProfile } from "@/hooks/use-profiles"
 import { fileUrl } from "@/lib/file-url"
@@ -10,14 +10,11 @@ import { identifierColor } from "@/utilities"
 export interface IdentityAvatarProps {
   id: string
   className?: string
-  /** Adds the mark of someone online, say it in words too */
-  isOnline?: boolean
 }
 
 export const IdentityAvatar = memo(function IdentityAvatar({
   id,
   className,
-  isOnline,
 }: IdentityAvatarProps) {
   const avatar = useProfile(id)?.avatar
   return (
@@ -28,7 +25,6 @@ export const IdentityAvatar = memo(function IdentityAvatar({
       ) : (
         <IdenticonImage id={id} />
       )}
-      {isOnline && <AvatarBadge aria-hidden className="size-2 bg-online" />}
     </Avatar>
   )
 })

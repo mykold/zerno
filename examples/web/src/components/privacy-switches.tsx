@@ -28,9 +28,9 @@ const SWITCHES: {
   },
   {
     key: "seen",
-    title: "Show when I was last here",
+    title: "Show when I was last seen",
     about:
-      "To the hour. Turning it off hides it, but the past hours stay in the history others have",
+      "To the hour, also while you are not shown online. Turning it off hides it, but the past hours stay in the history others have",
   },
 ]
 

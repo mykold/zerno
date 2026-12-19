@@ -28,14 +28,14 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { EmojiText } from "@/components/emoji"
 import { IdentityAvatar } from "@/components/identity-avatar"
+import { PersonStatus } from "@/components/person-status"
 import { List, ListButton } from "@/components/channel/channel-pane/layout"
 import { useAppContext } from "@/app-context"
 import { useAddressBook } from "@/hooks/use-address-book"
 import { useContact } from "@/hooks/use-contact"
-import { useOnline } from "@/hooks/use-online"
 import { useNames, useProfile } from "@/hooks/use-profiles"
 import type { ZernoChannel, ZernoMessageList } from "@/service"
-import { formatDay, formatSeen, shrinkIdentifier } from "@/utilities"
+import { formatDay, shrinkIdentifier } from "@/utilities"
 import { cn } from "cn"
 
 /** Someone else; your own is in the settings */
@@ -71,7 +71,7 @@ export function Profile({ id }: { id: string }) {
               Goes by <EmojiText text={ownName} />
             </p>
           )}
-          <Presence id={id} />
+          <PersonStatus id={id} />
         </div>
         <DialogDescription className="sr-only">
           What you know about this person
@@ -202,23 +202,6 @@ export function CopyAccountCode({ id, about }: { id: string; about?: string }) {
       </ListButton>
     </List>
   )
-}
-
-// MARK: Presence
-
-function Presence({ id }: { id: string }) {
-  const isOnline = useOnline().has(id)
-  const seen = useProfile(id)?.seen
-  if (isOnline) {
-    return (
-      <p className="flex items-center gap-1.5 text-xs">
-        <span aria-hidden className="size-2 rounded-full bg-online" />
-        Online
-      </p>
-    )
-  }
-  if (!seen) return null
-  return <p className="text-xs text-muted-foreground">{formatSeen(seen)}</p>
 }
 
 // MARK: ContactEditor

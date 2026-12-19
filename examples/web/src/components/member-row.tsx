@@ -10,8 +10,10 @@ import {
 } from "@/components/identifier"
 import { IdentityAvatar } from "@/components/identity-avatar"
 import { useAppContext } from "@/app-context"
-import { cn } from "cn"
+import { OwnStatus } from "@/components/own-status"
+import { PersonStatus } from "@/components/person-status"
 import { useOnline } from "@/hooks/use-online"
+import { openSettings } from "@/hooks/use-settings-dialog"
 
 export interface Member {
   id: string
@@ -41,49 +43,71 @@ export function PowerBadge({ power }: { power: Power | string }) {
   return <Badge variant="outline">{power.toString().toLowerCase()}</Badge>
 }
 
+export interface MemberRowProps {
+  member: Member
+  owner: string
+  isTyping: boolean
+  onClick?: () => void
+}
+
+/** Who they are and, under the name, what they show of themselves */
 export function MemberRow({
   member,
   owner,
+  isTyping,
   onClick,
-}: {
-  member: Member
-  owner: string
-  onClick?: () => void
-}) {
+}: MemberRowProps) {
   const { account } = useAppContext()
-  const isOnline = useOnline().has(member.id)
+
   if (onClick) {
     return (
       <button
         type="button"
         onClick={onClick}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+        className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
       >
-        <IdentityAvatar id={member.id} className="size-6" isOnline={isOnline} />
-        <span className="min-w-0 flex-1 truncate text-sm">
-          <ContactLabel id={member.id} />
-          {isOnline && <span className="sr-only">, online</span>}
+        <IdentityAvatar id={member.id} className="size-8" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm leading-5">
+            <ContactLabel id={member.id} />
+          </span>
+          <PersonStatus id={member.id} isTyping={isTyping} />
         </span>
         <PowerBadge power={member.power} />
         <ChevronRightIcon className="size-4 text-muted-foreground" />
       </button>
     )
   }
+
+  const isOwner = member.id === owner
   return (
-    <div className="flex items-center gap-2 px-2 py-1.5">
-      <IdentifierAvatar id={member.id} className="size-6" isOnline={isOnline} />
-      <span className="flex min-w-0 flex-1 gap-1 text-sm font-normal">
-        <Identifier id={member.id} className="min-w-0" />
-        {member.id === account && (
-          <span className="text-muted-foreground">(you)</span>
+    <div className="flex min-h-12 items-center gap-2.5 px-2 py-1.5">
+      <span className="flex">
+        <IdentifierAvatar id={member.id} className="size-8" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 gap-1 text-sm leading-5">
+          <Identifier id={member.id} className="min-w-0" />
+          {member.id === account && (
+            <span className="text-muted-foreground">(you)</span>
+          )}
+        </div>
+        {member.id === account ? (
+          <button
+            type="button"
+            className="flex max-w-full cursor-pointer rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+            onClick={() => openSettings("privacy")}
+          >
+            <span className="sr-only">Others see you as</span>
+            <OwnStatus className="min-w-0" />
+          </button>
+        ) : (
+          <PersonStatus id={member.id} isTyping={isTyping} />
         )}
-        {isOnline && <span className="sr-only">, online</span>}
-      </span>
-      {member.id === owner && <Badge variant="secondary">owner</Badge>}
-      {/* An owner is always an admin, a phone has no room to say both */}
-      <span className={cn("flex", member.id === owner && "max-sm:hidden")}>
-        <PowerBadge power={member.power} />
-      </span>
+      </div>
+      {/* An owner is always an admin */}
+      {isOwner && <Badge variant="secondary">owner</Badge>}
+      {!isOwner && <PowerBadge power={member.power} />}
     </div>
   )
 }

@@ -10,7 +10,7 @@ const LABELS: Record<OwnStatus, string> = {
   offline: "Offline",
   typing: "Typing",
   online: "Online",
-  seen: "Last here",
+  seen: "Last seen",
   hidden: "Hidden",
 }
 

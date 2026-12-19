@@ -10,7 +10,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useAppContext } from "@/app-context"
 import { useChannelPane } from "@/hooks/use-channel-pane"
 import { useNotesView } from "@/hooks/use-notes-view"
 import { useOnline } from "@/hooks/use-online"
@@ -23,15 +22,12 @@ export interface ChannelHeaderProps {
 }
 
 export function ChannelHeader({ channel, isPaneOpen }: ChannelHeaderProps) {
-  const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
   const isOffline = useRelayOffline()
   const notes = useNotesView()
   const pane = useChannelPane()
   const online = useOnline()
-  const onlineCount = members.filter(
-    (member) => member.id !== account && online.has(member.id)
-  ).length
+  const onlineCount = members.filter((member) => online.has(member.id)).length
   let about = `${members.length} ${members.length === 1 ? "member" : "members"}`
   if (onlineCount > 0) about += `, ${onlineCount} online`
 
