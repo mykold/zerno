@@ -4,6 +4,7 @@ import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
 export { Zerno } from "./zerno.js";
 export type { ZernoOptions } from "./zerno.js";
 
+export { loadBackend } from "./backend.js";
 export { DocumentService } from "./document.js";
 export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
@@ -14,7 +15,6 @@ export {
   InviteUsedError,
 } from "./invites.js";
 export { SignalService, isSignalAddress } from "./signals.js";
-export { MemoryStorageAdapter } from "./memory-storage.js";
 export {
   IdentityService,
   encodeContactCard,

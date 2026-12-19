@@ -10,7 +10,7 @@ import type { StorageAdapter } from "@automerge/automerge-repo-subduction";
  */
 export class NodeFSStorageAdapter implements StorageAdapter {
   private readonly ready: Promise<string | undefined>;
-  private lastSave: Promise<void> = Promise.resolve();
+  private lastWrite: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly directory: string) {
     this.ready = mkdir(directory, { recursive: true });
@@ -41,11 +41,35 @@ export class NodeFSStorageAdapter implements StorageAdapter {
     return keys.sort();
   }
 
-  // One batch at a time: two saves of a key would share its temporary file
+  /** Atomic only within this adapter: use a directory from one process */
+  compareAndSwap(
+    key: string,
+    expected: Uint8Array | null,
+    replacement: Uint8Array | null,
+  ): Promise<boolean> {
+    return this.inOrder(async () => {
+      await this.ready;
+      const current = await this.read(key);
+      if (expected === null) {
+        if (current) return false;
+      } else if (!current || Buffer.compare(current, expected) !== 0) {
+        return false;
+      }
+      if (replacement) await this.save([[key, replacement]]);
+      else await rm(this.file(key), { force: true });
+      return true;
+    });
+  }
+
   saveBatch(entries: readonly [string, Uint8Array][]): Promise<void> {
-    const save = this.lastSave.then(() => this.save(entries));
-    this.lastSave = save.catch(() => {});
-    return save;
+    return this.inOrder(() => this.save(entries));
+  }
+
+  // One write at a time: two saves of a key would share its temporary file
+  private inOrder<T>(write: () => Promise<T>): Promise<T> {
+    const result = this.lastWrite.then(write);
+    this.lastWrite = result.catch(() => {});
+    return result;
   }
 
   private async save(entries: readonly [string, Uint8Array][]): Promise<void> {

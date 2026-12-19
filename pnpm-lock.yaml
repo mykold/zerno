@@ -108,30 +108,27 @@ settings:
 catalogs:
   default:
     '@automerge/automerge-repo-keyhive':
-      specifier: 0.9.0-alpha.1
-      version: 0.9.0-alpha.1
+      specifier: 0.9.0-alpha.3
+      version: 0.9.0-alpha.3
     '@automerge/automerge-repo-subduction':
-      specifier: 3.0.0-rc.1
-      version: 3.0.0-rc.1
+      specifier: 3.0.0
+      version: 3.0.0
     '@automerge/automerge-repo-subduction-network-websocket':
-      specifier: 3.0.0-rc.1
-      version: 3.0.0-rc.1
+      specifier: 3.0.0
+      version: 3.0.0
     '@automerge/automerge-repo-subduction-storage-indexeddb':
-      specifier: 3.0.0-rc.1
-      version: 3.0.0-rc.1
+      specifier: 3.0.0
+      version: 3.0.0
     '@automerge/subduction':
-      specifier: 0.29.0-automerge-repo-niceties.1
-      version: 0.29.0-automerge-repo-niceties.1
+      specifier: 0.29.0-automerge-repo-niceties.3
+      version: 0.29.0-automerge-repo-niceties.3
     '@keyhive/keyhive':
-      specifier: 0.10.1
-      version: 0.10.1
+      specifier: 0.11.0
+      version: 0.11.0
 
 overrides:
-  '@automerge/automerge': 3.5.0
-  '@automerge/automerge-repo': 3.0.0-rc.1
-
-patchedDependencies:
-  '@automerge/automerge-repo-keyhive@0.9.0-alpha.1': 01690218f7bd9fa793302c094ad6a709cba747fe385678b8ac672addb79f2b81
+  '@automerge/automerge': 3.6.0
+  '@automerge/automerge-repo': 3.0.0
 
 importers:
 
@@ -144,20 +141,20 @@ importers:
   examples/repl:
     dependencies:
       '@automerge/automerge-repo':
-        specifier: 3.0.0-rc.1
-        version: 3.0.0-rc.1(supports-color@8.1.1)
+        specifier: 3.0.0
+        version: 3.0.0(supports-color@8.1.1)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
-        version: 0.9.0-alpha.1(patch_hash=01690218f7bd9fa793302c094ad6a709cba747fe385678b8ac672addb79f2b81)(supports-color@8.1.1)
+        version: 0.9.0-alpha.3(supports-color@8.1.1)
       '@automerge/automerge-repo-subduction-network-websocket':
         specifier: 'catalog:'
-        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1(supports-color@8.1.1))(@automerge/automerge-repo@3.0.0-rc.1(supports-color@8.1.1))
+        version: 3.0.0(@automerge/automerge-repo-subduction@3.0.0(supports-color@8.1.1))(@automerge/automerge-repo@3.0.0(supports-color@8.1.1))
       '@automerge/subduction':
         specifier: 'catalog:'
-        version: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.3
       '@keyhive/keyhive':
         specifier: 'catalog:'
-        version: 0.10.1
+        version: 0.11.0
       zerno-core:
         specifier: workspace:*
         version: link:../../packages/core
@@ -175,23 +172,23 @@ importers:
   examples/web:
     dependencies:
       '@automerge/automerge':
-        specifier: 3.5.0
-        version: 3.5.0
+        specifier: 3.6.0
+        version: 3.6.0
       '@automerge/automerge-repo':
-        specifier: 3.0.0-rc.1
-        version: 3.0.0-rc.1(supports-color@8.1.1)
+        specifier: 3.0.0
+        version: 3.0.0(supports-color@8.1.1)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
-        version: 0.9.0-alpha.1(patch_hash=01690218f7bd9fa793302c094ad6a709cba747fe385678b8ac672addb79f2b81)(supports-color@8.1.1)
+        version: 0.9.0-alpha.3(supports-color@8.1.1)
       '@automerge/automerge-repo-subduction-network-websocket':
         specifier: 'catalog:'
-        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1(supports-color@8.1.1))(@automerge/automerge-repo@3.0.0-rc.1(supports-color@8.1.1))
+        version: 3.0.0(@automerge/automerge-repo-subduction@3.0.0(supports-color@8.1.1))(@automerge/automerge-repo@3.0.0(supports-color@8.1.1))
       '@automerge/automerge-repo-subduction-storage-indexeddb':
         specifier: 'catalog:'
-        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1(supports-color@8.1.1))
+        version: 3.0.0(@automerge/automerge-repo-subduction@3.0.0(supports-color@8.1.1))
       '@automerge/subduction':
         specifier: 'catalog:'
-        version: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.3
       '@discordapp/twemoji':
         specifier: 17.0.3
         version: 17.0.3
@@ -200,7 +197,7 @@ importers:
         version: 5.3.0
       '@keyhive/keyhive':
         specifier: 'catalog:'
-        version: 0.10.1
+        version: 0.11.0
       '@tailwindcss/vite':
         specifier: ^4
         version: 4.3.3(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.12))
@@ -320,17 +317,17 @@ importers:
   packages/core:
     devDependencies:
       '@automerge/automerge-repo':
-        specifier: 3.0.0-rc.1
-        version: 3.0.0-rc.1(supports-color@8.1.1)
+        specifier: 3.0.0
+        version: 3.0.0(supports-color@8.1.1)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
-        version: 0.9.0-alpha.1(patch_hash=01690218f7bd9fa793302c094ad6a709cba747fe385678b8ac672addb79f2b81)(supports-color@8.1.1)
+        version: 0.9.0-alpha.3(supports-color@8.1.1)
       '@automerge/automerge-repo-subduction':
         specifier: 'catalog:'
-        version: 3.0.0-rc.1(supports-color@8.1.1)
+        version: 3.0.0(supports-color@8.1.1)
       '@keyhive/keyhive':
         specifier: 'catalog:'
-        version: 0.10.1
+        version: 0.11.0
       '@types/node':
         specifier: ^26.4.0
         version: 26.4.0
@@ -341,18 +338,18 @@ importers:
   packages/react:
     dependencies:
       '@automerge/automerge':
-        specifier: 3.5.0
-        version: 3.5.0
+        specifier: 3.6.0
+        version: 3.6.0
     devDependencies:
       '@automerge/automerge-repo':
-        specifier: 3.0.0-rc.1
-        version: 3.0.0-rc.1(supports-color@8.1.1)
+        specifier: 3.0.0
+        version: 3.0.0(supports-color@8.1.1)
       '@automerge/automerge-repo-keyhive':
         specifier: 'catalog:'
-        version: 0.9.0-alpha.1(patch_hash=01690218f7bd9fa793302c094ad6a709cba747fe385678b8ac672addb79f2b81)(supports-color@8.1.1)
+        version: 0.9.0-alpha.3(supports-color@8.1.1)
       '@keyhive/keyhive':
         specifier: 'catalog:'
-        version: 0.10.1
+        version: 0.11.0
       '@types/react':
         specifier: ^19.2.15
         version: 19.2.18
@@ -374,36 +371,36 @@ importers:
 
 packages:
 
-  '@automerge/automerge-repo-keyhive@0.9.0-alpha.1':
-    resolution: {integrity: sha512-/N8XiLL4jLmuGSs7LcNI/h5sPkLZ4acOUtGjN9pjhBV84widvb8HmutWKqsiEvk/ZY3I2h6KCFu2tl5j76zzdA==}
+  '@automerge/automerge-repo-keyhive@0.9.0-alpha.3':
+    resolution: {integrity: sha512-BmXLkAAEPXCRujevxJG6BLYxwMwuyr8x7Mp8FxAQqk95jQKQZxikSomYz2t4x4cB7KGjL3tQplHkHEm5baR3eg==}
     engines: {node: '>=22.13'}
 
-  '@automerge/automerge-repo-subduction-network-websocket@3.0.0-rc.1':
-    resolution: {integrity: sha512-b4/GcM4QsehJ+jTRYUknhsjEtIDcFNAW3we0/0Rw5NfdrFtl8rBGRSL6Sy8f+U8VDtNtGmNfy8CXWk7P/G3/AA==}
-    engines: {node: '>=22.13'}
-    peerDependencies:
-      '@automerge/automerge-repo': 3.0.0-rc.1
-      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
-
-  '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0-rc.1':
-    resolution: {integrity: sha512-VMy6dREF6raR2V+9kWjudEsHFqoDtQCpUfLTjeCRfZyfwoSMb9GyQXMTNxJlkSzTCHy1FKvpEi9EbskUIwOODA==}
+  '@automerge/automerge-repo-subduction-network-websocket@3.0.0':
+    resolution: {integrity: sha512-EKTMgo3V3RnFvtjGj22j6oh4SGsx8uIhLoaMW+giOGg1mDixwwfUmQJzEdL9HtPtH1z4MFZYs9L0/Pu1mzITXQ==}
     engines: {node: '>=22.13'}
     peerDependencies:
-      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+      '@automerge/automerge-repo': 3.0.0
+      '@automerge/automerge-repo-subduction': 3.0.0
 
-  '@automerge/automerge-repo-subduction@3.0.0-rc.1':
-    resolution: {integrity: sha512-I3kPMXB6pEeLcStGfTgSPMOsKbZSAZ3I6UIoYtuKd2GpTfhq3U8eK8xGEiHEPiC0rYc/TuacVid6OhoS/MgwlQ==}
+  '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0':
+    resolution: {integrity: sha512-GlXlsQh4FJKLogpPpyp7Saqj1iNJuT0NDwmFaE2xNrr8B9MRpzlI/y7VJpQn+fjOtKrCLDFDMY12yZro/IZgxw==}
+    engines: {node: '>=22.13'}
+    peerDependencies:
+      '@automerge/automerge-repo-subduction': 3.0.0
+
+  '@automerge/automerge-repo-subduction@3.0.0':
+    resolution: {integrity: sha512-+73jfDYV0+5GMf3OSVn3mnN3qpoebeHrVBQmXKe3/6rGu8RBdwYp9UmEZaGMogwtG7IWwP9ogPjV+PUI/zuEaQ==}
     engines: {node: '>=22.13'}
 
-  '@automerge/automerge-repo@3.0.0-rc.1':
-    resolution: {integrity: sha512-FvLLLOn+gkmioNirxZbERadIn8u9bV6NWOgcYsf/xZd/ddLeaZ5V+VWSq9oFRTtvGGmaNoKI+h5l++4KC15/Bg==}
+  '@automerge/automerge-repo@3.0.0':
+    resolution: {integrity: sha512-f4ly8g8/LZ5izmZQhO1o5nHE3ONFe9PZXfaEGvHMQ/1CuGZGxzIwsKrMv/ng586xG9kb5qtGNlfMvqU9txbyaA==}
     engines: {node: '>=22.13'}
 
-  '@automerge/automerge@3.5.0':
-    resolution: {integrity: sha512-ejbqJWfXWM2QbTcUK/5ugYiQiyOP7LYVAp/RuSvthCc07oek0FClMxEuouuhjrLjVPDSI34RP1ftGc45PF7WRA==}
+  '@automerge/automerge@3.6.0':
+    resolution: {integrity: sha512-YnN/bq1jmBKZEehhpyN7NOYSrphzE32nlJ+eIDB+lVtMF3VavTcmhR/1SayUdulcVIAYeFWQ7J7TADEZKi04Pg==}
 
-  '@automerge/subduction@0.29.0-automerge-repo-niceties.1':
-    resolution: {integrity: sha512-bo4TJulURCbb5bpzKCSyGMpSKAUD+w9hCiNAGR+0HkDBs5c0hTNSLHmfFBjRujV4hX+RqqyRAAsQbud4XgsW6w==}
+  '@automerge/subduction@0.29.0-automerge-repo-niceties.3':
+    resolution: {integrity: sha512-e7Ab7nQi1LrtmqFtsrjOtzuhy3UK/qT6EveBMGWsIQzLHg/gBVAy/fXtVacZ1CYNmC8wK5bP/M5CgAXkcHZt1Q==}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -832,8 +829,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@keyhive/keyhive@0.10.1':
-    resolution: {integrity: sha512-IBsbq3bjmvukuxurH4+MpBhac9TsKXjcwTj/lRNUom81fmZwF8LW1Uq6wBtWduQzEMl6l/lr9wPWRqxqzChCzw==}
+  '@keyhive/keyhive@0.11.0':
+    resolution: {integrity: sha512-PKM4VTJL5oc/KwalN+FFBTKmHCSfBh2xM4GHjGr/oKKVkX0XNt+ZCixuaCJBIEDCfiZW2k05XcxQ7vv/nEENiQ==}
 
   '@modelcontextprotocol/sdk@1.30.0':
     resolution: {integrity: sha512-xKd8OIzlqNzcqcNumGAa6g+PW2kjD5vrpcKOnfldAUPP3j7lnqMPwlTXQm8gF+UwH72z0lqaRbjr9hqGz0eITA==}
@@ -4097,36 +4094,36 @@ packages:
 
 snapshots:
 
-  '@automerge/automerge-repo-keyhive@0.9.0-alpha.1(patch_hash=01690218f7bd9fa793302c094ad6a709cba747fe385678b8ac672addb79f2b81)(supports-color@8.1.1)':
+  '@automerge/automerge-repo-keyhive@0.9.0-alpha.3(supports-color@8.1.1)':
     dependencies:
-      '@automerge/automerge-repo': 3.0.0-rc.1(supports-color@8.1.1)
-      '@automerge/automerge-repo-subduction': 3.0.0-rc.1(supports-color@8.1.1)
-      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
-      '@keyhive/keyhive': 0.10.1
+      '@automerge/automerge-repo': 3.0.0(supports-color@8.1.1)
+      '@automerge/automerge-repo-subduction': 3.0.0(supports-color@8.1.1)
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.3
+      '@keyhive/keyhive': 0.11.0
     transitivePeerDependencies:
       - supports-color
 
-  '@automerge/automerge-repo-subduction-network-websocket@3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1(supports-color@8.1.1))(@automerge/automerge-repo@3.0.0-rc.1(supports-color@8.1.1))':
+  '@automerge/automerge-repo-subduction-network-websocket@3.0.0(@automerge/automerge-repo-subduction@3.0.0(supports-color@8.1.1))(@automerge/automerge-repo@3.0.0(supports-color@8.1.1))':
     dependencies:
-      '@automerge/automerge-repo': 3.0.0-rc.1(supports-color@8.1.1)
-      '@automerge/automerge-repo-subduction': 3.0.0-rc.1(supports-color@8.1.1)
-      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+      '@automerge/automerge-repo': 3.0.0(supports-color@8.1.1)
+      '@automerge/automerge-repo-subduction': 3.0.0(supports-color@8.1.1)
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.3
 
-  '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1(supports-color@8.1.1))':
+  '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0(@automerge/automerge-repo-subduction@3.0.0(supports-color@8.1.1))':
     dependencies:
-      '@automerge/automerge-repo-subduction': 3.0.0-rc.1(supports-color@8.1.1)
+      '@automerge/automerge-repo-subduction': 3.0.0(supports-color@8.1.1)
 
-  '@automerge/automerge-repo-subduction@3.0.0-rc.1(supports-color@8.1.1)':
+  '@automerge/automerge-repo-subduction@3.0.0(supports-color@8.1.1)':
     dependencies:
-      '@automerge/automerge-repo': 3.0.0-rc.1(supports-color@8.1.1)
-      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+      '@automerge/automerge-repo': 3.0.0(supports-color@8.1.1)
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.3
       cbor-x: 1.6.9
     transitivePeerDependencies:
       - supports-color
 
-  '@automerge/automerge-repo@3.0.0-rc.1(supports-color@8.1.1)':
+  '@automerge/automerge-repo@3.0.0(supports-color@8.1.1)':
     dependencies:
-      '@automerge/automerge': 3.5.0
+      '@automerge/automerge': 3.6.0
       bs58check: 4.0.0
       cbor-x: 1.6.9
       debug: 4.4.3(supports-color@8.1.1)
@@ -4134,9 +4131,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@automerge/automerge@3.5.0': {}
+  '@automerge/automerge@3.6.0': {}
 
-  '@automerge/subduction@0.29.0-automerge-repo-niceties.1': {}
+  '@automerge/subduction@0.29.0-automerge-repo-niceties.3': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -4545,7 +4542,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@keyhive/keyhive@0.10.1': {}
+  '@keyhive/keyhive@0.11.0': {}
 
   '@modelcontextprotocol/sdk@1.30.0(zod@3.25.76)':
     dependencies:

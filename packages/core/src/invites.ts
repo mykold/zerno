@@ -12,7 +12,6 @@ import {
 import type { Account, AccountService } from "./accounts.js";
 import { fromHex, toHex } from "./bytes.js";
 import { sanitazeGroupId } from "./groups.js";
-import { MemoryStorageAdapter } from "./memory-storage.js";
 
 const KEY_LENGTH = 32;
 const PREKEY_ENTRY_LENGTH = 64;
@@ -101,11 +100,7 @@ export class InviteService {
     power: Power;
   }): Promise<Invite> {
     const key = crypto.getRandomValues(new Uint8Array(KEY_LENGTH));
-    const backend = await KeyhiveBackend.load({
-      signingKey: key,
-      storage: new MemoryStorageAdapter(),
-      network: [],
-    });
+    const backend = await KeyhiveBackend.load({ signingKey: key });
     const local = backend.keyhive();
     const card = await local.contactCard();
     const exported = await local.queue.run(() =>
@@ -161,27 +156,18 @@ export class InviteService {
     const events = await this.accounts.events(args.account);
     const backend = await KeyhiveBackend.load({
       signingKey: args.secret.slice(0, KEY_LENGTH),
-      storage: new MemoryStorageAdapter(),
       network: args.network,
       relays: args.relays,
     });
     try {
       const local = backend.keyhive();
-      await local.queue.run(() =>
-        local.keyhive().importPrekeySecrets(args.secret.slice(KEY_LENGTH)),
-      );
-      const id = await local.queue.run(
-        async () => (await local.keyhive().individual()).id,
-      );
-      const invite = new Identifier(id.toBytes());
+      await local.importPrekeySecrets(args.secret.slice(KEY_LENGTH));
+      const invite = new Identifier(local.id.toBytes());
 
       const power = await waitFor(
         local,
         async () => {
-          const known = await local.queue.run(
-            async () => !!(await local.keyhive().getGroup(group)),
-          );
-          if (!known) return undefined;
+          if (!(await local.hasAgent(group.toIdentifier()))) return undefined;
           if (await joinedBy(local, group, invite)) throw new InviteUsedError();
           const power = await powerIn(local, group, invite);
           if (power) return power;
@@ -258,12 +244,8 @@ async function powerIn(
   group: GroupId,
   member: Identifier,
 ): Promise<Power | undefined> {
-  return await local.queue.run(async () => {
-    const found = await local.keyhive().getGroup(group);
-    if (!found) return undefined;
-    for (const membership of await found.members()) {
-      if (membership.who.toString() === member.toString()) return membership.can;
-    }
-    return undefined;
-  });
+  for (const { who, can } of (await local.members(MemberedId.group(group))) ?? []) {
+    if (who.toString() === member.toString()) return can;
+  }
+  return undefined;
 }

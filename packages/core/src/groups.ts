@@ -83,22 +83,17 @@ export class GroupService {
   }
 
   private async loadMembers(groupId: GroupId): Promise<GroupMember[]> {
-    return await this.local.queue.run(async () => {
-      const keyhive = this.local.keyhive();
-      const found = await keyhive.getGroup(groupId);
-      if (!found) return [];
-
-      const members: GroupMember[] = [];
-      for (const member of await found.members()) {
-        const principal = await keyhive.getPrincipal(member.who);
-        if (!principal.isGroup) continue;
-        members.push({
-          id: member.who,
-          power: member.can,
-          addedBy: member.proof.delegation?.issuer,
-        });
-      }
-      return members;
-    });
+    const found = await this.local.members(MemberedId.group(groupId));
+    const members: GroupMember[] = [];
+    for (const member of found ?? []) {
+      const principal = await this.local.getPrincipal(member.who);
+      if (!principal.isGroup) continue;
+      members.push({
+        id: member.who,
+        power: member.can,
+        addedBy: member.proof.delegation?.issuer,
+      });
+    }
+    return members;
   }
 }

@@ -15,8 +15,9 @@ import type { ZernoNote } from "./notes.js"
 import type { ZernoProfile } from "./profiles.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
-// Keys look like `subduction/trees/<document>/<commits|fragments>/<part>/<head>`
-const DOCUMENTS_PREFIX = "subduction/trees/"
+// Keys of a document look like
+// `subduction/v1/<store>/trees/<document>/<incarnation>/<commits|fragments>/<part>/<head>`
+const DOCUMENT_KEY = /^subduction\/v1\/\w+\/trees\/(\w+)\//
 
 // A document is on this device already, so it opens at once or has no keys
 const OPEN_TIMEOUT = 5_000 /* ms */
@@ -121,19 +122,20 @@ export class DatabaseService {
   /** Everything stored, by channel, largest first */
   async read(workspace: DocHandle<ZernoWorkspace>): Promise<DatabaseGroup[]> {
     const documents = new Map<string, StoredSize>()
+    const prefixes = new Map<string /* document */, string>()
     const keyhive = new Map<string, StoredSize>()
     for (const key of await this.storage.list("")) {
-      if (key.startsWith(DOCUMENTS_PREFIX)) {
-        const id = key.slice(DOCUMENTS_PREFIX.length).split("/")[0]
-        documents.set(id, { size: 0, pieces: 0 })
+      const document = DOCUMENT_KEY.exec(key)
+      if (document) {
+        prefixes.set(document[1], document[0])
       } else if (key.startsWith("keyhive/")) {
         const name = key.split("/").slice(0, 2).join("/")
         keyhive.set(name, { size: 0, pieces: 0 })
       }
     }
     // One by one: all the photos at once may not fit in memory
-    for (const id of documents.keys()) {
-      documents.set(id, await this.measure(`${DOCUMENTS_PREFIX}${id}/`))
+    for (const [id, prefix] of prefixes) {
+      documents.set(id, await this.measure(prefix))
     }
     for (const name of keyhive.keys()) {
       keyhive.set(name, await this.measure(name))

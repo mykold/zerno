@@ -13,13 +13,10 @@ import "@keyhive/keyhive"
 import { initializeWasm } from "@automerge/automerge/slim"
 import automergeWasmUrl from "@automerge/automerge/automerge.wasm?url"
 import { Repo, type AutomergeUrl } from "@automerge/automerge-repo"
-import {
-  KeyhiveBackend,
-  setKeyhiveLogLevel,
-} from "@automerge/automerge-repo-keyhive"
+import { setKeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
 import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
-import { Zerno, fromBase64 } from "zerno-core"
+import { Zerno, fromBase64, loadBackend } from "zerno-core"
 
 import "./index.css"
 import {
@@ -111,7 +108,7 @@ async function createKeyhiveRepo() {
     (url) => new WebSocketNetworkAdapter(url)
   )
   const storage = new IndexedDBStorageAdapter({ database: STORAGE_KEY })
-  const backend = await KeyhiveBackend.load({
+  const backend = await loadBackend({
     storage,
     network: relays,
     relays: [fromBase64(settings.relay.key)],

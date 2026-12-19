@@ -3,14 +3,12 @@ import readline from "node:readline";
 
 import "@automerge/subduction";
 import { isValidAutomergeUrl, Repo } from "@automerge/automerge-repo";
-import {
-  initKeyhiveWasm,
-  KeyhiveBackend,
-} from "@automerge/automerge-repo-keyhive";
+import { initKeyhiveWasm } from "@automerge/automerge-repo-keyhive";
 import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket";
 import {
   decodeContactCard,
   fromBase64,
+  loadBackend,
   Power,
   toHex,
   Zerno,
@@ -44,7 +42,7 @@ async function getDocument(
 }
 
 initKeyhiveWasm();
-const backend = await KeyhiveBackend.load({
+const backend = await loadBackend({
   storage: new NodeFSStorageAdapter(ZERNO_STORAGE),
   network: [new WebSocketNetworkAdapter(RELAY_URL)],
   relays: [fromBase64(RELAY_KEY)],
