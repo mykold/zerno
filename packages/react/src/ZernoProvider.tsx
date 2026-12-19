@@ -1,5 +1,4 @@
 import { createContext, useContext } from "react";
-import { RepoContext } from "@automerge/react/slim";
 import type { Zerno } from "zerno-core";
 
 export interface ZernoProviderProps {
@@ -14,9 +13,7 @@ export function ZernoProvider({
   children,
 }: ZernoProviderProps): React.JSX.Element {
   return (
-    <ZernoContext.Provider value={zerno}>
-      <RepoContext.Provider value={zerno.repo}>{children}</RepoContext.Provider>
-    </ZernoContext.Provider>
+    <ZernoContext.Provider value={zerno}>{children}</ZernoContext.Provider>
   );
 }
 

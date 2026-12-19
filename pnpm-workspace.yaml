@@ -14,7 +14,6 @@ catalog:
   "@automerge/automerge-repo-subduction": 3.0.0-rc.1
   "@automerge/automerge-repo-subduction-network-websocket": 3.0.0-rc.1
   "@automerge/automerge-repo-subduction-storage-indexeddb": 3.0.0-rc.1
-  "@automerge/react": 3.0.0-rc.1
   "@automerge/subduction": 0.29.0-automerge-repo-niceties.1
   "@keyhive/keyhive": 0.10.1
 
@@ -23,12 +22,10 @@ overrides:
   "@automerge/automerge-repo": "catalog:"
 minimumReleaseAgeExclude:
   - '@automerge/automerge-repo-keyhive@0.9.0-alpha.1'
-  - '@automerge/automerge-repo-react-hooks@3.0.0-rc.1'
   - '@automerge/automerge-repo-subduction-network-websocket@3.0.0-rc.1'
   - '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0-rc.1'
   - '@automerge/automerge-repo-subduction@3.0.0-rc.1'
   - '@automerge/automerge-repo@3.0.0-rc.1'
-  - '@automerge/react@3.0.0-rc.1'
   - '@automerge/subduction@0.29.0-automerge-repo-niceties.1'
 patchedDependencies:
   '@automerge/automerge-repo-keyhive@0.9.0-alpha.1': patches/@automerge__automerge-repo-keyhive@0.9.0-alpha.1.patch

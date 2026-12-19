@@ -129,13 +129,6 @@ export default defineConfig(({ mode }) => {
           find: "@",
           replacement: path.resolve(import.meta.dirname, "./src"),
         },
-        // Shim the Node "ws" package: @automerge/react re-exports the (unused
-        // in the browser) WebSocketServerAdapter, which imports "ws" statically.
-        // See src/shims/ws.ts. Same approach as the keyhive-todo-app-demo.
-        {
-          find: "ws",
-          replacement: path.resolve(import.meta.dirname, "./src/shims/ws.ts"),
-        },
       ],
     },
   }

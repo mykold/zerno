@@ -20,6 +20,4 @@ pnpm install
 
 - [`zerno-repl`](./examples/repl/) demonstrates a minimal setup with Zerno
 
-- [`zerno-chat`](./examples/chat/) demonstrates a simple real-time chat in the terminal
-
 - [`zerno-web`](./examples/web/) demonstrates a real-time chat in the browser, using both `zerno-core` and `zerno-react`

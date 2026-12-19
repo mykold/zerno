@@ -10,7 +10,6 @@ import {
   Power,
 } from "@keyhive/keyhive/slim";
 import { fromBase64, toBase64, toHex } from "./bytes.js";
-import type { IdentityService } from "./identity.js";
 import { sanitazeIdentifier } from "./power.js";
 
 /** A keyhive group whose admins are the devices of one person */
@@ -63,10 +62,7 @@ async function decodeCode(
 }
 
 export class AccountService {
-  constructor(
-    private readonly local: LocalKeyhive,
-    private readonly identity: IdentityService,
-  ) {}
+  constructor(private readonly local: LocalKeyhive) {}
 
   async create(): Promise<Account> {
     const id = await this.local.generateGroup([]);
@@ -117,14 +113,6 @@ export class AccountService {
       }
       return devices;
     });
-  }
-
-  async isMine(account: Account): Promise<boolean> {
-    const me = this.identity.id("string");
-    for (const device of await this.devices(account)) {
-      if (toHex(device.toBytes()) === me) return true;
-    }
-    return false;
   }
 
   /**

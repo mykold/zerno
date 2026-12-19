@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import type { DocMap } from "@automerge/react"
+import type { DocMap } from "zerno-react"
 
 import {
   compareMessages,

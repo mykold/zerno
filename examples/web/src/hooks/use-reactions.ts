@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import type { AutomergeUrl, DocMap } from "@automerge/react"
+import type { AutomergeUrl, DocMap } from "zerno-react"
 
 import type { ZernoMessageList } from "@/service"
 

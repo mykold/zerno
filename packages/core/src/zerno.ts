@@ -36,7 +36,7 @@ export class Zerno {
     this.documents = new DocumentService(repo);
     this.power = new PowerService(local);
     this.identity = new IdentityService(local);
-    this.accounts = new AccountService(local, this.identity);
+    this.accounts = new AccountService(local);
     this.groups = new GroupService(local);
     this.invites = new InviteService(local, this.accounts);
     this.signals = new SignalService(backend);

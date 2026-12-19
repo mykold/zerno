@@ -21,7 +21,6 @@
   },
   "peerDependencies": {
     "@automerge/automerge-repo": "catalog:",
-    "@automerge/react": "catalog:",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0",
     "zerno-core": "workspace:*"
@@ -29,7 +28,6 @@
   "devDependencies": {
     "@automerge/automerge-repo": "catalog:",
     "@automerge/automerge-repo-keyhive": "catalog:",
-    "@automerge/react": "catalog:",
     "@keyhive/keyhive": "catalog:",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.5",

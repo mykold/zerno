@@ -12,7 +12,6 @@ import "@automerge/subduction"
 import "@keyhive/keyhive"
 import { initializeWasm } from "@automerge/automerge/slim"
 import automergeWasmUrl from "@automerge/automerge/automerge.wasm?url"
-import { RepoContext } from "@automerge/react/slim"
 import { Repo, type AutomergeUrl } from "@automerge/automerge-repo"
 import {
   KeyhiveBackend,
@@ -307,38 +306,33 @@ async function main() {
   root.render(
     <StrictMode>
       <ZernoProvider zerno={zerno}>
-        <RepoContext.Provider value={repo}>
-          <Suspense fallback={<AppSkeleton />}>
-            <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-              <Toaster position="top-right" />
-              {/* Anything thrown while rendering ends here, not in a white page */}
-              <ErrorBoundary
-                fallback={(error) => (
-                  <ErrorScreen
-                    icon={<TriangleAlertIcon />}
-                    title="Something went wrong"
-                    description="The app hit an error it can't recover from. Reload it; everything you sent is kept."
-                    actions={
-                      <Button onClick={() => location.reload()}>
-                        <RotateCwIcon />
-                        Reload
-                      </Button>
-                    }
-                    error={error}
-                    canDeleteData
-                  />
-                )}
-              >
-                <AppProvider
-                  service={service}
-                  storageKey={WORKSPACE_STORAGE_KEY}
-                >
-                  <AppRouter />
-                </AppProvider>
-              </ErrorBoundary>
-            </ThemeProvider>
-          </Suspense>
-        </RepoContext.Provider>
+        <Suspense fallback={<AppSkeleton />}>
+          <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+            <Toaster position="top-right" />
+            {/* Anything thrown while rendering ends here, not in a white page */}
+            <ErrorBoundary
+              fallback={(error) => (
+                <ErrorScreen
+                  icon={<TriangleAlertIcon />}
+                  title="Something went wrong"
+                  description="The app hit an error it can't recover from. Reload it; everything you sent is kept."
+                  actions={
+                    <Button onClick={() => location.reload()}>
+                      <RotateCwIcon />
+                      Reload
+                    </Button>
+                  }
+                  error={error}
+                  canDeleteData
+                />
+              )}
+            >
+              <AppProvider service={service} storageKey={WORKSPACE_STORAGE_KEY}>
+                <AppRouter />
+              </AppProvider>
+            </ErrorBoundary>
+          </ThemeProvider>
+        </Suspense>
       </ZernoProvider>
     </StrictMode>
   )
