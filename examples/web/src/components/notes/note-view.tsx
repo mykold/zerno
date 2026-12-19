@@ -4,7 +4,7 @@ import type { AutomergeUrl } from "zerno-core"
 import { useDocHandle, useDocument, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountAvatar } from "@/components/account-avatar"
 import { NoteEditor } from "@/components/notes/note-editor"
 import { NoteHistory } from "@/components/notes/note-history"
 import { NoteMenu } from "@/components/notes/note-menu"
@@ -18,7 +18,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Toggle } from "@/components/ui/toggle"
 import type { LiveState } from "@/hooks/use-live-text"
-import type { NotePerson } from "@/hooks/use-note-people"
+import type { NotePresence } from "@/hooks/use-note-presence"
 import { useNotesView } from "@/hooks/use-notes-view"
 import { useNames } from "@/hooks/use-profiles"
 import {
@@ -27,7 +27,7 @@ import {
   type ZernoNote,
   type ZernoNoteInfo,
 } from "@/service"
-import { formatAgo, formatDateTime, identifierColor } from "@/utilities"
+import { formatAgo, formatDateTime, accountColor } from "@/utilities"
 
 export interface NoteViewProps {
   channel: DocHandle<ZernoChannel>
@@ -35,7 +35,7 @@ export interface NoteViewProps {
   /** `undefined` once someone deletes the note */
   info: ZernoNoteInfo | undefined
   canWrite: boolean
-  people: NotePerson[]
+  people: NotePresence[]
   onShare: (state: LiveState) => void
 }
 
@@ -133,11 +133,11 @@ export function NoteView({
 // MARK: People
 
 /** Pressing someone goes to where they are in the text */
-function People({ people }: { people: NotePerson[] }) {
+function People({ people }: { people: NotePresence[] }) {
   const nameOf = useNames()
   const unique = new Map(people.map((person) => [person.id, person]))
 
-  const show = ({ device }: NotePerson) => {
+  const show = ({ device }: NotePresence) => {
     const caret = document.querySelector(`[data-caret="${device}"]`)
     if (!caret) return
     caret.scrollIntoView({ block: "center", behavior: "smooth" })
@@ -157,10 +157,10 @@ function People({ people }: { people: NotePerson[] }) {
           title={nameOf(person.id)}
           aria-label={`Go to ${nameOf(person.id)}`}
           onClick={() => show(person)}
-          style={{ borderColor: identifierColor(person.id) }}
+          style={{ borderColor: accountColor(person.id) }}
           className="cursor-pointer rounded-full border-2 bg-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <IdentityAvatar id={person.id} className="size-6" />
+          <AccountAvatar id={person.id} className="size-6" />
         </button>
       ))}
     </div>

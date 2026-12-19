@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react"
 
-import { formatMessageTimestamp } from "@/utilities"
+import { formatTimestamp } from "@/utilities"
 
-export interface MessageTimestampProps {
+export interface TimestampProps {
   timestamp: number
 }
 
-export function MessageTimestamp({ timestamp }: MessageTimestampProps) {
+export function Timestamp({ timestamp }: TimestampProps) {
   const [, setTick] = useState(0)
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function MessageTimestamp({ timestamp }: MessageTimestampProps) {
     return () => clearTimeout(timer)
   }, [timestamp])
 
-  const { date, time } = formatMessageTimestamp(timestamp)
+  const { date, time } = formatTimestamp(timestamp)
 
   return (
     <span className="text-xs text-muted-foreground">

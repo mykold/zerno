@@ -19,11 +19,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { QrCode } from "@/components/qr-code"
 import {
-  ContactLabel,
-  Identifier,
-  IdentifierAvatar,
-} from "@/components/identifier"
-import { MessageTimestamp } from "@/components/message-timestamp"
+  AccountName,
+  AccountLink,
+  AccountAvatarLink,
+} from "@/components/account-name"
+import { Timestamp } from "@/components/timestamp"
 import { PowerBadge } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
@@ -106,7 +106,7 @@ export function InvitesView({ url, setView }: ViewProps) {
                     <span className="flex min-w-0 items-center gap-1.5">
                       <UserCheckIcon className="size-4 shrink-0 text-muted-foreground" />
                       <span className="truncate">
-                        <ContactLabel id={invite.joined} />
+                        <AccountName id={invite.joined} />
                       </span>
                     </span>
                   ) : (
@@ -114,9 +114,7 @@ export function InvitesView({ url, setView }: ViewProps) {
                   )}
                 </ItemTitle>
                 <ItemDescription className="truncate">
-                  {invite.note ?? (
-                    <MessageTimestamp timestamp={invite.created} />
-                  )}
+                  {invite.note ?? <Timestamp timestamp={invite.created} />}
                 </ItemDescription>
               </ListButton>
             ))}
@@ -151,7 +149,7 @@ export function NewInviteView({ url, setView }: ViewProps) {
     }
     const ms = LIFETIMES.find((l) => l.value === lifetime)!.ms
     try {
-      const id = await service.workspaces.createInvite({
+      const id = await service.channels.createInvite({
         workspace,
         channel,
         power,
@@ -254,7 +252,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
 
   const saveNote = async () => {
     try {
-      await service.workspaces.editInviteNote({ channel, id, note })
+      await service.channels.editInviteNote({ channel, id, note })
     } catch (e) {
       toast.error("Could not save the note", {
         description: (e as Error).message,
@@ -290,7 +288,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
   const revoke = async () => {
     setRevoking(true)
     try {
-      await service.workspaces.revokeInvite({ workspace, channel, id })
+      await service.channels.revokeInvite({ workspace, channel, id })
     } catch (e) {
       toast.error("Could not revoke the link", {
         description: (e as Error).message,
@@ -341,20 +339,20 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
           </Detail>
           {invite.joined && (
             <Detail label="Joined">
-              <IdentifierAvatar id={invite.joined} className="size-5" />
-              <Identifier id={invite.joined} className="min-w-0" />
+              <AccountAvatarLink id={invite.joined} className="size-5" />
+              <AccountLink id={invite.joined} className="min-w-0" />
             </Detail>
           )}
           <Detail label="Power">
             <PowerBadge power={invite.power} />
           </Detail>
           <Detail label="Created">
-            <MessageTimestamp timestamp={invite.created} />
+            <Timestamp timestamp={invite.created} />
           </Detail>
           {!invite.joined && (
             <Detail label="Expires">
               {invite.expires ? (
-                <MessageTimestamp timestamp={invite.expires} />
+                <Timestamp timestamp={invite.expires} />
               ) : (
                 <span className="text-xs text-muted-foreground">Never</span>
               )}
@@ -366,8 +364,8 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
             </Detail>
           )}
           <Detail label="Created by">
-            <IdentifierAvatar id={invite.creator} className="size-5" />
-            <Identifier id={invite.creator} className="min-w-0" />
+            <AccountAvatarLink id={invite.creator} className="size-5" />
+            <AccountLink id={invite.creator} className="min-w-0" />
           </Detail>
         </Details>
 

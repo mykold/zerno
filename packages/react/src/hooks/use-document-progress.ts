@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { AutomergeUrl } from "zerno-core";
 
-import { useZerno } from "../ZernoProvider.js";
+import { useZerno } from "../zerno-provider.js";
 
 export type DocumentProgress =
   | "loading"

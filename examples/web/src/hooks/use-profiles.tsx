@@ -16,9 +16,9 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { useAddressBook } from "@/hooks/use-address-book"
+import { useChannelAccounts } from "@/hooks/use-channel-accounts"
 import { readProfile, type ZernoChannel, type ZernoProfile } from "@/service"
-import { shrinkIdentifier } from "@/utilities"
+import { shortId } from "@/utilities"
 
 const ProfilesContext = createContext<
   Map<string /* Account id */, ZernoProfile>
@@ -72,7 +72,7 @@ function useOwners() {
   const zerno = useZerno()
   const version = useKeyhiveVersion()
   const { account } = useAppContext()
-  const addressBook = useAddressBook()
+  const addressBook = useChannelAccounts()
   const [owners, setOwners] = useState(new Map<string, string>())
 
   useEffect(() => {
@@ -126,8 +126,7 @@ export function useNames(): (id: string) => string {
   const contacts = useDocSelector(workspace, (d) => d.contacts)
   const profiles = useProfiles()
   return useCallback(
-    (id) =>
-      contacts[id]?.name ?? profiles.get(id)?.name ?? shrinkIdentifier(id),
+    (id) => contacts[id]?.name ?? profiles.get(id)?.name ?? shortId(id),
     [contacts, profiles]
   )
 }

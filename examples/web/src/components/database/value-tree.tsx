@@ -6,7 +6,7 @@ import {
   isImmutableString,
   isValidAutomergeUrl,
 } from "@automerge/automerge-repo"
-import { formatSize, shrinkIdentifier } from "@/utilities"
+import { formatSize, shortId } from "@/utilities"
 
 const PAGE = 50
 
@@ -60,7 +60,7 @@ function Branch({ value, onOpen }: { value: object } & ValueTreeProps) {
 
 function Field({ name, value, onOpen }: { name: string } & ValueTreeProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const label = shrinkIdentifier(name, 12, 6)
+  const label = shortId(name, 12, 6)
 
   if (!isBranch(value)) {
     return (
@@ -112,7 +112,7 @@ function Leaf({ value, onOpen }: ValueTreeProps) {
         onClick={() => onOpen(value)}
         className="min-w-0 truncate underline underline-offset-2"
       >
-        {shrinkIdentifier(value, 18, 6)}
+        {shortId(value, 18, 6)}
       </button>
     )
   }

@@ -40,7 +40,7 @@ export function NoteMenu({
   className,
 }: NoteMenuProps) {
   const { service, account } = useAppContext()
-  const { notes } = service.channels
+  const { notes } = service
   const { view, open } = useNotesView()
   const title = note.title || "Untitled"
 

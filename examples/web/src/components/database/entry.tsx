@@ -11,10 +11,10 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { ContactLabel } from "@/components/identifier"
+import { AccountName } from "@/components/account-name"
 import { EmojiText } from "@/components/emoji"
 import { isPhoto, type DatabaseEntry } from "@/service"
-import { shrinkIdentifier } from "@/utilities"
+import { shortId } from "@/utilities"
 
 const ICONS: Record<DatabaseEntry["kind"], LucideIcon> = {
   messages: MessageSquareIcon,
@@ -38,7 +38,7 @@ export function EntryName({ entry }: { entry: DatabaseEntry }) {
     case "messages":
       return (
         <>
-          Messages of <ContactLabel id={entry.author} />
+          Messages of <AccountName id={entry.author} />
         </>
       )
     case "files": {
@@ -54,13 +54,13 @@ export function EntryName({ entry }: { entry: DatabaseEntry }) {
     case "profile":
       return (
         <>
-          Profile of <ContactLabel id={entry.account} />
+          Profile of <AccountName id={entry.account} />
         </>
       )
     case "workspace":
       return "Your channels, contacts and drafts"
     case "unknown":
-      return shrinkIdentifier(entry.url.replace("automerge:", ""))
+      return shortId(entry.url.replace("automerge:", ""))
     case "access":
       return entry.name
   }

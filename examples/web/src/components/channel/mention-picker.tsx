@@ -2,12 +2,12 @@ import { useState } from "react"
 import type { DocHandle } from "zerno-react"
 import { useGroupMembers } from "zerno-react"
 
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { useNames } from "@/hooks/use-profiles"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
-import { shrinkIdentifier } from "@/utilities"
+import { shortId } from "@/utilities"
 
 const MAX_SUGGESTIONS = 8
 
@@ -48,7 +48,7 @@ export function useMentionPicker(
     const isShared = members.some(
       (member) => member.id !== id && nameOf(member.id) === name
     )
-    return isShared ? `${name} (${shrinkIdentifier(id)})` : name
+    return isShared ? `${name} (${shortId(id)})` : name
   }
 
   const suggestions: Suggestion[] =
@@ -70,7 +70,7 @@ export function useMentionPicker(
   const pick = (suggestion: Suggestion) => {
     const start = before.length - query!.length - 1
     const inserted = `@${suggestion.label} `
-    service.workspaces.drafts.mention({
+    service.drafts.mention({
       workspace,
       channelUrl: channel.url,
       label: suggestion.label,
@@ -143,10 +143,10 @@ export function useMentionPicker(
             "aria-selected:bg-accent aria-selected:text-accent-foreground"
           )}
         >
-          <IdentityAvatar id={suggestion.id} className="size-5" />
+          <AccountAvatar id={suggestion.id} className="size-5" />
           <span className="truncate">{suggestion.label}</span>
           <span className="ms-auto font-mono text-xs text-muted-foreground">
-            {shrinkIdentifier(suggestion.id)}
+            {shortId(suggestion.id)}
           </span>
         </li>
       ))}

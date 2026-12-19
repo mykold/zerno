@@ -39,7 +39,7 @@ import { useAppContext } from "@/app-context"
 import { useOnlineDevices } from "@/hooks/use-online"
 import { deviceCode } from "@/lib/device-link"
 import type { ZernoDevice } from "@/service"
-import { formatDate, shrinkIdentifier } from "@/utilities"
+import { formatDate, shortId } from "@/utilities"
 
 const DEVICE_KINDS: [ZernoDevice["kind"], string, LucideIcon][] = [
   ["phone", "Phone", SmartphoneIcon],
@@ -135,7 +135,7 @@ export function DevicesTab() {
             }
 
             let Icon = MonitorIcon
-            let name = shrinkIdentifier(id)
+            let name = shortId(id)
             if (record) {
               Icon = DEVICE_ICONS[record.kind]
               name = record.name

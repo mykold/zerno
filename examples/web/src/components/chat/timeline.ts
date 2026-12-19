@@ -29,11 +29,10 @@ export interface ChatTimelineEntry {
 export function isUnread(
   message: ZernoMessage,
   myId: string,
-  readUntil: Record<string /* Identifier */, number>
+  readUntil: Record<string /* Account id */, number>
 ): boolean {
   return (
-    message.author !== myId &&
-    message.clock > (readUntil[message.author] ?? 0)
+    message.author !== myId && message.clock > (readUntil[message.author] ?? 0)
   )
 }
 
@@ -46,12 +45,12 @@ function dayKey(timestamp: number): number {
 export function buildTimelineEntries(
   messages: ZernoMessage[],
   myId: string,
-  readUntil: Record<string /* Identifier */, number>
+  readUntil: Record<string /* Account id */, number>
 ): ChatTimelineEntry[] {
   const entries = new Array<ChatTimelineEntry>(messages.length)
   let previousDay = 0
-  const firstUnread = messages.find(
-    (message) => isUnread(message, myId, readUntil)
+  const firstUnread = messages.find((message) =>
+    isUnread(message, myId, readUntil)
   )
   let day = messages.length > 0 ? dayKey(messages[0].createdAt) : 0
 

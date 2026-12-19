@@ -11,7 +11,7 @@ import {
 } from "@keyhive/keyhive/slim";
 import type { Account, AccountService } from "./accounts.js";
 import { fromHex, toHex } from "./bytes.js";
-import { sanitazeGroupId } from "./groups.js";
+import { toGroupId } from "./groups.js";
 
 const KEY_LENGTH = 32;
 const PREKEY_ENTRY_LENGTH = 64;
@@ -130,7 +130,7 @@ export class InviteService {
     await this.local.receiveContactCard(card);
     await this.local.addMember(
       card.id,
-      MemberedId.group(sanitazeGroupId(args.group)),
+      MemberedId.group(toGroupId(args.group)),
       args.power,
     );
     return { id: toHex(card.id.toBytes()), secret };
@@ -152,7 +152,7 @@ export class InviteService {
     relays: Uint8Array[];
     signal?: AbortSignal;
   }): Promise<void> {
-    const group = sanitazeGroupId(args.group);
+    const group = toGroupId(args.group);
     const events = await this.accounts.events(args.account);
     const backend = await KeyhiveBackend.load({
       signingKey: args.secret.slice(0, KEY_LENGTH),
@@ -198,7 +198,7 @@ export class InviteService {
   }): Promise<string | undefined> {
     let id = args.id;
     if (typeof id === "string") id = new Identifier(fromHex(id));
-    const account = await joinedBy(this.local, sanitazeGroupId(args.group), id);
+    const account = await joinedBy(this.local, toGroupId(args.group), id);
     return account && toHex(account.toBytes());
   }
 }

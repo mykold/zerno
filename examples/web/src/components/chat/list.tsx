@@ -154,7 +154,7 @@ export function ChannelMessageList({
   const toggleReaction = useCallback(
     async (id: string, emoji: string) => {
       try {
-        await service.channels.toggleReaction({
+        await service.messages.toggleReaction({
           channel,
           message: messagesByIdRef.current.get(id)!,
           emoji,
@@ -228,7 +228,7 @@ export function ChannelMessageList({
     const messageList = deletingId && pageOf.get(deletingId)
     if (!messageList) return
     try {
-      await service.channels.deleteMessage({ messageList, id: deletingId })
+      await service.messages.delete({ messageList, id: deletingId })
     } catch (e) {
       const message = (e as Error).message
       toast.error("Could not delete message", { description: message })

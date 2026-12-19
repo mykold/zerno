@@ -1,6 +1,6 @@
 import { fromHex } from "zerno-core"
 
-// MARK: formatMessageTimestamp
+// MARK: formatTimestamp
 
 const formats = {
   time: new Intl.DateTimeFormat("en", {
@@ -73,7 +73,7 @@ export function formatDateTime(timestamp: number): string {
   return formats.dateTime.format(timestamp)
 }
 
-export function formatMessageTimestamp(timestamp: number): {
+export function formatTimestamp(timestamp: number): {
   date?: string
   time: string
 } {
@@ -89,13 +89,9 @@ export function formatSize(bytes: number): string {
   return `${Number((bytes / 1024 / 1024).toFixed(1))} MB`
 }
 
-// MARK: shrinkIdentifier
+// MARK: shortId
 
-export function shrinkIdentifier(
-  identifier: string,
-  head = 8,
-  tail = 6
-): string {
+export function shortId(identifier: string, head = 8, tail = 6): string {
   const graphemes = [
     ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
       identifier
@@ -107,9 +103,9 @@ export function shrinkIdentifier(
   )
 }
 
-// MARK: identifierColor
+// MARK: accountColor
 
-export function identifierColor(identifier: string, dimColor = false): string {
+export function accountColor(identifier: string, dimColor = false): string {
   const bytes = fromHex(identifier)
 
   let hash = 2166136261

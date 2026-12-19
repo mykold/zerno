@@ -22,7 +22,7 @@ export function RenameView({ url, setView }: ViewProps) {
   const rename = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await service.workspaces.editChannel({ channel, name: name.trim() })
+      await service.channels.rename({ channel, name: name.trim() })
     } catch (e) {
       toast.error("Could not rename channel", {
         description: (e as Error).message,

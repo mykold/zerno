@@ -16,10 +16,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useAppContext } from "@/app-context"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountAvatar } from "@/components/account-avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
-import { ContactLabel } from "@/components/identifier"
+import { AccountName } from "@/components/account-name"
 import { OwnStatus } from "@/components/own-status"
 import { useProfile } from "@/hooks/use-profiles"
 import { openSettings } from "@/hooks/use-settings-dialog"
@@ -43,11 +43,11 @@ function AppSidebarFooter() {
             className="h-11 gap-2.5 px-2 group-data-[collapsible=icon]:p-1!"
             onClick={() => openSettings("profile")}
           >
-            <IdentityAvatar id={account} className="size-8 shrink-0" />
+            <AccountAvatar id={account} className="size-8 shrink-0" />
             <span className="sr-only">Your profile:</span>
             <div className="flex min-w-0 flex-col text-left leading-tight">
               <span className="truncate text-sm font-medium">
-                {hasName ? <ContactLabel id={account} /> : "Set your name"}
+                {hasName ? <AccountName id={account} /> : "Set your name"}
               </span>
               <OwnStatus />
             </div>

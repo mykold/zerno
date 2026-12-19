@@ -14,7 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { EmojiText } from "@/components/emoji"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { useChannelPane } from "@/hooks/use-channel-pane"
 import { useChannelClock } from "@/hooks/use-channel-clock"
@@ -43,7 +43,7 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
       <Empty className="flex-1">
         <EmptyHeader className="max-w-sm">
           <EmptyMedia className="flex items-center gap-1">
-            <IdentityAvatar id={account} className="size-10" />
+            <AccountAvatar id={account} className="size-10" />
             <span className="flex size-10 items-center justify-center rounded-full border border-dashed text-muted-foreground">
               <PlusIcon className="size-4" />
             </span>
@@ -79,7 +79,7 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
       <EmptyHeader className="max-w-sm">
         <EmptyMedia className="flex -space-x-2">
           {members.slice(0, SHOWN_MEMBERS).map((member) => (
-            <IdentityAvatar
+            <AccountAvatar
               key={member.id}
               id={member.id}
               className="size-10 ring-2 ring-background"
@@ -114,7 +114,7 @@ function Greetings({ url }: { url: AutomergeUrl }) {
   const send = async (content: string) => {
     setIsSending(true)
     try {
-      await service.channels.sendMessage({
+      await service.messages.send({
         channel: handle,
         author: account,
         content,

@@ -4,14 +4,14 @@ import type { Power } from "zerno-react"
 import { Badge } from "@/components/ui/badge"
 import { ChevronRightIcon } from "lucide-react"
 import {
-  ContactLabel,
-  Identifier,
-  IdentifierAvatar,
-} from "@/components/identifier"
-import { IdentityAvatar } from "@/components/identity-avatar"
+  AccountName,
+  AccountLink,
+  AccountAvatarLink,
+} from "@/components/account-name"
+import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { OwnStatus } from "@/components/own-status"
-import { PersonStatus } from "@/components/person-status"
+import { AccountStatus } from "@/components/account-status"
 import { useOnline } from "@/hooks/use-online"
 import { openSettings } from "@/hooks/use-settings-dialog"
 
@@ -66,12 +66,12 @@ export function MemberRow({
         onClick={onClick}
         className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
       >
-        <IdentityAvatar id={member.id} className="size-8" />
+        <AccountAvatar id={member.id} className="size-8" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm leading-5">
-            <ContactLabel id={member.id} />
+            <AccountName id={member.id} />
           </span>
-          <PersonStatus id={member.id} isTyping={isTyping} />
+          <AccountStatus id={member.id} isTyping={isTyping} />
         </span>
         <PowerBadge power={member.power} />
         <ChevronRightIcon className="size-4 text-muted-foreground" />
@@ -83,11 +83,11 @@ export function MemberRow({
   return (
     <div className="flex min-h-12 items-center gap-2.5 px-2 py-1.5">
       <span className="flex">
-        <IdentifierAvatar id={member.id} className="size-8" />
+        <AccountAvatarLink id={member.id} className="size-8" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 gap-1 text-sm leading-5">
-          <Identifier id={member.id} className="min-w-0" />
+          <AccountLink id={member.id} className="min-w-0" />
           {member.id === account && (
             <span className="text-muted-foreground">(you)</span>
           )}
@@ -102,7 +102,7 @@ export function MemberRow({
             <OwnStatus className="min-w-0" />
           </button>
         ) : (
-          <PersonStatus id={member.id} isTyping={isTyping} />
+          <AccountStatus id={member.id} isTyping={isTyping} />
         )}
       </div>
       {/* An owner is always an admin */}

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { AutomergeUrl, DocHandle } from "zerno-core";
 
-import { useZerno } from "../ZernoProvider.js";
+import { useZerno } from "../zerno-provider.js";
 import { findReady } from "./find-ready.js";
 
 export interface UseDocHandleSuspendingParams {

@@ -7,7 +7,7 @@ export interface GroupMember {
   addedBy?: string;
 }
 
-import { useZerno } from "../ZernoProvider.js";
+import { useZerno } from "../zerno-provider.js";
 import { useAsyncEffect } from "./use-async-effect.js";
 import { useKeyhiveVersion } from "./use-keyhive-version.js";
 

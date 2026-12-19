@@ -5,7 +5,7 @@ import { useDocHandle, usePower, type DocHandle } from "zerno-react"
 import { NoteList } from "@/components/notes/note-list"
 import { NoteView } from "@/components/notes/note-view"
 import { SidePane } from "@/components/side-pane"
-import { useNotePeople } from "@/hooks/use-note-people"
+import { useNotePresence } from "@/hooks/use-note-presence"
 import type { NotesView } from "@/hooks/use-notes-view"
 import type { ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
@@ -42,7 +42,7 @@ function Notes({
 }) {
   const canWrite = !!usePower(handle.url)?.atLeast(Power.edit())
   const note = view === "list" ? undefined : view
-  const [people, share] = useNotePeople(handle, note, canWrite)
+  const [people, share] = useNotePresence(handle, note, canWrite)
   const here = useMemo(
     () => people.filter((person) => person.note === note),
     [people, note]

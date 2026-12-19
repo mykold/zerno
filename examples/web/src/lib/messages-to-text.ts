@@ -1,6 +1,6 @@
 import { labelMentions } from "@/components/mention"
 import { messageText, type ZernoMessage } from "@/service"
-import { formatDateTime, formatMessageTimestamp } from "@/utilities"
+import { formatDateTime, formatTimestamp } from "@/utilities"
 
 /** Names and times only tell several authors apart */
 export function messagesToText(
@@ -17,7 +17,7 @@ export function messagesToText(
   for (const message of messages) {
     if (authors.size > 1 && message.author !== author) {
       author = message.author
-      let time = formatMessageTimestamp(message.createdAt).time
+      let time = formatTimestamp(message.createdAt).time
       if (days.size > 1) time = formatDateTime(message.createdAt)
       if (lines.length > 0) lines.push("")
       lines.push(`${nameOf(author)}, ${time}`)

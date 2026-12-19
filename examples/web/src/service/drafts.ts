@@ -6,7 +6,7 @@ import type { ZernoWorkspace } from "./workspaces.js"
 // What you were writing in a channel, the same on all your devices
 export interface ZernoDraft {
   content: string // Automerge text
-  mentions?: Record<string /* label */, string /* Identifier */>
+  mentions?: Record<string /* label */, string /* Account id */>
   replyTo?: string /* message id */
   edit?: ZernoDraftEdit
 }

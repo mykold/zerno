@@ -6,7 +6,7 @@ import { useDocuments, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { EmojiText } from "@/components/emoji"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountAvatar } from "@/components/account-avatar"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,7 +23,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import type { NotePerson } from "@/hooks/use-note-people"
+import type { NotePresence } from "@/hooks/use-note-presence"
 import { useNotesView } from "@/hooks/use-notes-view"
 import { useNames } from "@/hooks/use-profiles"
 import { useRelayOffline } from "@/hooks/use-relay-connected"
@@ -71,7 +71,7 @@ export interface NoteListProps {
   channel: DocHandle<ZernoChannel>
   notes: ZernoChannel["notes"]
   canWrite: boolean
-  people: NotePerson[]
+  people: NotePresence[]
 }
 
 export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
@@ -113,7 +113,7 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const create = async () => {
     setIsCreating(true)
     try {
-      open(await service.channels.notes.create({ channel, author: account }))
+      open(await service.notes.create({ channel, author: account }))
     } catch (e) {
       setIsCreating(false)
       toast.error("Could not create a note", {
@@ -257,7 +257,7 @@ function NoteRow({
   entry: Entry
   sort: NotesSort
   canWrite: boolean
-  people: NotePerson[]
+  people: NotePresence[]
 }) {
   const { account } = useAppContext()
   const { open } = useNotesView()
@@ -293,7 +293,7 @@ function NoteRow({
           )}
           {[...here].slice(0, 3).map((id) => (
             <span key={id} title={`${nameOf(id)} is here`}>
-              <IdentityAvatar id={id} className="size-5" />
+              <AccountAvatar id={id} className="size-5" />
               <span className="sr-only">{nameOf(id)} is here</span>
             </span>
           ))}

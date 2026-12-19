@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { isValidAutomergeUrl } from "@automerge/automerge-repo"
 
-import { App } from "./App"
+import { App } from "./app"
 
 function RootRoute() {
   return <Navigate to="/" replace />

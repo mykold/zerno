@@ -34,7 +34,7 @@ export function CreateChannelPopover({ children }: CreateChannelPopoverProps) {
     if (!name.trim()) return
 
     try {
-      const handle = await service.workspaces.createChannel({
+      const handle = await service.channels.create({
         workspace,
         name: name.trim(),
       })

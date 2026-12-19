@@ -1,25 +1,23 @@
-import type { AutomergeUrl, DocHandle, NetworkAdapter } from "zerno-core"
-import { Power, accountId, decodeContactCard, toHex } from "zerno-core"
-import type { Account, Zerno } from "zerno-core"
+import { Power, accountId, decodeContactCard } from "zerno-core"
+import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
-import type { ZernoChannel, ZernoLive } from "./channels.js"
-import { DraftService, type ZernoDraft } from "./drafts.js"
+import type { ZernoChannel } from "./channels.js"
+import type { ZernoDraft } from "./drafts.js"
 import {
   DEFAULT_PRIVACY,
   type ProfileService,
   type ZernoAvatar,
   type ZernoPrivacy,
 } from "./profiles.js"
-import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
 const RECENT_EMOJI_MAX = 16
 
 export interface ZernoWorkspace {
-  account: string /* Identifier hex */
+  account: string /* Account id */
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
-  contacts: Record<string /* Identifier */, ZernoContact>
-  lastRead: Record<AutomergeUrl, Record<string /* Identifier */, number>>
+  contacts: Record<string /* Account id */, ZernoContact>
+  lastRead: Record<AutomergeUrl, Record<string /* Account id */, number>>
   devices: Record<string /* Device Identifier */, ZernoDevice>
   drafts: Record<AutomergeUrl /* channel */, ZernoDraft>
   recentEmoji: string[]
@@ -46,7 +44,6 @@ export interface ZernoContact {
 export class WorkspaceService {
   private readonly zerno: Zerno
   private readonly profiles: ProfileService
-  public readonly drafts = new DraftService()
 
   constructor(zerno: Zerno, profiles: ProfileService) {
     this.zerno = zerno
@@ -86,7 +83,7 @@ export class WorkspaceService {
   markRead(args: {
     workspace: DocHandle<ZernoWorkspace>
     channelUrl: AutomergeUrl
-    until: Record<string /* Identifier */, number>
+    until: Record<string /* Account id */, number>
   }): void {
     const read = args.workspace.fullDoc().lastRead[args.channelUrl] ?? {}
     const newer = Object.entries(args.until).filter(
@@ -239,41 +236,6 @@ export class WorkspaceService {
     return await this.zerno.documents.find<ZernoWorkspace>(id, { signal })
   }
 
-  async createChannel(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    name: string
-  }): Promise<DocHandle<ZernoChannel>> {
-    const owner = args.workspace.fullDoc().account
-    const account = await this.zerno.accounts.find(owner)
-
-    // Every device of the account administers the group
-    const group = await this.zerno.groups.create({ admin: account })
-
-    const channel = await this.zerno.documents.create<ZernoChannel>({
-      name: args.name,
-      group,
-      owner,
-      messages: {},
-      notes: {},
-      typing: this.zerno.signals.address(),
-      live: this.newLive(),
-    })
-    await this.zerno.groups.addDocument({
-      group,
-      id: channel.url,
-      power: Power.edit(),
-    })
-
-    await args.workspace.change((d) => d.channels.push(channel.url))
-    return channel
-  }
-
-  async editChannel(args: { channel: DocHandle<ZernoChannel>; name: string }) {
-    if (!args.name.trim()) throw new Error("Channel name cannot be empty")
-    if (args.channel.fullDoc().name === args.name) return
-    await args.channel.change((d) => (d.name = args.name))
-  }
-
   async closeChannel(args: {
     workspace: DocHandle<ZernoWorkspace>
     channelId: AutomergeUrl
@@ -283,192 +245,5 @@ export class WorkspaceService {
       const index = d.channels.indexOf(args.channelId)
       if (index !== -1) d.channels.splice(index, 1)
     })
-  }
-
-  async grantChannel(args: {
-    channel: DocHandle<ZernoChannel>
-    member: { code: string } | { account: string /* Account id */ }
-    power: Power
-  }) {
-    let account: Account
-    if ("code" in args.member) {
-      account = await this.zerno.accounts.receive(args.member.code.trim())
-    } else {
-      account = await this.zerno.accounts.find(args.member.account)
-    }
-
-    // Membership in the group grants power over all of the channel's
-    // documents, including the ones created later
-    await this.zerno.groups.grant({
-      group: args.channel.fullDoc().group,
-      member: account,
-      power: args.power,
-    })
-  }
-
-  /** They stop getting new content; what they already synced stays with them */
-  async removeMember(args: {
-    channel: DocHandle<ZernoChannel>
-    member: string /* Account id */
-  }) {
-    await this.zerno.groups.revoke({
-      group: args.channel.fullDoc().group,
-      member: args.member,
-    })
-    const typing = this.zerno.signals.address()
-    const live = this.newLive()
-    await args.channel.change((d) => {
-      d.typing = typing
-      d.live = live
-    })
-  }
-
-  private newLive(): ZernoLive {
-    const { signals } = this.zerno
-    return { address: signals.address(), key: signals.key() }
-  }
-
-  /** A grant never lowers a power, so the member is revoked and granted again */
-  async changeMemberPower(args: {
-    channel: DocHandle<ZernoChannel>
-    member: string /* Account id */
-    power: Power
-  }) {
-    await this.removeMember(args)
-    await this.grantChannel({
-      channel: args.channel,
-      member: { account: args.member },
-      power: args.power,
-    })
-  }
-
-  /** A link that lets one person join the channel */
-  async createInvite(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channel: DocHandle<ZernoChannel>
-    power: string
-    note?: string
-    expires?: number /* ms */
-  }): Promise<string /* Invite identity */> {
-    const { group, name } = args.channel.fullDoc()
-    const note = args.note?.trim()
-    const invite = await this.zerno.invites.create({
-      group,
-      power: Power.fromString(args.power),
-    })
-    const link = inviteLink({
-      channel: args.channel.url,
-      group,
-      power: args.power,
-      secret: invite.secret,
-      name,
-      expires: args.expires,
-    })
-    await args.workspace.change((d) => {
-      d.invites ??= {}
-      d.invites[invite.id] = link
-    })
-    await args.channel.change((d) => {
-      d.invites ??= {}
-      d.invites[invite.id] = {
-        power: args.power,
-        created: Date.now(),
-        creator: args.workspace.fullDoc().account,
-        ...(note && { note }),
-        ...(args.expires && { expires: args.expires }),
-      }
-    })
-    return invite.id
-  }
-
-  async editInviteNote(args: {
-    channel: DocHandle<ZernoChannel>
-    id: string
-    note: string
-  }): Promise<void> {
-    const note = args.note.trim()
-    await args.channel.change((d) => {
-      const invite = d.invites![args.id]!
-      if (note) invite.note = note
-      else delete invite.note
-    })
-  }
-
-  async revokeInvite(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channel: DocHandle<ZernoChannel>
-    id: string
-  }): Promise<void> {
-    // A used or expired invite is revoked already, so this only removes it
-    // from the list
-    const { group } = args.channel.fullDoc()
-    const members = await this.zerno.groups.members(group)
-    if (members.some((member) => toHex(member.id.toBytes()) === args.id)) {
-      await this.zerno.groups.revoke({ group, member: args.id })
-    }
-    await args.channel.change((d) => delete d.invites?.[args.id])
-    await args.workspace.change((d) => delete d.invites?.[args.id])
-  }
-
-  /**
-   * Revokes the invites this account created that were used or expired: a
-   * used invite cannot let anyone else in
-   */
-  async settleInvites(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channel: DocHandle<ZernoChannel>
-  }): Promise<void> {
-    const { group, invites } = args.channel.fullDoc()
-    const links = args.workspace.fullDoc().invites ?? {}
-    for (const [id, invite] of Object.entries(invites ?? {})) {
-      // Only the creator has the link, and loses it once it is settled
-      if (!links[id]) continue
-      const joined = await this.zerno.invites.joinedBy({ group, id })
-      if (!joined && (!invite.expires || invite.expires > Date.now())) continue
-      await this.zerno.groups.revoke({ group, member: id })
-      if (joined) {
-        await args.channel.change((d) => (d.invites![id]!.joined = joined))
-      }
-      await args.workspace.change((d) => delete d.invites?.[id])
-    }
-  }
-
-  /** Joins the channel of an opened invite link and adds it to the workspace */
-  async joinChannel(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    invite: InviteLink
-    network: NetworkAdapter[]
-    relays: Uint8Array[]
-    signal: AbortSignal
-  }): Promise<"joined" | "member"> {
-    const account = await this.zerno.accounts.find(
-      args.workspace.fullDoc().account
-    )
-    const members = await this.zerno.groups.members(args.invite.group)
-    const isMember = members.some(
-      (member) => member.id.toString() === account.id.toString()
-    )
-    if (isMember) {
-      await this.addChannel(args.workspace, args.invite.channel)
-      return "member"
-    }
-    await this.zerno.invites.redeem({
-      group: args.invite.group,
-      secret: args.invite.secret,
-      account,
-      network: args.network,
-      relays: args.relays,
-      signal: args.signal,
-    })
-    await this.addChannel(args.workspace, args.invite.channel)
-    return "joined"
-  }
-
-  private async addChannel(
-    workspace: DocHandle<ZernoWorkspace>,
-    channel: AutomergeUrl
-  ): Promise<void> {
-    if (workspace.fullDoc().channels.includes(channel)) return
-    await workspace.change((d) => d.channels.push(channel))
   }
 }

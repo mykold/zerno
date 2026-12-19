@@ -1,7 +1,7 @@
 import type { Components } from "react-markdown"
 
 import { EmojiText } from "@/components/emoji"
-import { Identifier } from "@/components/identifier"
+import { AccountLink } from "@/components/account-name"
 import { useNames } from "@/hooks/use-profiles"
 
 // Messages store mentions as `@<identifier>`, names are only yours
@@ -43,7 +43,7 @@ export const mentionComponents: Components = {
 export function Mention({ id }: { id: string }) {
   return (
     <span className="rounded bg-blue-500/15 px-1 font-medium text-blue-600 dark:text-blue-300">
-      @<Identifier id={id} />
+      @<AccountLink id={id} />
     </span>
   )
 }

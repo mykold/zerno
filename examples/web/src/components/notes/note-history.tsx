@@ -5,8 +5,8 @@ import { toast } from "sonner"
 import type { DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { ContactLabel } from "@/components/identifier"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountName } from "@/components/account-name"
+import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import {
@@ -98,15 +98,11 @@ export function NoteHistory({
         </div>
         <div className="flex h-8 items-center gap-2">
           {version.author && (
-            <IdentityAvatar id={version.author} className="size-8" />
+            <AccountAvatar id={version.author} className="size-8" />
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate">
-              {version.author ? (
-                <ContactLabel id={version.author} />
-              ) : (
-                "Someone"
-              )}
+              {version.author ? <AccountName id={version.author} /> : "Someone"}
             </p>
             <p className="truncate text-xs text-muted-foreground">
               {formatDateTime(version.time)}

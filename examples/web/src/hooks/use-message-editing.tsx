@@ -61,7 +61,7 @@ export function MessageEditingProvider({
     (id: string) => {
       const message = messagesByIdRef.current.get(id)
       if (!message) return
-      service.workspaces.drafts.edit({
+      service.drafts.edit({
         workspace,
         channelUrl,
         id,
@@ -72,13 +72,13 @@ export function MessageEditingProvider({
   )
 
   const stopEditing = useCallback(() => {
-    service.workspaces.drafts.stopEdit({ workspace, channelUrl })
+    service.drafts.stopEdit({ workspace, channelUrl })
     composerRef.current?.focus()
   }, [service, workspace, channelUrl])
 
   const startReplying = useCallback(
     (message: ZernoMessage) => {
-      service.workspaces.drafts.reply({
+      service.drafts.reply({
         workspace,
         channelUrl,
         replyTo: message.id,
@@ -90,7 +90,7 @@ export function MessageEditingProvider({
 
   const stopReplying = useCallback(
     () =>
-      service.workspaces.drafts.reply({
+      service.drafts.reply({
         workspace,
         channelUrl,
         replyTo: undefined,

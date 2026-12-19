@@ -34,7 +34,7 @@ export function JoinChannelDialog() {
       (url) => new WebSocketNetworkAdapter(url)
     )
     try {
-      const result = await service.workspaces.joinChannel({
+      const result = await service.channels.join({
         workspace,
         invite,
         network,

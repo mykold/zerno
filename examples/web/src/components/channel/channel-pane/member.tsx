@@ -23,10 +23,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
-  ContactLabel,
-  Identifier,
-  IdentifierAvatar,
-} from "@/components/identifier"
+  AccountName,
+  AccountLink,
+  AccountAvatarLink,
+} from "@/components/account-name"
 import { PowerBadge, type Member } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
@@ -74,7 +74,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
   const save = async () => {
     setSaving(true)
     try {
-      await service.workspaces.changeMemberPower({
+      await service.channels.changeMemberPower({
         channel,
         member: id,
         power: Power.fromString(selected),
@@ -93,7 +93,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
   const remove = async () => {
     setSaving(true)
     try {
-      await service.workspaces.removeMember({ channel, member: id })
+      await service.channels.removeMember({ channel, member: id })
     } catch (e) {
       toast.error("Could not remove the member", {
         description: (e as Error).message,
@@ -110,8 +110,8 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
       <PaneBody>
         <Details>
           <Detail label="Account">
-            <IdentifierAvatar id={id} className="size-5" />
-            <Identifier id={id} className="min-w-0" />
+            <AccountAvatarLink id={id} className="size-5" />
+            <AccountLink id={id} className="min-w-0" />
           </Detail>
           <Detail label="Power">
             <PowerBadge power={member.power} />
@@ -145,7 +145,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>
-                  Remove <ContactLabel id={id} /> from #{doc.name}?
+                  Remove <AccountName id={id} /> from #{doc.name}?
                 </DialogTitle>
                 <DialogDescription>
                   They stop getting new messages. What they already have stays

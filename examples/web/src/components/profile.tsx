@@ -27,15 +27,15 @@ import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { EmojiText } from "@/components/emoji"
-import { IdentityAvatar } from "@/components/identity-avatar"
-import { PersonStatus } from "@/components/person-status"
+import { AccountAvatar } from "@/components/account-avatar"
+import { AccountStatus } from "@/components/account-status"
 import { List, ListButton } from "@/components/channel/channel-pane/layout"
 import { useAppContext } from "@/app-context"
-import { useAddressBook } from "@/hooks/use-address-book"
+import { useChannelAccounts } from "@/hooks/use-channel-accounts"
 import { useContact } from "@/hooks/use-contact"
 import { useNames, useProfile } from "@/hooks/use-profiles"
 import type { ZernoChannel, ZernoMessageList } from "@/service"
-import { formatDay, shrinkIdentifier } from "@/utilities"
+import { formatDay, shortId } from "@/utilities"
 import { cn } from "cn"
 
 /** Someone else; your own is in the settings */
@@ -43,7 +43,7 @@ export function Profile({ id }: { id: string }) {
   const contact = useContact(id)
   const ownName = useProfile(id)?.name
   const name = useNames()(id)
-  const isKnown = useAddressBook().includes(id)
+  const isKnown = useChannelAccounts().includes(id)
   const [editing, setEditing] = useState<"name" | "note">()
   const stopEditing = () => setEditing(undefined)
 
@@ -71,7 +71,7 @@ export function Profile({ id }: { id: string }) {
               Goes by <EmojiText text={ownName} />
             </p>
           )}
-          <PersonStatus id={id} />
+          <AccountStatus id={id} />
         </div>
         <DialogDescription className="sr-only">
           What you know about this person
@@ -112,7 +112,7 @@ export function Profile({ id }: { id: string }) {
         )}
         <div className="flex items-center justify-between py-2">
           <span className="text-xs text-muted-foreground">Identifier</span>
-          <CopyIdentifier id={id} short />
+          <CopyAccountId id={id} short />
         </div>
       </div>
     </div>
@@ -142,10 +142,10 @@ function Note({ text, onEdit }: { text?: string; onEdit: () => void }) {
   )
 }
 
-// MARK: CopyIdentifier
+// MARK: CopyAccountId
 
 /** Copies the whole `id`; `short` also shows its short form */
-export function CopyIdentifier({ id, short }: { id: string; short?: boolean }) {
+export function CopyAccountId({ id, short }: { id: string; short?: boolean }) {
   const [copied, setCopied] = useState(false)
 
   const copy = async () => {
@@ -161,7 +161,7 @@ export function CopyIdentifier({ id, short }: { id: string; short?: boolean }) {
       aria-label="Copy identifier"
       className="flex w-fit shrink-0 items-center gap-1 rounded-sm font-mono text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
-      {short && shrinkIdentifier(id)}
+      {short && shortId(id)}
       {copied ? (
         <CheckIcon className="size-3" />
       ) : (
@@ -373,12 +373,12 @@ function AvatarViewer({ id }: { id: string }) {
           aria-label="Open avatar"
           className="shrink-0 cursor-zoom-in rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <IdentityAvatar id={id} className="size-20" />
+          <AccountAvatar id={id} className="size-20" />
         </button>
       </DialogTrigger>
       <DialogContent className="w-auto max-w-none border-none bg-transparent p-0 shadow-none sm:max-w-none">
         <DialogTitle className="sr-only">Avatar</DialogTitle>
-        <IdentityAvatar id={id} className="size-[min(80vw,80dvh,24rem)]" />
+        <AccountAvatar id={id} className="size-[min(80vw,80dvh,24rem)]" />
       </DialogContent>
     </Dialog>
   )

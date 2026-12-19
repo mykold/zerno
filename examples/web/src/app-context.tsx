@@ -7,7 +7,7 @@ import { detectDevice } from "@/lib/device"
 
 interface AppContextValue {
   workspace: DocHandle<ZernoWorkspace>
-  account: string /* Identifier hex */
+  account: string /* Account id */
   service: Service
 }
 

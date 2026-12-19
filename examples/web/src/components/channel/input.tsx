@@ -36,7 +36,7 @@ import { TypingDots } from "@/components/typing-dots"
 import { useDroppedFiles } from "@/hooks/use-dropped-files"
 import { useUnsentFiles } from "@/hooks/use-unsent-files"
 import { useNames } from "@/hooks/use-profiles"
-import { ContactLabel } from "@/components/identifier"
+import { AccountName } from "@/components/account-name"
 import { UnsentFiles } from "@/components/channel/unsent-files"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { MentionLabels } from "@/components/mention"
@@ -173,11 +173,11 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     const message = mentionPicker.toMessage(content.trim())
     const args = { workspace, channelUrl: selectedChannelUrl }
     const files = unsent.files
-    service.workspaces.drafts.clear(args)
+    service.drafts.clear(args)
     setContent("")
     unsent.clear()
     try {
-      await service.channels.sendMessage({
+      await service.messages.send({
         channel,
         author: account,
         content: message,
@@ -188,7 +188,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     } catch (e) {
       setContent(content)
       unsent.restore(files)
-      service.workspaces.drafts.reply({ ...args, replyTo: replyToId })
+      service.drafts.reply({ ...args, replyTo: replyToId })
       toast.error("Could not send message", {
         description: (e as Error).message,
       })
@@ -308,7 +308,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
                 {replyingTo ? (
                   <>
                     <span className="shrink-0 font-medium text-foreground">
-                      <ContactLabel id={replyingTo.author} />
+                      <AccountName id={replyingTo.author} />
                     </span>
                     <span className="min-w-0 flex-1 truncate">
                       <MentionLabels content={messageText(replyingTo)} />
@@ -429,7 +429,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
 
 const Name = ({ id }: { id: string }) => (
   <span className="font-medium text-foreground">
-    <ContactLabel id={id} />
+    <AccountName id={id} />
   </span>
 )
 

@@ -3,13 +3,13 @@ import { useOnline } from "@/hooks/use-online"
 import { useProfile } from "@/hooks/use-profiles"
 import { formatSeen } from "@/utilities"
 
-export interface PersonStatusProps {
+export interface AccountStatusProps {
   id: string
   isTyping?: boolean
 }
 
 /** What someone else shows of themselves, nothing when they hide it */
-export function PersonStatus({ id, isTyping }: PersonStatusProps) {
+export function AccountStatus({ id, isTyping }: AccountStatusProps) {
   const isOnline = useOnline().has(id)
   const seen = useProfile(id)?.seen
 

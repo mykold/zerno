@@ -1,6 +1,6 @@
 import { toHex } from "zerno-core";
 
-import { useZerno } from "../ZernoProvider.js";
+import { useZerno } from "../zerno-provider.js";
 import { useAsyncEffect } from "./use-async-effect.js";
 import { useKeyhiveVersion } from "./use-keyhive-version.js";
 

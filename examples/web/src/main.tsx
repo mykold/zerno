@@ -27,18 +27,11 @@ import {
   settings,
   settingsError,
 } from "./settings.ts"
-import { deletePendingStorage } from "./storage.ts"
+import { deletePendingStorage } from "./delete-data.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider, useAppContext } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
-import {
-  Service,
-  ChannelService,
-  DatabaseService,
-  FileService,
-  ProfileService,
-  WorkspaceService,
-} from "./service"
+import { Service } from "./service"
 import { ZernoProvider, useDocSelector } from "zerno-react"
 import {
   AppWindowIcon,
@@ -285,20 +278,7 @@ async function main() {
   const { backend, repo, relays, storage } = created
 
   const zerno = new Zerno({ repo, backend })
-
-  const profiles = new ProfileService(zerno)
-  const workspaces = new WorkspaceService(zerno, profiles)
-  const files = new FileService(zerno, relays, storage)
-  const channels = new ChannelService(zerno, files)
-  const database = new DatabaseService(zerno, storage)
-  const service = new Service(
-    zerno,
-    profiles,
-    workspaces,
-    channels,
-    database,
-    relays
-  )
+  const service = new Service({ zerno, relays, storage })
 
   root.render(
     <StrictMode>

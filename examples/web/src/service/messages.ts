@@ -1,6 +1,9 @@
-import type { AutomergeUrl, ImmutableString } from "@automerge/automerge-repo"
+import { ImmutableString } from "@automerge/automerge"
+import { Power, toHex } from "zerno-core"
+import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
-import { isPhoto, type ZernoFile } from "./files.js"
+import type { ZernoChannel } from "./channels.js"
+import { isPhoto, type FileService, type ZernoFile } from "./files.js"
 
 // Every page is a document with its own keys, and keyhive slows down with the
 // square of their number; a page of 300 opens about as fast as one of 100
@@ -49,4 +52,180 @@ export function messageText(message: ZernoMessage): string {
     return files.length === 1 ? "Photo" : `${files.length} photos`
   }
   return files.length === 1 ? files[0].name : `${files.length} files`
+}
+
+export class MessageService {
+  private readonly zerno: Zerno
+  private readonly files: FileService
+
+  constructor(zerno: Zerno, files: FileService) {
+    this.zerno = zerno
+    this.files = files
+  }
+
+  /** This device's newest message list in `channel`, created on first use */
+  private async myList(
+    channel: DocHandle<ZernoChannel>,
+    author: string
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const device = this.zerno.identity.id("string")
+
+    const messageListId = channel.fullDoc().messages[device]
+    if (messageListId) {
+      return await this.zerno.documents.find<ZernoMessageList>(messageListId)
+    }
+    return await this.startList(channel, {
+      author,
+      messages: [],
+      reactions: {},
+      keepsReactions: true,
+      clock: 0,
+    })
+  }
+
+  /**
+   * The pages of `device` that can have a reaction to a message: a page
+   * started after it was seen has only messages with a later clock
+   */
+  private async pagesSince(
+    channel: DocHandle<ZernoChannel>,
+    device: string,
+    clock: number
+  ): Promise<DocHandle<ZernoMessageList>[]> {
+    const pages: DocHandle<ZernoMessageList>[] = []
+    let url: AutomergeUrl | undefined = channel.fullDoc().messages[device]
+    while (url) {
+      const page: DocHandle<ZernoMessageList> =
+        await this.zerno.documents.find<ZernoMessageList>(url)
+      pages.push(page)
+      const { keepsReactions, messages, previous } = page.fullDoc()
+      if (!keepsReactions) break
+      if (messages.some((message) => message.clock <= clock)) break
+      url = previous
+    }
+    return pages
+  }
+
+  private async startList(
+    channel: DocHandle<ZernoChannel>,
+    initial: ZernoMessageList
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const messageList =
+      await this.zerno.documents.create<ZernoMessageList>(initial)
+
+    // Members of the group get power over the new message list, including
+    // the ones that join later
+    await this.zerno.groups.addDocument({
+      group: channel.fullDoc().group,
+      id: messageList.url,
+      power: Power.read(),
+    })
+
+    const device = this.zerno.identity.id("string")
+    await channel.change((d) => (d.messages[device] = messageList.url))
+    return messageList
+  }
+
+  async send(args: {
+    channel: DocHandle<ZernoChannel>
+    author: string
+    content: string
+    replyTo?: string
+    files?: ZernoFile[]
+    after: number
+  }) {
+    let messageList = await this.myList(args.channel, args.author)
+
+    if (messageList.fullDoc().messages.length >= PAGE_SIZE) {
+      messageList = await this.startList(args.channel, {
+        author: args.author,
+        messages: [],
+        reactions: {},
+        keepsReactions: true,
+        clock: messageList.fullDoc().clock,
+        previous: messageList.url,
+      })
+    }
+
+    const clock = Math.max(args.after, messageList.fullDoc().clock) + 1
+    await messageList.change((d) => {
+      d.clock = clock
+      d.messages.push({
+        id: crypto.randomUUID(), // TODO
+        author: args.author,
+        content: new ImmutableString(args.content),
+        clock,
+        createdAt: Date.now(),
+        ...(args.replyTo && { replyTo: args.replyTo }),
+        ...(args.files?.length && { files: args.files }),
+      })
+    })
+  }
+
+  /** Adds your `emoji` to the message, or takes it back from all your devices */
+  async toggleReaction(args: {
+    channel: DocHandle<ZernoChannel>
+    message: ZernoMessage
+    emoji: string
+    author: string
+  }) {
+    const { id, clock } = args.message
+    const account = await this.zerno.accounts.find(args.author)
+    const mine: DocHandle<ZernoMessageList>[] = []
+    for (const device of await this.zerno.accounts.devices(account)) {
+      mine.push(
+        ...(await this.pagesSince(args.channel, toHex(device.toBytes()), clock))
+      )
+    }
+
+    const reacted = mine.filter((list) =>
+      list.fullDoc().reactions[id]?.includes(args.emoji)
+    )
+    if (reacted.length > 0) {
+      for (const list of reacted) {
+        await list.change((d) => {
+          const emojis = d.reactions[id]
+          emojis.splice(emojis.indexOf(args.emoji), 1)
+          if (emojis.length === 0) delete d.reactions[id]
+        })
+      }
+    } else {
+      const list = await this.myList(args.channel, args.author)
+      await list.change((d) => {
+        // Read back after assigning: the assigned [] is not the document's list
+        d.reactions[id] ??= []
+        d.reactions[id].push(args.emoji)
+      })
+    }
+  }
+
+  async edit(args: { messageList: AutomergeUrl; id: string; content: string }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.messageList
+    )
+    await messageList.change((d) => {
+      const message = d.messages.find((message) => message.id === args.id)
+      if (!message) throw new Error("Message not found")
+      const content = args.content.trim()
+      if (message.content.val === content) return
+      message.content = new ImmutableString(content)
+      message.editedAt = Date.now()
+    })
+  }
+
+  async delete(args: { messageList: AutomergeUrl; id: string }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.messageList
+    )
+    const files =
+      messageList.fullDoc().messages.find((message) => message.id === args.id)
+        ?.files ?? []
+    await messageList.change((d) => {
+      const index = d.messages.findIndex((message) => message.id === args.id)
+      if (index === -1) throw new Error("Message not found")
+      d.messages.splice(index, 1)
+    })
+
+    for (const file of files) await this.files.delete(file)
+  }
 }

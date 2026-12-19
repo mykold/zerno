@@ -1,4 +1,4 @@
-import { ChannelSkeleton, NoChannelSelected } from "@/App"
+import { ChannelSkeleton, NoChannelSelected } from "@/app"
 import Layout from "@/components/layout"
 import {
   Sidebar,

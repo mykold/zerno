@@ -11,7 +11,7 @@ import { useAppContext } from "@/app-context"
 import type { ZernoChannel } from "@/service"
 
 /** Account ids of everyone in your channels */
-export function useAddressBook(): string[] {
+export function useChannelAccounts(): string[] {
   const zerno = useZerno()
   const version = useKeyhiveVersion()
   const { workspace } = useAppContext()

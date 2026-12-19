@@ -14,20 +14,20 @@ import { useAppContext } from "@/app-context"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useIsTouch } from "@/hooks/use-touch"
 import { useLongPress } from "@/hooks/use-long-press"
-import { identifierColor, formatMessageTimestamp } from "@/utilities"
+import { accountColor, formatTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
-import { MessageTimestamp } from "@/components/message-timestamp"
+import { Timestamp } from "@/components/timestamp"
 import {
-  ContactLabel,
-  Identifier,
-  IdentifierAvatar,
-} from "@/components/identifier"
+  AccountName,
+  AccountLink,
+  AccountAvatarLink,
+} from "@/components/account-name"
 import {
   MentionLabels,
   linkMentions,
   mentionComponents,
 } from "@/components/mention"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountAvatar } from "@/components/account-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
@@ -153,7 +153,7 @@ function MessageInlineEditor({
     if (!canSave) return
     onClose()
     try {
-      await service.channels.editMessage({
+      await service.messages.edit({
         messageList,
         id: message.id,
         content: draft.trim(),
@@ -243,12 +243,12 @@ function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
           onClick={() => onJumpTo(message.id)}
           className="group/quote flex max-w-[min(80%,40rem)] min-w-0 cursor-pointer items-center gap-1.5 text-start"
         >
-          <IdentityAvatar id={message.author} className="size-4" />
+          <AccountAvatar id={message.author} className="size-4" />
           <span
             className="shrink-0 font-medium"
-            style={{ color: identifierColor(message.author, true) }}
+            style={{ color: accountColor(message.author, true) }}
           >
-            <ContactLabel id={message.author} />
+            <AccountName id={message.author} />
           </span>
           <span className="min-w-0 truncate text-muted-foreground group-hover/quote:text-foreground">
             <MentionLabels content={messageText(message)} />
@@ -326,7 +326,7 @@ function MessageBubble({
                 isRunTail && "pointer-coarse:opacity-100"
               )}
             >
-              {formatMessageTimestamp(message.createdAt).time}
+              {formatTimestamp(message.createdAt).time}
             </span>
           )}
           <BubbleContent className="border-0 p-0">
@@ -488,17 +488,17 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
         <ReplyQuote message={replyTo} onJumpTo={onJumpTo} />
       )}
       <Message>
-        {isAuthorLead && <IdentifierAvatar id={message.author} />}
+        {isAuthorLead && <AccountAvatarLink id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
             <MessageHeader className="gap-2 px-0">
-              <Identifier
+              <AccountLink
                 id={message.author}
                 className="font-semibold"
-                style={{ color: identifierColor(message.author, true) }}
+                style={{ color: accountColor(message.author, true) }}
               />
               {isOwn && <Badge variant="secondary">you</Badge>}
-              <MessageTimestamp timestamp={message.createdAt} />
+              <Timestamp timestamp={message.createdAt} />
             </MessageHeader>
           )}
           {isEditing ? (

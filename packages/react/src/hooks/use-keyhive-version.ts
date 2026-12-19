@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useZerno } from "../ZernoProvider.js";
+import { useZerno } from "../zerno-provider.js";
 
 /** A number that changes whenever keyhive state changes, local or synced */
 export function useKeyhiveVersion(): number {

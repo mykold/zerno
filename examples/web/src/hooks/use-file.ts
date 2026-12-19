@@ -15,7 +15,7 @@ export type FileState =
  * was seen once stays there offline. The rest waits for `request`.
  */
 export function useFile(file: ZernoFile): [FileState, request: () => void] {
-  const { files } = useAppContext().service.channels
+  const { files } = useAppContext().service
   const limit = useLoadLimit()
   const isRequested = useSyncExternalStore(
     (onChange) => files.onRequest(onChange),

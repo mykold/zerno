@@ -2,7 +2,7 @@ import { useRef, useState } from "react"
 import { CameraIcon, UserIcon } from "lucide-react"
 
 import { AvatarCropper } from "@/components/avatar-cropper"
-import { AvatarPhoto } from "@/components/identity-avatar"
+import { AvatarPhoto } from "@/components/account-avatar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import type { ZernoAvatar } from "@/service"

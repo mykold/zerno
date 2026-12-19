@@ -10,7 +10,7 @@ import {
   Power,
 } from "@keyhive/keyhive/slim";
 import { fromBase64, toBase64, toHex } from "./bytes.js";
-import { sanitazeIdentifier } from "./power.js";
+import { toIdentifier } from "./power.js";
 
 /** A keyhive group whose admins are the devices of one person */
 export type Account = Group;
@@ -70,7 +70,7 @@ export class AccountService {
   }
 
   async find(id: Identifier | string): Promise<Account> {
-    const groupId = new GroupId(sanitazeIdentifier(id).toBytes());
+    const groupId = new GroupId(toIdentifier(id).toBytes());
     const account = await this.local.queue.run(() =>
       this.local.keyhive().getGroup(groupId),
     );
@@ -95,7 +95,7 @@ export class AccountService {
     device: Identifier | string;
   }): Promise<void> {
     await this.local.revokeMember(
-      sanitazeIdentifier(args.device),
+      toIdentifier(args.device),
       true,
       MemberedId.group(args.account.groupId),
     );

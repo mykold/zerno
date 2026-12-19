@@ -10,11 +10,11 @@ import { useDocText, useZerno, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { useLiveText, type LiveState } from "@/hooks/use-live-text"
-import type { NotePerson } from "@/hooks/use-note-people"
+import type { NotePresence } from "@/hooks/use-note-presence"
 import { useNames } from "@/hooks/use-profiles"
 import { findPlace, type FreshWords, type LiveView } from "@/lib/live-text"
 import type { ZernoNote } from "@/service"
-import { identifierColor } from "@/utilities"
+import { accountColor } from "@/utilities"
 import { cn } from "cn"
 
 // The same in a textarea and in the copy behind it, or the carets are misplaced
@@ -33,7 +33,7 @@ export interface NoteEditorProps {
   note: DocHandle<ZernoNote>
   doc: ZernoNote
   canWrite: boolean
-  people: NotePerson[]
+  people: NotePresence[]
   onShare: (state: LiveState) => void
 }
 
@@ -114,7 +114,7 @@ export function NoteEditor({
 // MARK: LiveText
 
 interface Range {
-  person: NotePerson
+  person: NotePresence
   start: number
   end: number
 }
@@ -127,7 +127,7 @@ function LiveText({
 }: {
   view: LiveView<ZernoNote>
   fresh: FreshWords[]
-  people: NotePerson[]
+  people: NotePresence[]
   textarea: React.RefObject<HTMLTextAreaElement | null>
 }) {
   const { text } = view
@@ -174,7 +174,7 @@ function LiveText({
     const selected = ranges.find(isIn)
     const words = fresh.findLast(isIn)
     let backgroundColor: string | undefined
-    if (selected) backgroundColor = `${identifierColor(selected.person.id)}40`
+    if (selected) backgroundColor = `${accountColor(selected.person.id)}40`
 
     if (words) {
       const person = people.find(({ device }) => device === words.device)
@@ -183,7 +183,7 @@ function LiveText({
           key={`fresh-${words.id}-${position - words.start}`}
           words={words.id}
           times={times}
-          color={person && identifierColor(person.id)}
+          color={person && accountColor(person.id)}
           style={{ backgroundColor }}
         >
           {part}
@@ -264,12 +264,12 @@ function PersonCaret({
   line,
   mine,
 }: {
-  person: NotePerson
+  person: NotePresence
   line: number
   mine: React.RefObject<HTMLSpanElement | null>
 }) {
   const nameOf = useNames()
-  const backgroundColor = identifierColor(id)
+  const backgroundColor = accountColor(id)
   const name = useRef<HTMLSpanElement>(null)
   const anchor = useRef<HTMLSpanElement>(null)
   const glider = useRef<HTMLSpanElement>(null)

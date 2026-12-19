@@ -9,8 +9,8 @@ import {
 } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { useAppContext } from "@/app-context"
-import { Identicon } from "@/components/identity-avatar"
-import { CopyAccountCode, CopyIdentifier } from "@/components/profile"
+import { Identicon } from "@/components/account-avatar"
+import { CopyAccountCode, CopyAccountId } from "@/components/profile"
 import { PhotoField } from "@/components/photo-field"
 import { useProfile } from "@/hooks/use-profiles"
 import {
@@ -108,7 +108,7 @@ function ProfileForm({ id, profile }: { id: string; profile: ZernoProfile }) {
         <p className="text-xs text-muted-foreground">
           Everyone in your channels sees your photo and name.
         </p>
-        <CopyIdentifier id={id} short />
+        <CopyAccountId id={id} short />
       </div>
     </form>
   )

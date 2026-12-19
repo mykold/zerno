@@ -7,9 +7,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
-  IdentityAvatar,
-  type IdentityAvatarProps,
-} from "@/components/identity-avatar"
+  AccountAvatar,
+  type AccountAvatarProps,
+} from "@/components/account-avatar"
 import { Profile } from "@/components/profile"
 import { EmojiText } from "@/components/emoji"
 import { useAppContext } from "@/app-context"
@@ -17,14 +17,14 @@ import { openSettings } from "@/hooks/use-settings-dialog"
 import { useNames } from "@/hooks/use-profiles"
 import { cn } from "cn"
 
-export interface IdentifierProps {
+export interface AccountLinkProps {
   id: string
   className?: string
   style?: CSSProperties
 }
 
 /** Opens the profile of `id` */
-export function Identifier({ id, className, style }: IdentifierProps) {
+export function AccountLink({ id, className, style }: AccountLinkProps) {
   return (
     <ProfileDialog id={id}>
       <Tooltip>
@@ -38,17 +38,17 @@ export function Identifier({ id, className, style }: IdentifierProps) {
               )}
               style={style}
             >
-              <ContactLabel id={id} />
+              <AccountName id={id} />
             </button>
           </DialogTrigger>
         </TooltipTrigger>
-        <FullIdentifier id={id} />
+        <AccountIdTooltip id={id} />
       </Tooltip>
     </ProfileDialog>
   )
 }
 
-export function IdentifierAvatar(props: IdentityAvatarProps) {
+export function AccountAvatarLink(props: AccountAvatarProps) {
   return (
     <ProfileDialog id={props.id}>
       <DialogTrigger asChild>
@@ -58,7 +58,7 @@ export function IdentifierAvatar(props: IdentityAvatarProps) {
           aria-hidden
           className="shrink-0 cursor-pointer self-start rounded-full"
         >
-          <IdentityAvatar {...props} />
+          <AccountAvatar {...props} />
         </button>
       </DialogTrigger>
     </ProfileDialog>
@@ -105,12 +105,12 @@ function ProfileDialog({
 }
 
 /** See {@link useNames} */
-export function ContactLabel({ id }: { id: string }) {
+export function AccountName({ id }: { id: string }) {
   const nameOf = useNames()
   return <EmojiText text={nameOf(id)} />
 }
 
-export function FullIdentifier({ id }: { id: string }) {
+export function AccountIdTooltip({ id }: { id: string }) {
   return (
     <TooltipContent
       side="top"

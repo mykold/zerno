@@ -10,14 +10,14 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { ContactLabel } from "@/components/identifier"
-import { IdentityAvatar } from "@/components/identity-avatar"
+import { AccountName } from "@/components/account-name"
+import { AccountAvatar } from "@/components/account-avatar"
 import { useMessagePages } from "@/hooks/use-message-pages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
 import { useNames } from "@/hooks/use-profiles"
 import { messageText, type ZernoChannel } from "@/service"
-import { formatMessageTimestamp } from "@/utilities"
+import { formatTimestamp } from "@/utilities"
 
 const MAX_RESULTS = 50
 
@@ -89,7 +89,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
               </p>
             ) : (
               results.map(({ message, text }) => {
-                const { date, time } = formatMessageTimestamp(message.createdAt)
+                const { date, time } = formatTimestamp(message.createdAt)
                 return (
                   <button
                     key={message.id}
@@ -97,11 +97,11 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
                     onClick={() => pick(message.id)}
                     className="flex w-full cursor-pointer gap-2 rounded-md px-2 py-1.5 text-start font-normal hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   >
-                    <IdentityAvatar id={message.author} className="size-6" />
+                    <AccountAvatar id={message.author} className="size-6" />
                     <span className="grid min-w-0 flex-1 gap-0.5">
                       <span className="flex items-baseline gap-2 text-xs">
                         <span className="truncate font-medium">
-                          <ContactLabel id={message.author} />
+                          <AccountName id={message.author} />
                         </span>
                         <span className="shrink-0 text-muted-foreground">
                           {date ? `${date}, ${time}` : time}

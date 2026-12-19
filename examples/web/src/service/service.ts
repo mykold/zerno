@@ -1,32 +1,45 @@
-import type { ChannelService } from "./channels.js"
-import type { DatabaseService } from "./database.js"
-import type { ProfileService } from "./profiles.js"
-import type { WorkspaceService } from "./workspaces.js"
-
 import type { Zerno } from "zerno-core"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
+import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
+
+import { ChannelService } from "./channels.js"
+import { DatabaseService } from "./database.js"
+import { DraftService } from "./drafts.js"
+import { FileService } from "./files.js"
+import { MessageService } from "./messages.js"
+import { NoteService } from "./notes.js"
+import { ProfileService } from "./profiles.js"
+import { WorkspaceService } from "./workspaces.js"
+
+export interface ServiceOptions {
+  zerno: Zerno
+  relays: WebSocketNetworkAdapter[]
+  storage: IndexedDBStorageAdapter
+}
 
 export class Service {
   public readonly zerno: Zerno
-  public readonly profiles: ProfileService
-  public readonly workspaces: WorkspaceService
-  public readonly channels: ChannelService
-  public readonly database: DatabaseService
   public readonly relays: WebSocketNetworkAdapter[]
 
-  constructor(
-    zerno: Zerno,
-    profiles: ProfileService,
-    workspaces: WorkspaceService,
-    channels: ChannelService,
-    database: DatabaseService,
-    relays: WebSocketNetworkAdapter[]
-  ) {
+  public readonly profiles: ProfileService
+  public readonly workspaces: WorkspaceService
+  public readonly drafts: DraftService
+  public readonly channels: ChannelService
+  public readonly files: FileService
+  public readonly messages: MessageService
+  public readonly notes: NoteService
+  public readonly database: DatabaseService
+
+  constructor({ zerno, relays, storage }: ServiceOptions) {
     this.zerno = zerno
-    this.profiles = profiles
-    this.workspaces = workspaces
-    this.channels = channels
-    this.database = database
     this.relays = relays
+    this.profiles = new ProfileService(zerno)
+    this.workspaces = new WorkspaceService(zerno, this.profiles)
+    this.drafts = new DraftService()
+    this.channels = new ChannelService(zerno)
+    this.files = new FileService(zerno, relays, storage)
+    this.messages = new MessageService(zerno, this.files)
+    this.notes = new NoteService(zerno)
+    this.database = new DatabaseService(zerno, storage)
   }
 }

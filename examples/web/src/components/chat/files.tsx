@@ -110,7 +110,7 @@ function FileCard({ file }: { file: ZernoFile }) {
   const download = async () => {
     setIsDownloading(true)
     try {
-      downloadFile(file.name, await service.channels.files.load(file))
+      downloadFile(file.name, await service.files.load(file))
     } catch (e) {
       toast.error(`Could not download ${file.name}`, {
         description: (e as Error).message,

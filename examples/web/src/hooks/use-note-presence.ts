@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { AutomergeUrl } from "zerno-core"
 import {
+  SignalPeers,
   isSignalAddress,
   useDocSelector,
   useZerno,
@@ -23,7 +24,7 @@ interface Here extends LiveState {
   note: AutomergeUrl
 }
 
-export interface NotePerson extends Here {
+export interface NotePresence extends Here {
   id: string /* Account id */
   device: string
 }
@@ -62,17 +63,17 @@ function read(bytes: Uint8Array): Here | undefined {
   }
 }
 
-// MARK: useNotePeople
+// MARK: useNotePresence
 
 /**
  * Who else is in the notes of the channel and what they type, with a function
  * that tells them about you. Nothing is sent if you hide when you are online.
  */
-export function useNotePeople(
+export function useNotePresence(
   channel: DocHandle<ZernoChannel>,
   note: AutomergeUrl | undefined,
   canWrite: boolean
-): [NotePerson[], (state: LiveState) => void] {
+): [NotePresence[], (state: LiveState) => void] {
   const zerno = useZerno()
   const { workspace, account } = useAppContext()
   const owners = useDeviceOwners()
@@ -100,30 +101,16 @@ export function useNotePeople(
 
   useEffect(() => {
     if (!isSignalAddress(address) || !key) return
-    const people = new Map<string, Here>()
-    const timers = new Map<string, ReturnType<typeof setTimeout>>()
-
-    const remove = (device: string) => {
-      clearTimeout(timers.get(device))
-      timers.delete(device)
-      if (people.delete(device)) setHeard(new Map(people))
-    }
+    const people = new SignalPeers<Here>(GONE_MS, setHeard)
     const signals = zerno.signals.open(
       address,
       ({ sender, bytes }) => {
         const here = read(bytes)
         if (!here) {
-          remove(sender)
+          people.leave(sender)
           return
         }
-        const isNew = !people.has(sender)
-        clearTimeout(timers.get(sender))
-        timers.set(
-          sender,
-          setTimeout(() => remove(sender), GONE_MS)
-        )
-        people.set(sender, here)
-        setHeard(new Map(people))
+        const isNew = people.hear(sender, here)
         // They came after us and have not heard us yet
         if (isNew && mine.current) send(mine.current)
       },
@@ -142,8 +129,7 @@ export function useNotePeople(
 
     return () => {
       clearInterval(repeat)
-      for (const timer of timers.values()) clearTimeout(timer)
-      setHeard(new Map())
+      people.clear()
       tell.current = undefined
       send(undefined)
         .then(() => signals.close())
@@ -171,7 +157,7 @@ export function useNotePeople(
   }, [])
 
   const people = useMemo(() => {
-    const people: NotePerson[] = []
+    const people: NotePresence[] = []
     for (const [device, here] of heard) {
       const id = owners.get(device)
       if (id && id !== account) people.push({ ...here, id, device })

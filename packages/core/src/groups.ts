@@ -3,7 +3,7 @@ import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
 import { GroupId, Identifier, MemberedId, Power } from "@keyhive/keyhive/slim";
 import type { Account } from "./accounts.js";
 import { fromHex, toHex } from "./bytes.js";
-import { documentId, sanitazeIdentifier } from "./power.js";
+import { documentId, toIdentifier } from "./power.js";
 
 export interface GroupMember {
   id: Identifier;
@@ -12,7 +12,7 @@ export interface GroupMember {
   addedBy?: Identifier;
 }
 
-export function sanitazeGroupId(group: GroupId | string): GroupId {
+export function toGroupId(group: GroupId | string): GroupId {
   if (typeof group !== "string") return group;
   return new GroupId(fromHex(group));
 }
@@ -42,7 +42,7 @@ export class GroupService {
   }): Promise<void> {
     await this.local.addMember(
       args.member.id,
-      MemberedId.group(sanitazeGroupId(args.group)),
+      MemberedId.group(toGroupId(args.group)),
       args.power,
     );
   }
@@ -52,9 +52,9 @@ export class GroupService {
     member: Identifier | string;
   }): Promise<void> {
     await this.local.revokeMember(
-      sanitazeIdentifier(args.member),
+      toIdentifier(args.member),
       true,
-      MemberedId.group(sanitazeGroupId(args.group)),
+      MemberedId.group(toGroupId(args.group)),
     );
   }
 
@@ -64,7 +64,7 @@ export class GroupService {
     power: Power;
   }): Promise<void> {
     await this.local.addMember(
-      sanitazeGroupId(args.group).toIdentifier(),
+      toGroupId(args.group).toIdentifier(),
       MemberedId.document(documentId(args.id)),
       args.power,
     );
@@ -72,7 +72,7 @@ export class GroupService {
 
   /** The accounts in the group. The device that created it is left out, its account covers it. */
   async members(group: GroupId | string): Promise<GroupMember[]> {
-    const groupId = sanitazeGroupId(group);
+    const groupId = toGroupId(group);
     const key = toHex(groupId.toBytes());
     let members = this.membersCache.get(key);
     if (!members) {

@@ -5,17 +5,17 @@ import { fromHex } from "zerno-react"
 import { useProfile } from "@/hooks/use-profiles"
 import { fileUrl } from "@/lib/file-url"
 import type { ZernoAvatar } from "@/service"
-import { identifierColor } from "@/utilities"
+import { accountColor } from "@/utilities"
 
-export interface IdentityAvatarProps {
+export interface AccountAvatarProps {
   id: string
   className?: string
 }
 
-export const IdentityAvatar = memo(function IdentityAvatar({
+export const AccountAvatar = memo(function AccountAvatar({
   id,
   className,
-}: IdentityAvatarProps) {
+}: AccountAvatarProps) {
   const avatar = useProfile(id)?.avatar
   return (
     <Avatar className={className}>
@@ -47,7 +47,7 @@ export function AvatarPhoto({
 }
 
 /** The avatar of someone without a photo */
-export function Identicon({ id, className }: IdentityAvatarProps) {
+export function Identicon({ id, className }: AccountAvatarProps) {
   return (
     <Avatar className={className}>
       <IdenticonImage id={id} />
@@ -57,7 +57,7 @@ export function Identicon({ id, className }: IdentityAvatarProps) {
 
 function IdenticonImage({ id }: { id: string }) {
   const bytes = fromHex(id)
-  const color = identifierColor(id)
+  const color = accountColor(id)
 
   const cells = []
   for (let i = 0; i < 15; i++) {

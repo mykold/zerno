@@ -1,7 +1,7 @@
 import type { KeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
 
 import { detectDevice } from "./lib/device.ts"
-import { RELAY } from "./sync-server.ts"
+import { RELAY } from "./relay.ts"
 
 const SETTINGS_KEY = "zerno-web.settings"
 

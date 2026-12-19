@@ -16,7 +16,7 @@ export interface DocMember {
   power: Power;
 }
 
-export function sanitazeIdentifier(
+export function toIdentifier(
   identifier: Identifier | string,
 ): Identifier {
   if (typeof identifier !== "string") return identifier;
@@ -64,7 +64,7 @@ export class PowerService {
     member: Identifier | string;
   }): Promise<void> {
     await this.local.revokeMember(
-      sanitazeIdentifier(args.member),
+      toIdentifier(args.member),
       true,
       MemberedId.document(documentId(args.id)),
     );
@@ -99,7 +99,7 @@ export class PowerService {
     id: AutomergeUrl;
     member: Identifier | string;
   }): Promise<Power | undefined> {
-    const member = sanitazeIdentifier(args.member);
+    const member = toIdentifier(args.member);
 
     const key = cacheKey(args.id, member);
     if (this.powerCache.has(key)) return this.powerCache.get(key);

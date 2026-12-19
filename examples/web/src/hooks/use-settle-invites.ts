@@ -29,7 +29,7 @@ export function useSettleInvites() {
       .then(async () => {
         for (const url of channels) {
           const channel = await zerno.documents.find<ZernoChannel>(url)
-          await service.workspaces.settleInvites({ workspace, channel })
+          await service.channels.settleInvites({ workspace, channel })
         }
       })
       .catch((e) => console.error("Could not settle invites", e))

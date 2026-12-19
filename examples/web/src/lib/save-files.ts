@@ -37,7 +37,7 @@ export async function saveFiles(
     const saved: ZernoFile[] = []
     for (const file of files) {
       saved.push(
-        await service.channels.files.save({
+        await service.files.save({
           channel,
           file,
           onProgress: (bytes) => {

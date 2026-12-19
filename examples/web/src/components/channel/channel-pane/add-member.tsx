@@ -8,11 +8,11 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
-import { IdentityAvatar } from "@/components/identity-avatar"
-import { ContactLabel } from "@/components/identifier"
+import { AccountAvatar } from "@/components/account-avatar"
+import { AccountName } from "@/components/account-name"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
-import { useAddressBook } from "@/hooks/use-address-book"
+import { useChannelAccounts } from "@/hooks/use-channel-accounts"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 
@@ -29,7 +29,7 @@ function useAddMember({ url, setView }: ViewProps) {
   const add = async (member: Member, power: string) => {
     setAdding(true)
     try {
-      await service.workspaces.grantChannel({
+      await service.channels.addMember({
         channel,
         member,
         power: Power.fromString(power),
@@ -139,7 +139,7 @@ export function AddFromContactsView(props: ViewProps) {
   const [contact, setContact] = useState<string | undefined>()
   const [power, setPower] = useState<string | undefined>()
 
-  const addressBook = useAddressBook()
+  const addressBook = useChannelAccounts()
   const members = useGroupMembers(channel.group)
   const candidates = addressBook.filter(
     (id) => !members.some((member) => member.id === id)
@@ -166,8 +166,8 @@ export function AddFromContactsView(props: ViewProps) {
                   "border-primary bg-primary/10 dark:border-primary dark:bg-primary/15"
               )}
             >
-              <IdentityAvatar id={id} className="size-5" />
-              <ContactLabel id={id} />
+              <AccountAvatar id={id} className="size-5" />
+              <AccountName id={id} />
               {id === contact && <CheckIcon className="ms-auto" />}
             </Button>
           ))}
