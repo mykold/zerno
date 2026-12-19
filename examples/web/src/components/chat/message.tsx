@@ -491,7 +491,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
         {isAuthorLead && <IdentifierAvatar id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
-            <MessageHeader className="gap-2">
+            <MessageHeader className="gap-2 px-0">
               <Identifier
                 id={message.author}
                 className="font-semibold"
