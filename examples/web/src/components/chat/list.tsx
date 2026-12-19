@@ -38,6 +38,7 @@ import { useDragSelection } from "@/hooks/use-drag-selection"
 import { useMessageEditing } from "@/hooks/use-message-editing"
 import { useMessageSelection } from "@/hooks/use-message-selection"
 import { useSelectionKeys } from "@/hooks/use-selection-keys"
+import { useVisible } from "@/hooks/use-visible"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
@@ -238,7 +239,7 @@ export function ChannelMessageList({
   // the bottom unsticks, not the scroll Virtuoso adjusts while heights change:
   // Virtuoso's own at-bottom state turns false when a shown message grows and
   // stops following
-  const stickRef = useRef(true)
+  const stickRef = useRef(firstUnreadIndex < 0)
   const scrollerElRef = useRef<HTMLElement>(null)
   // By the rendered height: Virtuoso's scrollToIndex goes by its estimate,
   // short of the bottom while new messages are still being measured
@@ -250,10 +251,11 @@ export function ChannelMessageList({
   }, [])
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
+  // Read means seen: the newest message is on screen in a visible tab
+  const [seen, setSeen] = useState(readUntil)
   const unreadCount = useMemo(
-    () =>
-      messages.filter((message) => isUnread(message, myId, readUntil)).length,
-    [messages, myId, readUntil]
+    () => messages.filter((message) => isUnread(message, myId, seen)).length,
+    [messages, myId, seen]
   )
   // Newest message per author: what scrolling to the bottom has shown
   const latestByAuthor = useMemo(() => {
@@ -264,17 +266,14 @@ export function ChannelMessageList({
     return latest
   }, [messages, myId])
 
-  // Read means seen: the newest message is on screen in a visible tab
-  const seenRef = useRef<Record<string, number>>({})
-  useEffect(() => {
-    if (!isAtBottom) return
-    const see = () => {
-      if (!document.hidden) seenRef.current = latestByAuthor
-    }
-    see()
-    document.addEventListener("visibilitychange", see)
-    return () => document.removeEventListener("visibilitychange", see)
-  }, [isAtBottom, latestByAuthor])
+  const isVisible = useVisible()
+  if (isAtBottom && isVisible && seen !== latestByAuthor) {
+    setSeen(latestByAuthor)
+  }
+  const seenRef = useRef(seen)
+  useLayoutEffect(() => {
+    seenRef.current = seen
+  }, [seen])
 
   // A write stays in the workspace forever, so not one for every message
   useLayoutEffect(() => {
@@ -428,7 +427,10 @@ export function ChannelMessageList({
       <Virtuoso
         ref={virtuosoRef}
         scrollerRef={scrollerRef}
-        atBottomStateChange={setIsAtBottom}
+        atBottomStateChange={(atBottom) => {
+          if (atBottom) stickRef.current = true
+          setIsAtBottom(atBottom)
+        }}
         totalListHeightChanged={() => {
           if (stickRef.current) scrollToBottom()
         }}
