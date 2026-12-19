@@ -3,15 +3,13 @@ import { CheckIcon, CopyIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Power, useDocument, useGroupMembers, usePower } from "zerno-react"
 
-import { SheetFooter } from "@/components/ui/sheet"
 import { ItemTitle } from "@/components/ui/item"
-import { Button } from "@/components/ui/button"
 import { MemberRow, useSortedMembers } from "@/components/member-row"
 import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
-import { List, ListButton, SheetBody } from "./layout"
+import { List, ListButton, PaneBody } from "./layout"
 import { useCanManage } from "./member"
 
 // MARK: ChannelView
@@ -47,27 +45,7 @@ export function ChannelView({ url, setView }: ViewProps) {
 
   return (
     <>
-      <SheetBody>
-        <List>
-          {canEdit && (
-            <ListButton
-              icon={<PencilIcon />}
-              onClick={() => setView({ name: "rename" })}
-            >
-              <ItemTitle className="font-normal">Rename</ItemTitle>
-            </ListButton>
-          )}
-          <ListButton
-            icon={copied ? <CheckIcon /> : <CopyIcon />}
-            onClick={copyUrl}
-            chevron={false}
-          >
-            <ItemTitle className="font-normal">
-              {copied ? "Copied" : "Copy URL"}
-            </ItemTitle>
-          </ListButton>
-        </List>
-
+      <PaneBody>
         <section
           className="-mx-2 flex min-w-0 flex-col gap-1"
           aria-label="Members"
@@ -100,13 +78,35 @@ export function ChannelView({ url, setView }: ViewProps) {
             />
           ))}
         </section>
-      </SheetBody>
-      <SheetFooter>
-        <Button variant="destructive" onClick={() => setIsClosing(true)}>
-          <XIcon />
-          Close
-        </Button>
-      </SheetFooter>
+      </PaneBody>
+      <div className="shrink-0 border-t px-4">
+        <List>
+          {canEdit && (
+            <ListButton
+              icon={<PencilIcon />}
+              onClick={() => setView({ name: "rename" })}
+            >
+              <ItemTitle className="font-normal">Rename</ItemTitle>
+            </ListButton>
+          )}
+          <ListButton
+            icon={copied ? <CheckIcon /> : <CopyIcon />}
+            onClick={copyUrl}
+            chevron={false}
+          >
+            <ItemTitle className="font-normal">
+              {copied ? "Copied" : "Copy URL"}
+            </ItemTitle>
+          </ListButton>
+          <ListButton
+            icon={<XIcon />}
+            onClick={() => setIsClosing(true)}
+            chevron={false}
+          >
+            <ItemTitle className="font-normal">Close channel</ItemTitle>
+          </ListButton>
+        </List>
+      </div>
       <CloseChannelDialog
         url={url}
         name={channel.name}

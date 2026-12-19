@@ -10,7 +10,6 @@ import {
   usePower,
 } from "zerno-react"
 
-import { SheetFooter } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
@@ -34,7 +33,7 @@ import { useAppContext } from "@/app-context"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
-import { Detail, Details, SheetBody } from "./layout"
+import { Detail, Details, PaneBody, PaneFooter } from "./layout"
 
 /**
  * An admin manages everyone but the owner. Anyone else only the members they
@@ -108,7 +107,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
 
   return (
     <>
-      <SheetBody>
+      <PaneBody>
         <Details>
           <Detail label="Account">
             <IdentifierAvatar id={id} className="size-5" />
@@ -130,9 +129,9 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
             />
           </div>
         )}
-      </SheetBody>
+      </PaneBody>
       {canManage(member) && (
-        <SheetFooter>
+        <PaneFooter>
           <Button onClick={save} disabled={selected === current || saving}>
             Save
           </Button>
@@ -163,7 +162,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </SheetFooter>
+        </PaneFooter>
       )}
     </>
   )

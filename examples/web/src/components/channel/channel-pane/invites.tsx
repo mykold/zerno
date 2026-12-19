@@ -12,7 +12,6 @@ import {
 import { toast } from "sonner"
 import { useDocHandle, useDocSelector, useDocument } from "zerno-react"
 
-import { SheetFooter } from "@/components/ui/sheet"
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -31,7 +30,14 @@ import { useAppContext } from "@/app-context"
 import type { ZernoChannel, ZernoInvite } from "@/service"
 
 import type { ViewProps } from "./index"
-import { Detail, Details, List, ListButton, SheetBody } from "./layout"
+import {
+  Detail,
+  Details,
+  List,
+  ListButton,
+  PaneBody,
+  PaneFooter,
+} from "./layout"
 
 const HOUR = 60 * 60 * 1000 /* ms */
 
@@ -83,7 +89,7 @@ export function InvitesView({ url, setView }: ViewProps) {
 
   return (
     <>
-      <SheetBody>
+      <PaneBody>
         {invites.length === 0 && (
           <p className="text-sm text-muted-foreground">No invite links yet.</p>
         )}
@@ -116,12 +122,12 @@ export function InvitesView({ url, setView }: ViewProps) {
             ))}
           </List>
         )}
-      </SheetBody>
-      <SheetFooter>
+      </PaneBody>
+      <PaneFooter>
         <Button onClick={() => setView({ name: "new-invite" })}>
           New link
         </Button>
-      </SheetFooter>
+      </PaneFooter>
     </>
   )
 }
@@ -163,7 +169,7 @@ export function NewInviteView({ url, setView }: ViewProps) {
 
   return (
     <>
-      <SheetBody>
+      <PaneBody>
         <div className="grid gap-2">
           <Label>Power</Label>
           <PowerSelect
@@ -208,12 +214,12 @@ export function NewInviteView({ url, setView }: ViewProps) {
             Everyone in the channel sees it.
           </p>
         </div>
-      </SheetBody>
-      <SheetFooter>
+      </PaneBody>
+      <PaneFooter>
         <Button onClick={create} disabled={!power || creating}>
           {creating ? "Creating..." : "Create link"}
         </Button>
-      </SheetFooter>
+      </PaneFooter>
     </>
   )
 }
@@ -297,7 +303,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
 
   return (
     <>
-      <SheetBody>
+      <PaneBody>
         {isUsable && link && (
           <div className="grid justify-items-center gap-3">
             <QrCode
@@ -390,14 +396,14 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
             </div>
           </div>
         )}
-      </SheetBody>
+      </PaneBody>
       {canRevoke && (
-        <SheetFooter>
+        <PaneFooter>
           <Button variant="destructive" onClick={revoke} disabled={revoking}>
             {isUsable ? <UnlinkIcon /> : <Trash2Icon />}
             {isUsable ? "Revoke link" : "Remove from list"}
           </Button>
-        </SheetFooter>
+        </PaneFooter>
       )}
     </>
   )

@@ -3,21 +3,24 @@ import { ChevronRightIcon } from "lucide-react"
 import { Item, ItemActions, ItemContent, ItemMedia } from "@/components/ui/item"
 import { cn } from "cn"
 
-// MARK: SheetBody
+// MARK: PaneBody
 
-export function SheetBody({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
+export function PaneBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4",
+        "flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4",
         className
       )}
       {...props}
     />
   )
+}
+
+// MARK: PaneFooter
+
+export function PaneFooter(props: React.ComponentProps<"div">) {
+  return <div className="flex shrink-0 flex-col gap-2 p-4" {...props} />
 }
 
 // MARK: List

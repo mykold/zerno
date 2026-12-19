@@ -6,6 +6,7 @@ import Layout from "@/components/layout"
 import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { ChannelHeader } from "@/components/channel/header"
+import { ChannelPane } from "@/components/channel/channel-pane"
 import {
   ChannelMessageList,
   ChannelMessageListSkeleton,
@@ -13,6 +14,8 @@ import {
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
+import { useChannelPane } from "@/hooks/use-channel-pane"
+import { useHasRoom } from "@/hooks/use-has-room"
 import { useNotesView } from "@/hooks/use-notes-view"
 import { MessageEditingProvider } from "@/hooks/use-message-editing"
 import { MessageSelectionProvider } from "@/hooks/use-message-selection"
@@ -132,6 +135,64 @@ function ChannelNoAccess({ url }: { url: AutomergeUrl }) {
   )
 }
 
+interface ChannelPageProps {
+  url: AutomergeUrl
+  channel: ZernoChannel
+}
+
+/** The chat, and the notes or the channel itself next to it */
+function ChannelPage({ url, channel }: ChannelPageProps) {
+  const { ref, hasRoom } = useHasRoom<HTMLDivElement>()
+  const { view: notesView } = useNotesView()
+  const pane = useChannelPane()
+  let channelView = pane.view
+  if (!channelView && !notesView && hasRoom && pane.staysOpen) {
+    channelView = { name: "channel" }
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="@container/channel relative flex h-dvh w-full bg-background"
+    >
+      <div
+        className={cn(
+          "relative flex min-w-0 flex-1 flex-col",
+          // Without room for both the pane covers the chat
+          (notesView || channelView) && "@max-3xl/channel:invisible"
+        )}
+      >
+        <ChannelHeader channel={channel} isPaneOpen={!!channelView} />
+        {/* Keyed so the refs never carry one channel's state into another */}
+        <MessageEditingProvider key={url} channelUrl={url}>
+          <MessageSelectionProvider>
+            <ChannelMessageList
+              selectedChannelUrl={url}
+              selectedChannel={channel}
+            />
+            <SelectionBar>
+              <Suspense fallback={<ChannelInputSkeleton />}>
+                <ChannelInput selectedChannelUrl={url} />
+              </Suspense>
+            </SelectionBar>
+          </MessageSelectionProvider>
+        </MessageEditingProvider>
+      </div>
+      {notesView && (
+        <NotesPane
+          key={`notes-${url}`}
+          channelUrl={url}
+          channel={channel}
+          view={notesView}
+        />
+      )}
+      {channelView && (
+        <ChannelPane key={`channel-${url}`} url={url} view={channelView} />
+      )}
+    </div>
+  )
+}
+
 export function App() {
   const selectedChannelUrl = useSelectedChannelUrl()
   const [selectedChannel] = useDocument<ZernoChannel>(selectedChannelUrl, {
@@ -139,7 +200,6 @@ export function App() {
   })
   const state = useDocumentProgress(selectedChannelUrl)
   const power = usePower(selectedChannelUrl)
-  const { view: notesView } = useNotesView()
 
   return (
     <Layout sidebar={<AppSidebar />}>
@@ -152,42 +212,7 @@ export function App() {
       ) : !selectedChannel ? (
         <ChannelSkeleton />
       ) : (
-        <div className="@container/channel relative flex h-dvh w-full bg-background">
-          <div
-            className={cn(
-              "relative flex min-w-0 flex-1 flex-col",
-              // Without room for both the notes cover the chat
-              notesView && "@max-3xl/channel:invisible"
-            )}
-          >
-            <ChannelHeader url={selectedChannelUrl} channel={selectedChannel} />
-            {/* Keyed so the refs never carry one channel's state into another */}
-            <MessageEditingProvider
-              key={selectedChannelUrl}
-              channelUrl={selectedChannelUrl}
-            >
-              <MessageSelectionProvider>
-                <ChannelMessageList
-                  selectedChannelUrl={selectedChannelUrl}
-                  selectedChannel={selectedChannel}
-                />
-                <SelectionBar>
-                  <Suspense fallback={<ChannelInputSkeleton />}>
-                    <ChannelInput selectedChannelUrl={selectedChannelUrl} />
-                  </Suspense>
-                </SelectionBar>
-              </MessageSelectionProvider>
-            </MessageEditingProvider>
-          </div>
-          {notesView && (
-            <NotesPane
-              key={`notes-${selectedChannelUrl}`}
-              channelUrl={selectedChannelUrl}
-              channel={selectedChannel}
-              view={notesView}
-            />
-          )}
-        </div>
+        <ChannelPage url={selectedChannelUrl} channel={selectedChannel} />
       )}
     </Layout>
   )

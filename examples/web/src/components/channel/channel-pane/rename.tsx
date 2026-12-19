@@ -2,7 +2,6 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { useDocHandle, useDocSelector } from "zerno-react"
 
-import { SheetFooter } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,7 +9,7 @@ import { useAppContext } from "@/app-context"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
-import { SheetBody } from "./layout"
+import { PaneBody, PaneFooter } from "./layout"
 
 // MARK: RenameView
 
@@ -35,7 +34,7 @@ export function RenameView({ url, setView }: ViewProps) {
 
   return (
     <form onSubmit={rename} className="contents">
-      <SheetBody>
+      <PaneBody>
         <div className="grid gap-2">
           <Label htmlFor="channel-name">Name</Label>
           <Input
@@ -45,15 +44,15 @@ export function RenameView({ url, setView }: ViewProps) {
             autoFocus
           />
         </div>
-      </SheetBody>
-      <SheetFooter>
+      </PaneBody>
+      <PaneFooter>
         <Button
           type="submit"
           disabled={!name.trim() || name.trim() === channelName}
         >
           Save
         </Button>
-      </SheetFooter>
+      </PaneFooter>
     </form>
   )
 }

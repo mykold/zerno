@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/empty"
 import { EmojiText } from "@/components/emoji"
 import { IdentityAvatar } from "@/components/identity-avatar"
-import { ChannelSheet } from "@/components/channel/channel-sheet"
 import { useAppContext } from "@/app-context"
+import { useChannelPane } from "@/hooks/use-channel-pane"
 import { useChannelClock } from "@/hooks/use-channel-clock"
 import type { ZernoChannel } from "@/service"
 
@@ -33,7 +33,7 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
   const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
   const canWrite = usePower(url)?.atLeast(Power.edit()) ?? false
-  const [isInviting, setIsInviting] = useState(false)
+  const pane = useChannelPane()
 
   const name = <EmojiText text={channel.name} />
   const others = members.filter((member) => member.id !== account)
@@ -55,14 +55,8 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button onClick={() => setIsInviting(true)}>Add people</Button>
+          <Button onClick={() => pane.open({ name: "add" })}>Add people</Button>
         </EmptyContent>
-        <ChannelSheet
-          url={url}
-          open={isInviting}
-          setOpen={setIsInviting}
-          view={{ name: "add" }}
-        />
       </Empty>
     )
   }

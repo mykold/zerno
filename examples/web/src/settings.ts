@@ -29,6 +29,8 @@ export interface Settings {
   /** In pixels, when the notes are next to the chat */
   notesWidth: number
   notesSort: NotesSort
+  isChannelPaneOpen: boolean
+  channelPaneWidth: number
 }
 
 export const defaultSettings: Settings = {
@@ -42,6 +44,8 @@ export const defaultSettings: Settings = {
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
   notesWidth: 480,
   notesSort: "edited",
+  isChannelPaneOpen: false,
+  channelPaneWidth: 320,
 }
 
 let loaded = defaultSettings
@@ -78,6 +82,8 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "loadLimit",
   "notesWidth",
   "notesSort",
+  "isChannelPaneOpen",
+  "channelPaneWidth",
 ]
 
 function needsReload(changes: Partial<Settings>): boolean {

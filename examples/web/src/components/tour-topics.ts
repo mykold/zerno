@@ -159,8 +159,8 @@ export const TOPICS: Topic[] = [
     steps: [
       {
         target: "members",
-        title: "Channel",
-        text: "Press its name to see who is here, add people, rename or close it.",
+        title: "Members",
+        text: "Opens the channel next to the chat: who is here and online, add people, rename or close it.",
       },
       {
         target: "notes",

@@ -15,6 +15,7 @@ export function useNotesView() {
 
   const open = (view: NotesView) =>
     setParams((params) => {
+      params.delete("channel")
       params.set("notes", view)
       return params
     })

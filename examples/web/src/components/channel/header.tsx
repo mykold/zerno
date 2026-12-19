@@ -1,18 +1,9 @@
-import { useState } from "react"
-import type { AutomergeUrl } from "@automerge/automerge-repo"
-import {
-  ChevronDownIcon,
-  HashIcon,
-  NotebookPenIcon,
-  UsersIcon,
-  WifiOffIcon,
-} from "lucide-react"
+import { HashIcon, NotebookPenIcon, UsersIcon, WifiOffIcon } from "lucide-react"
 import { useGroupMembers } from "zerno-react"
 
 import { EmojiText } from "@/components/emoji"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { ChannelSheet } from "@/components/channel/channel-sheet"
 import { ChannelSearch } from "@/components/channel/search"
 import {
   Tooltip,
@@ -20,22 +11,23 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAppContext } from "@/app-context"
+import { useChannelPane } from "@/hooks/use-channel-pane"
 import { useNotesView } from "@/hooks/use-notes-view"
 import { useOnline } from "@/hooks/use-online"
 import { useRelayOffline } from "@/hooks/use-relay-connected"
 import type { ZernoChannel } from "@/service"
 
 export interface ChannelHeaderProps {
-  url: AutomergeUrl
   channel: ZernoChannel
+  isPaneOpen: boolean
 }
 
-export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
+export function ChannelHeader({ channel, isPaneOpen }: ChannelHeaderProps) {
   const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
-  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const isOffline = useRelayOffline()
   const notes = useNotesView()
+  const pane = useChannelPane()
   const online = useOnline()
   const onlineCount = members.filter(
     (member) => member.id !== account && online.has(member.id)
@@ -49,27 +41,14 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
       <div className="flex min-w-0 flex-1 items-center">
         <Button
           variant="ghost"
-          data-tour="members"
           className="-ml-2 max-w-full min-w-0 shrink gap-1.5 px-2 text-base font-semibold"
-          aria-label={`#${channel.name}, ${about}`}
-          onClick={() => setIsSheetOpen(true)}
+          aria-label={`#${channel.name}, channel details`}
+          onClick={() => pane.open({ name: "channel" })}
         >
           <HashIcon className="size-5 shrink-0 text-muted-foreground" />
           <span className="truncate">
             <EmojiText text={channel.name} />
           </span>
-          <span className="ml-1 flex shrink-0 items-center gap-1 text-sm font-normal text-muted-foreground">
-            <UsersIcon className="size-3.5" />
-            {members.length}
-            {onlineCount > 0 && (
-              <>
-                <span className="ml-1.5 size-2 rounded-full bg-online" />
-                {onlineCount}
-                <span className="max-sm:hidden">online</span>
-              </>
-            )}
-          </span>
-          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
         </Button>
       </div>
       {isOffline && (
@@ -89,6 +68,26 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
         </Tooltip>
       )}
       <Button
+        variant={isPaneOpen ? "secondary" : "ghost"}
+        size="sm"
+        aria-label={about}
+        aria-expanded={isPaneOpen}
+        data-tour="members"
+        className="shrink-0 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums"
+        onClick={() =>
+          isPaneOpen ? pane.close() : pane.open({ name: "channel" })
+        }
+      >
+        <UsersIcon />
+        {members.length}
+        {onlineCount > 0 && (
+          <>
+            <span className="ml-1 size-2 rounded-full bg-online" />
+            {onlineCount}
+          </>
+        )}
+      </Button>
+      <Button
         variant={notes.view ? "secondary" : "ghost"}
         size="icon-sm"
         aria-label="Notes"
@@ -100,7 +99,6 @@ export function ChannelHeader({ url, channel }: ChannelHeaderProps) {
         <NotebookPenIcon />
       </Button>
       <ChannelSearch channel={channel} />
-      <ChannelSheet url={url} open={isSheetOpen} setOpen={setIsSheetOpen} />
     </header>
   )
 }

@@ -3,7 +3,6 @@ import { CheckIcon, ContactIcon, KeyRoundIcon, LinkIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Power, useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
-import { SheetFooter } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -18,7 +17,7 @@ import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 
 import type { ViewProps } from "./index"
-import { List, ListButton, SheetBody } from "./layout"
+import { List, ListButton, PaneBody, PaneFooter } from "./layout"
 
 type Member = { code: string } | { account: string }
 
@@ -60,7 +59,7 @@ export function AddView({ url, setView }: ViewProps) {
   }
 
   return (
-    <SheetBody>
+    <PaneBody>
       <List>
         <ListButton
           icon={<LinkIcon />}
@@ -91,7 +90,7 @@ export function AddView({ url, setView }: ViewProps) {
           <ItemDescription>People from your other channels.</ItemDescription>
         </ListButton>
       </List>
-    </SheetBody>
+    </PaneBody>
   )
 }
 
@@ -104,7 +103,7 @@ export function AddByCodeView(props: ViewProps) {
 
   return (
     <>
-      <SheetBody>
+      <PaneBody>
         <div className="grid gap-2">
           <Label htmlFor="account-code">Account code</Label>
           <Input
@@ -119,15 +118,15 @@ export function AddByCodeView(props: ViewProps) {
           <Label>Power</Label>
           <PowerSelect url={props.url} value={power} onValueChange={setPower} />
         </div>
-      </SheetBody>
-      <SheetFooter>
+      </PaneBody>
+      <PaneFooter>
         <Button
           onClick={() => add({ code: code.trim() }, power!)}
           disabled={!code.trim() || !power || adding}
         >
           Add
         </Button>
-      </SheetFooter>
+      </PaneFooter>
     </>
   )
 }
@@ -148,7 +147,7 @@ export function AddFromContactsView(props: ViewProps) {
 
   return (
     <>
-      <SheetBody>
+      <PaneBody>
         <div className="grid gap-2">
           {candidates.length === 0 && (
             <p className="text-sm text-muted-foreground">
@@ -183,8 +182,8 @@ export function AddFromContactsView(props: ViewProps) {
             />
           </div>
         )}
-      </SheetBody>
-      <SheetFooter>
+      </PaneBody>
+      <PaneFooter>
         <Button
           onClick={() => add({ account: contact! }, power!)}
           disabled={
@@ -193,7 +192,7 @@ export function AddFromContactsView(props: ViewProps) {
         >
           Add
         </Button>
-      </SheetFooter>
+      </PaneFooter>
     </>
   )
 }

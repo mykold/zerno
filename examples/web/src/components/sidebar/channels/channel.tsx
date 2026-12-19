@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useNavigate } from "react-router"
 import {
   HashIcon,
   MoreHorizontalIcon,
@@ -17,15 +17,16 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarMenuAction,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import type { ZernoChannel } from "@/service"
+import { changeSettings } from "@/settings"
 import { useUnread } from "@/hooks/use-unread"
 import { useTypers } from "@/hooks/use-typing"
 import { useAppContext } from "@/app-context"
 import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
 import { EmojiText } from "@/components/emoji"
-import { ChannelSheet } from "@/components/channel/channel-sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
@@ -114,12 +115,18 @@ function LoadedChannel({
   onChannelSelect,
 }: LoadedChannelProps) {
   const { workspace } = useAppContext()
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+  const navigate = useNavigate()
+  const { setOpenMobile } = useSidebar()
   const unread = useUnread(url, channel)
   const typers = useTypers(useDocHandle<ZernoChannel>(url))
   const hasDraft = useDocSelector(workspace, (d) =>
     Boolean(d.drafts?.[url]?.content.trim())
   )
+  const openDetails = () => {
+    navigate(`/channels/${url}?channel=channel`)
+    changeSettings({ isChannelPaneOpen: true })
+    setOpenMobile(false)
+  }
   const isTyping = !isSelected && typers.length > 0
   const hasUnread = !isSelected && unread.count > 0
   const showsDraft = !isSelected && hasDraft
@@ -187,15 +194,10 @@ function LoadedChannel({
           showOnHover
           aria-label="Channel details"
           className="transition-opacity hover:bg-transparent md:after:block"
-          onClick={() => setIsDetailsOpen(true)}
+          onClick={openDetails}
         >
           <MoreHorizontalIcon />
         </SidebarMenuAction>
-        <ChannelSheet
-          url={url}
-          open={isDetailsOpen}
-          setOpen={setIsDetailsOpen}
-        />
       </SidebarMenuItem>
     </>
   )
