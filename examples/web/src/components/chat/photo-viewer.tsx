@@ -9,7 +9,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import type { ZernoPhotoFile } from "@/service"
-import { useFile } from "@/hooks/use-file"
+import { useFile } from "@/hooks/files"
 import { downloadFile } from "@/lib/file-url"
 import { Photo } from "./photo"
 

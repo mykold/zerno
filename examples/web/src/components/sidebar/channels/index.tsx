@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
-import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
+import { useSelectedChannelUrl } from "@/hooks/navigation"
 import { Channel } from "./channel"
 
 // SidebarMenuSkeleton picks a random width on every mount, so remounts

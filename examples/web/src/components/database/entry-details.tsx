@@ -2,7 +2,7 @@ import type { AutomergeUrl } from "@automerge/automerge-repo"
 
 import { EmojiText } from "@/components/emoji"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useOpenedDocument } from "@/hooks/use-database"
+import { useOpenedDocument } from "@/hooks/database"
 import type { DatabaseEntry } from "@/service"
 import { Size, SpaceBar, SpaceMark } from "./space"
 import { ValueTree } from "./value-tree"

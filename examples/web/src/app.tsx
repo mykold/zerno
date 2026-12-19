@@ -3,7 +3,12 @@ import { useDocument, useDocumentProgress, usePower } from "zerno-react"
 import { useNavigate } from "react-router"
 
 import Layout from "@/components/layout"
-import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
+import {
+  useChannelPane,
+  useHasRoom,
+  useNotesView,
+  useSelectedChannelUrl,
+} from "@/hooks/navigation"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { ChannelHeader } from "@/components/channel/header"
 import { ChannelPane } from "@/components/channel/channel-pane"
@@ -14,11 +19,8 @@ import {
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
-import { useChannelPane } from "@/hooks/use-channel-pane"
-import { useHasRoom } from "@/hooks/use-has-room"
-import { useNotesView } from "@/hooks/use-notes-view"
-import { MessageEditingProvider } from "@/hooks/use-message-editing"
-import { MessageSelectionProvider } from "@/hooks/use-message-selection"
+import { MessageEditingProvider } from "@/hooks/message-editing"
+import { MessageSelectionProvider } from "@/hooks/message-selection"
 import type { ZernoChannel } from "@/service"
 import {
   Empty,

@@ -46,11 +46,11 @@ export function MessageEditingProvider({
   const { service, workspace } = useAppContext()
   const editingId = useDocSelector(
     workspace,
-    (d) => d.drafts?.[channelUrl]?.edit?.id ?? null
+    (d) => d.drafts[channelUrl]?.edit?.id ?? null
   )
   const replyToId = useDocSelector(
     workspace,
-    (d) => d.drafts?.[channelUrl]?.replyTo
+    (d) => d.drafts[channelUrl]?.replyTo
   )
   const [replyingTo, showReplyingTo] = useState<ZernoMessage | null>()
   const messagesByIdRef = useRef(new Map<string, ZernoMessage>())

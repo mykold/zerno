@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useAppContext } from "@/app-context"
-import { useLinkedCode } from "@/hooks/use-linked-code"
+import { useLinkedCode } from "@/hooks/links"
 
 // Opened from a device link, so it asks first: the link may come from anyone
 export function LinkDeviceDialog() {

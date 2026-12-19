@@ -7,8 +7,8 @@ import {
 } from "lucide-react"
 
 import type { ZernoPhotoFile } from "@/service"
-import { useFile } from "@/hooks/use-file"
-import { useRelayOffline } from "@/hooks/use-relay-connected"
+import { useFile } from "@/hooks/files"
+import { useRelayOffline } from "@/hooks/relay"
 import { fileUrl } from "@/lib/file-url"
 import { formatSize } from "@/utilities"
 import { cn } from "cn"

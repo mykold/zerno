@@ -1,7 +1,7 @@
 import { CopyIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { useMessageSelection } from "@/hooks/use-message-selection"
+import { useMessageSelection } from "@/hooks/message-selection"
 import { cn } from "cn"
 
 /** Covers the composer, which keeps its height so the list stays in place */

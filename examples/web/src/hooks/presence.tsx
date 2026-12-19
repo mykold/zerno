@@ -6,16 +6,24 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
-import { SignalPeers, useDocSelector, useZerno } from "zerno-react"
+import {
+  isSignalAddress,
+  SignalPeers,
+  useDocSelector,
+  useZerno,
+  type DocHandle,
+} from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { useDeviceOwners, useProfiles } from "@/hooks/use-profiles"
-import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { useDeviceOwners, useProfile, useProfiles } from "@/hooks/accounts"
+import { useRelayConnected, useRelayOffline } from "@/hooks/relay"
+import { DEFAULT_PRIVACY, type ZernoChannel } from "@/service"
 
-const SIGNAL_MS = 15_000
+const ONLINE_REPEAT_MS = 15_000
 // Three signals missed in a row
-const GONE_MS = 45_000
+const ONLINE_GONE_MS = 45_000
 const MAX_ANSWERED = 20
 
 const ONLINE = Uint8Array.of(1)
@@ -104,7 +112,7 @@ function useBroadcast(): React.RefObject<() => void> {
         return
       }
       clearInterval(timer)
-      timer = setInterval(() => send(ONLINE), SIGNAL_MS)
+      timer = setInterval(() => send(ONLINE), ONLINE_REPEAT_MS)
       send(ONLINE)
     }
     answer.current = () => {
@@ -152,7 +160,7 @@ function useDevices(answer: React.RefObject<() => void>) {
   const [devices, setDevices] = useState(NOBODY)
   const [online] = useState(
     () =>
-      new SignalPeers<true>(GONE_MS, (peers) =>
+      new SignalPeers<true>(ONLINE_GONE_MS, (peers) =>
         setDevices(new Set(peers.keys()))
       )
   )
@@ -206,9 +214,9 @@ function Listener({ account, address, onArrive, onLeave }: ListenerProps) {
   return null
 }
 
-// MARK: Hooks
-
 /* eslint-disable react-refresh/only-export-components */
+
+// MARK: Online
 
 /** The accounts that have Zerno on screen now */
 export function useOnline(): Set<string /* Account id */> {
@@ -217,4 +225,139 @@ export function useOnline(): Set<string /* Account id */> {
 
 export function useOnlineDevices(): Set<string> {
   return useContext(OnlineDevicesContext)
+}
+
+// MARK: Typing
+
+const TYPING_IDLE_MS = 3000
+// While typing it is said again this often, and forgotten without it
+const TYPING_REPEAT_MS = 3000
+const TYPING_GONE_MS = 8000
+
+const TYPING = Uint8Array.of(1)
+const IDLE = Uint8Array.of(0)
+
+/**
+ * Tells the channel while `draft` is being typed, unless you turned it off,
+ * and returns who else is typing. Nothing is sent while the draft is idle.
+ *
+ * @example
+ * const [draft, setDraft] = useState("")
+ * const typers = useTyping(channelHandle, draft.trim())
+ */
+export function useTyping(
+  handle: DocHandle<ZernoChannel>,
+  draft: string
+): string[] {
+  const zerno = useZerno()
+  const { workspace } = useAppContext()
+  const address = useDocSelector(handle, (d) => d.typing)
+  const isShown = useDocSelector(
+    workspace,
+    (d) => (d.privacy ?? DEFAULT_PRIVACY).typing
+  )
+  const [isTyping, setIsTyping] = useState(false)
+
+  // The draft a channel opens with was typed earlier
+  const lastRef = useRef(draft)
+  useEffect(() => {
+    if (lastRef.current === draft) return
+    lastRef.current = draft
+    setIsTyping(draft !== "")
+    const idle = setTimeout(() => setIsTyping(false), TYPING_IDLE_MS)
+    return () => clearTimeout(idle)
+  }, [draft])
+
+  useEffect(() => {
+    if (!isTyping || !isShown) return
+    if (!isSignalAddress(address)) {
+      // TODO(old-channels): made before there was an address
+      const typing = zerno.signals.address()
+      handle.change((d) => (d.typing = typing)).catch(console.error)
+      return
+    }
+    const channel = zerno.signals.open(address)
+    const send = (bytes: Uint8Array) => channel.send(bytes).catch(console.warn)
+    send(TYPING)
+    setOwnTyping(true)
+    const repeat = setInterval(() => send(TYPING), TYPING_REPEAT_MS)
+    return () => {
+      clearInterval(repeat)
+      setOwnTyping(false)
+      send(IDLE).finally(() => channel.close())
+    }
+  }, [zerno, handle, address, isTyping, isShown])
+
+  return useTypers(handle)
+}
+
+/** Who is typing in the channel now */
+export function useTypers(handle: DocHandle<ZernoChannel> | undefined) {
+  const zerno = useZerno()
+  const { account } = useAppContext()
+  const owners = useDeviceOwners()
+  const address = useDocSelector(handle, (d) => d.typing)
+  const [devices, setDevices] = useState<string[]>([])
+
+  useEffect(() => {
+    if (!isSignalAddress(address)) return
+    const typing = new SignalPeers<true>(TYPING_GONE_MS, (peers) =>
+      setDevices([...peers.keys()])
+    )
+    const channel = zerno.signals.open(address, ({ sender, bytes }) => {
+      if (bytes[0] === TYPING[0]) typing.hear(sender, true)
+      else typing.leave(sender)
+    })
+
+    return () => {
+      channel.close().catch(console.warn)
+      typing.clear()
+    }
+  }, [zerno, address])
+
+  const typers = new Set<string>()
+  for (const device of devices) {
+    const owner = owners.get(device)
+    if (owner && owner !== account) typers.add(owner)
+  }
+  return [...typers]
+}
+
+// MARK: useOwnStatus
+
+let isOwnTyping = false
+const listeners = new Set<() => void>()
+
+function setOwnTyping(next: boolean) {
+  isOwnTyping = next
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export type OwnStatus =
+  "connecting" | "offline" | "typing" | "online" | "seen" | "hidden"
+
+/** What others see of you right now: the first that applies */
+export function useOwnStatus(): OwnStatus {
+  const { workspace, account, service } = useAppContext()
+  const privacy = useDocSelector(workspace, (d) => d.privacy)
+  const seen = useProfile(account)?.seen
+  const isConnected = useRelayConnected()
+  const hasLostRelay = useRelayOffline()
+  const isTypingNow = useSyncExternalStore(subscribe, () => isOwnTyping)
+
+  if (!isConnected) {
+    const isOffline = hasLostRelay || service.relays.length === 0
+    return isOffline ? "offline" : "connecting"
+  }
+  if (isTypingNow) return "typing"
+  if (privacy?.online) return "online"
+  if (privacy?.seen && seen) return "seen"
+  return "hidden"
 }

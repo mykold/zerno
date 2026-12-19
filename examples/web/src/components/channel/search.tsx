@@ -12,10 +12,10 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { AccountName } from "@/components/account-name"
 import { AccountAvatar } from "@/components/account-avatar"
-import { useMessagePages } from "@/hooks/use-message-pages"
+import { useMessagePages } from "@/hooks/messages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
-import { useNames } from "@/hooks/use-profiles"
+import { useNames } from "@/hooks/accounts"
 import { messageText, type ZernoChannel } from "@/service"
 import { formatTimestamp } from "@/utilities"
 

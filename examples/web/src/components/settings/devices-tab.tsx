@@ -36,7 +36,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAppContext } from "@/app-context"
-import { useOnlineDevices } from "@/hooks/use-online"
+import { useOnlineDevices } from "@/hooks/presence"
 import { deviceCode } from "@/lib/device-link"
 import type { ZernoDevice } from "@/service"
 import { formatDate, shortId } from "@/utilities"

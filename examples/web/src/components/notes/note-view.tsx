@@ -17,10 +17,10 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Toggle } from "@/components/ui/toggle"
-import type { LiveState } from "@/hooks/use-live-text"
-import type { NotePresence } from "@/hooks/use-note-presence"
-import { useNotesView } from "@/hooks/use-notes-view"
-import { useNames } from "@/hooks/use-profiles"
+import type { LiveState } from "@/hooks/live-text"
+import type { NotePresence } from "@/hooks/note-presence"
+import { useNotesView } from "@/hooks/navigation"
+import { useNames } from "@/hooks/accounts"
 import {
   lastEdit,
   type ZernoChannel,

@@ -70,7 +70,7 @@ export class NoteService {
     info: ZernoNoteInfo
   }) {
     await args.channel.change((d) => {
-      d.notes ??= {}
+      d.notes ??= {} // TODO(old-channels)
       d.notes[args.note] = { ...args.info }
     })
   }

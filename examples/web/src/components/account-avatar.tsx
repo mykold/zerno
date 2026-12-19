@@ -2,7 +2,7 @@ import { memo } from "react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { fromHex } from "zerno-react"
-import { useProfile } from "@/hooks/use-profiles"
+import { useProfile } from "@/hooks/accounts"
 import { fileUrl } from "@/lib/file-url"
 import type { ZernoAvatar } from "@/service"
 import { accountColor } from "@/utilities"

@@ -2,7 +2,7 @@ import type { Components } from "react-markdown"
 
 import { EmojiText } from "@/components/emoji"
 import { AccountLink } from "@/components/account-name"
-import { useNames } from "@/hooks/use-profiles"
+import { useNames } from "@/hooks/accounts"
 
 // Messages store mentions as `@<identifier>`, names are only yours
 export const MENTION_PATTERN = /@([0-9a-f]{64})\b/g

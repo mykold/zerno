@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { EmojiText } from "@/components/emoji"
 import { useAppContext } from "@/app-context"
-import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
+import { useSelectedChannelUrl } from "@/hooks/navigation"
 
 export interface CloseChannelDialogProps {
   url: AutomergeUrl

@@ -30,8 +30,9 @@ export interface ZernoMessageList {
   reactions: Record<string /* ZernoMessage.id */, string[] /* emoji */>
   clock: number /* ZernoMessage.clock */
   previous?: AutomergeUrl /* ZernoMessageList */
-  // Reactions stay in the page that was the newest when they were made. A page
-  // from before that has a copy of all the older ones instead
+  // Reactions stay in the page that was the newest when they were made.
+  // TODO(old-pages): a page from before 2026-12-16 has a copy of all the older
+  // ones instead. Nothing rewrites it, so its author's device would have to
   keepsReactions?: boolean
 }
 
@@ -99,7 +100,7 @@ export class MessageService {
         await this.zerno.documents.find<ZernoMessageList>(url)
       pages.push(page)
       const { keepsReactions, messages, previous } = page.fullDoc()
-      if (!keepsReactions) break
+      if (!keepsReactions) break // TODO(old-pages)
       if (messages.some((message) => message.clock <= clock)) break
       url = previous
     }

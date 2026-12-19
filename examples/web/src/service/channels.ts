@@ -25,6 +25,9 @@ export interface ZernoChannel {
     AutomergeUrl /* ZernoFileList */
   >
   profiles?: Record<string /* Account id */, AutomergeUrl /* ZernoProfile */>
+  // TODO(old-channels): `notes`, `typing` and `live` are required once every
+  // channel from before 2026-12-16 has them: someone who can write adds them by
+  // typing a message, opening the notes and making one
   notes?: Record<AutomergeUrl /* ZernoNote */, ZernoNoteInfo>
   // Replaced when someone is removed, so they stop hearing them
   typing?: string /* Signal address */

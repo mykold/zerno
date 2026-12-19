@@ -1,13 +1,92 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocuments } from "zerno-react"
+import {
+  useDocSelector,
+  useDocuments,
+  type DocHandle,
+  type DocMap,
+} from "zerno-react"
 
+import { useAppContext } from "@/app-context"
+import { isUnread } from "@/components/chat/timeline"
+import { mentions } from "@/components/mention"
 import {
   compareMessages,
   type ZernoChannel,
   type ZernoMessage,
   type ZernoMessageList,
 } from "@/service"
+
+/** The newest list of everyone who writes in a channel */
+export function useLatestLists(
+  heads: ZernoChannel["messages"] | undefined
+): DocMap<ZernoMessageList> {
+  const urls = useMemo(() => Object.values(heads ?? {}), [heads])
+  const [lists] = useDocuments<ZernoMessageList>(urls, { suspense: false })
+  return lists
+}
+
+export function useMessages(messageLists: DocMap<ZernoMessageList>) {
+  return useMemo(() => {
+    if (!messageLists || messageLists.size === 0) return []
+    const messages: ZernoMessage[] = []
+    for (const doc of messageLists.values()) {
+      if (!doc) continue
+      messages.push(...doc.messages)
+    }
+    messages.sort(compareMessages)
+    return messages
+  }, [messageLists])
+}
+
+export function useChannelClock(channel: DocHandle<ZernoChannel>): number {
+  const heads = useDocSelector(channel, (d) => d.messages)
+  const lists = useLatestLists(heads)
+
+  return useMemo(() => {
+    let clock = 0
+    for (const list of lists.values()) {
+      clock = Math.max(clock, list.clock)
+    }
+    return clock
+  }, [lists])
+}
+
+// MARK: useUnread
+
+/** Messages from others newer than what this workspace has read of them */
+export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
+  const { workspace, account: myId } = useAppContext()
+  const readUntil = useDocSelector(workspace, (d) => d.lastRead[url])
+
+  // ponytail: decrypts every channel's lists at startup; keep a count per
+  // channel in the workspace if the sidebar gets slow
+  const messageLists = useLatestLists(channel.messages)
+  const messages = useMessages(messageLists)
+
+  return useMemo(() => {
+    const unread = messages.filter((message) =>
+      isUnread(message, myId, readUntil ?? {})
+    )
+    let hasMore = false
+    for (const list of messageLists.values()) {
+      if (!list.previous || list.messages.length === 0) continue
+      const isAllUnread = list.messages.every((message) =>
+        isUnread(message, myId, readUntil ?? {})
+      )
+      if (isAllUnread) hasMore = true
+    }
+    return {
+      count: unread.length,
+      hasMore,
+      isMentioned: unread.some((message) =>
+        mentions(message.content.val).includes(myId)
+      ),
+    }
+  }, [messages, messageLists, myId, readUntil])
+}
+
+// MARK: useMessagePages
 
 export function useMessagePages(channel: ZernoChannel) {
   const [older, setOlder] = useState<Record<string, AutomergeUrl[]>>({})

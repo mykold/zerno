@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
+import { useZerno } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import type { DatabaseGroup, OpenedDocument } from "@/service"
@@ -47,4 +48,16 @@ export function useOpenedDocument(
   }, [service, url])
 
   return document
+}
+
+/** Makes the next start faster, while nobody looks at this one */
+export function useCompact() {
+  const zerno = useZerno()
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden) zerno.compact().catch(console.error)
+    }
+    document.addEventListener("visibilitychange", onHide)
+    return () => document.removeEventListener("visibilitychange", onHide)
+  }, [zerno])
 }

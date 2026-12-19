@@ -13,8 +13,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useAppContext } from "@/app-context"
-import { useInviteLink } from "@/hooks/use-invite-link"
-import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { useInviteLink } from "@/hooks/links"
+import { useRelayConnected } from "@/hooks/relay"
 import { settings } from "@/settings"
 
 const JOIN_TIMEOUT = 60_000 /* ms */

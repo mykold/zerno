@@ -9,9 +9,9 @@ import {
 import { useDocText, useZerno, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { useLiveText, type LiveState } from "@/hooks/use-live-text"
-import type { NotePresence } from "@/hooks/use-note-presence"
-import { useNames } from "@/hooks/use-profiles"
+import { useLiveText, type LiveState } from "@/hooks/live-text"
+import type { NotePresence } from "@/hooks/note-presence"
+import { useNames } from "@/hooks/accounts"
 import { findPlace, type FreshWords, type LiveView } from "@/lib/live-text"
 import type { ZernoNote } from "@/service"
 import { accountColor } from "@/utilities"

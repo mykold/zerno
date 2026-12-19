@@ -16,8 +16,8 @@ import {
 import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
-import { useChannelPane } from "@/hooks/use-channel-pane"
-import { useChannelClock } from "@/hooks/use-channel-clock"
+import { useChannelPane } from "@/hooks/navigation"
+import { useChannelClock } from "@/hooks/messages"
 import type { ZernoChannel } from "@/service"
 
 const SHOWN_MEMBERS = 5

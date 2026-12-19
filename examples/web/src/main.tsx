@@ -7,7 +7,7 @@ import {
 } from "react"
 import { createRoot } from "react-dom/client"
 
-import "./forget-v2.ts"
+import "./forget-v2.ts" // TODO(v2)
 import "@automerge/subduction"
 import "@keyhive/keyhive"
 import { initializeWasm } from "@automerge/automerge/slim"
@@ -54,17 +54,16 @@ import { ErrorScreen } from "@/components/error-screen.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { Tour } from "@/components/tour.tsx"
-import { useCompact } from "@/hooks/use-compact"
-import { useSettleInvites } from "@/hooks/use-settle-invites"
-import { OnlineProvider } from "@/hooks/use-online"
-import { ProfilesProvider } from "@/hooks/use-profiles"
-import { useShareProfile } from "@/hooks/use-share-profile"
-import { useJoinNotifications } from "@/hooks/use-join-notifications"
+import { useCompact } from "@/hooks/database"
+import { useSettleInvites } from "@/hooks/links"
+import { OnlineProvider } from "@/hooks/presence"
+import { ProfilesProvider, useShareProfile } from "@/hooks/accounts"
 import {
   canNotify,
+  useJoinNotifications,
   useMessageNotifications,
-} from "@/hooks/use-message-notifications"
-import { useInstallToast } from "@/hooks/use-install-toast.tsx"
+} from "@/hooks/notifications"
+import { useInstallToast } from "@/hooks/install"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
 const STORAGE_KEY = "zerno"

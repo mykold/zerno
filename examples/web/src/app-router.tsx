@@ -1,6 +1,6 @@
 import { toast } from "sonner"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
-import { useSelectedChannelUrl } from "@/hooks/use-selected-channel-url"
+import { useSelectedChannelUrl } from "@/hooks/navigation"
 import { isValidAutomergeUrl } from "@automerge/automerge-repo"
 
 import { App } from "./app"

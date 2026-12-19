@@ -11,9 +11,8 @@ import { toast } from "sonner"
 import { useDocText } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { useMessageEditing } from "@/hooks/use-message-editing"
-import { useIsTouch } from "@/hooks/use-touch"
-import { useLongPress } from "@/hooks/use-long-press"
+import { useMessageEditing } from "@/hooks/message-editing"
+import { useIsTouch, useLongPress } from "@/hooks/browser"
 import { accountColor, formatTimestamp } from "@/utilities"
 import { Markdown } from "@/components/ui/markdown"
 import { Timestamp } from "@/components/timestamp"
@@ -50,7 +49,7 @@ import {
 import { Files } from "./files"
 import { MessageSheet } from "./message-sheet"
 import { QuickReactionItems, ReactionPicker, Reactions } from "./reactions"
-import type { Reaction } from "@/hooks/use-reactions"
+import type { Reaction } from "@/hooks/reactions"
 
 // TODO: Make this configurable
 const MESSAGE_PREVIEW_LENGTH = 2000

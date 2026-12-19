@@ -12,7 +12,7 @@ import { useAppContext } from "@/app-context"
 import { Identicon } from "@/components/account-avatar"
 import { CopyAccountCode, CopyAccountId } from "@/components/profile"
 import { PhotoField } from "@/components/photo-field"
-import { useProfile } from "@/hooks/use-profiles"
+import { useProfile } from "@/hooks/accounts"
 import {
   cleanName,
   MAX_NAME_LENGTH,

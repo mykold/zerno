@@ -12,7 +12,7 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { AccountName } from "@/components/account-name"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
-import { useChannelAccounts } from "@/hooks/use-channel-accounts"
+import { useChannelAccounts } from "@/hooks/accounts"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 

@@ -23,10 +23,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import type { NotePresence } from "@/hooks/use-note-presence"
-import { useNotesView } from "@/hooks/use-notes-view"
-import { useNames } from "@/hooks/use-profiles"
-import { useRelayOffline } from "@/hooks/use-relay-connected"
+import type { NotePresence } from "@/hooks/note-presence"
+import { useNotesView } from "@/hooks/navigation"
+import { useNames } from "@/hooks/accounts"
+import { useRelayOffline } from "@/hooks/relay"
 import {
   lastEdit,
   type ZernoChannel,
@@ -80,7 +80,8 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const sort = useSyncExternalStore(onSettingsChange, () => settings.notesSort)
   const [query, setQuery] = useState("")
   const [isCreating, setIsCreating] = useState(false)
-  // An old channel has no list yet, and two started apart would not become one
+  // TODO(old-channels): they have no list yet, and two started apart would not
+  // become one
   const isOffline = useRelayOffline() && !notes
   useMinutes()
 

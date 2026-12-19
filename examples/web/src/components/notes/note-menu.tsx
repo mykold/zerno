@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useNotesView } from "@/hooks/use-notes-view"
+import { useNotesView } from "@/hooks/navigation"
 import type { ZernoChannel, ZernoNote, ZernoNoteInfo } from "@/service"
 
 export interface NoteMenuProps {

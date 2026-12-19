@@ -12,8 +12,8 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { OwnStatus } from "@/components/own-status"
 import { AccountStatus } from "@/components/account-status"
-import { useOnline } from "@/hooks/use-online"
-import { openSettings } from "@/hooks/use-settings-dialog"
+import { useOnline } from "@/hooks/presence"
+import { openSettings } from "@/hooks/navigation"
 
 export interface Member {
   id: string

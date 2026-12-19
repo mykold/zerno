@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import type { SettingsTab } from "@/hooks/use-settings-dialog"
+import type { SettingsTab } from "@/hooks/navigation"
 
 export interface Step {
   /** An element with a matching `data-tour`, or the middle of the screen */

@@ -21,7 +21,3 @@ export function linkedCode(): string | undefined {
   if (!location.hash.startsWith(MARK)) return undefined
   return deviceCode(location.hash)
 }
-
-export function forgetLinkedCode(): void {
-  history.replaceState(history.state, "", location.pathname + location.search)
-}

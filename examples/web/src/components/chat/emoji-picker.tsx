@@ -18,7 +18,7 @@ import { Emoji } from "@/components/emoji"
 import { Input } from "@/components/ui/input"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { EMOJI_GROUPS } from "@/lib/emoji-data"
-import { useRecentEmoji } from "@/hooks/use-recent-emoji"
+import { useRecentEmoji } from "@/hooks/reactions"
 import { cn } from "cn"
 
 const COLUMNS = 8

@@ -4,11 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react"
-import type { AutomergeUrl } from "zerno-core"
+import { Power, type AutomergeUrl } from "zerno-core"
 import {
   toHex,
+  useDocHandles,
   useDocSelector,
   useDocuments,
   useKeyhiveVersion,
@@ -16,8 +18,12 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { useChannelAccounts } from "@/hooks/use-channel-accounts"
-import { readProfile, type ZernoChannel, type ZernoProfile } from "@/service"
+import {
+  readProfile,
+  type ZernoChannel,
+  type ZernoContact,
+  type ZernoProfile,
+} from "@/service"
 import { shortId } from "@/utilities"
 
 const ProfilesContext = createContext<
@@ -102,9 +108,9 @@ function useOwners() {
   return owners
 }
 
-// MARK: Hooks
-
 /* eslint-disable react-refresh/only-export-components */
+
+// MARK: Profiles
 
 export function useProfiles() {
   return useContext(ProfilesContext)
@@ -129,4 +135,95 @@ export function useNames(): (id: string) => string {
     (id) => contacts[id]?.name ?? profiles.get(id)?.name ?? shortId(id),
     [contacts, profiles]
   )
+}
+
+/** What you wrote down about this identifier */
+export function useContact(id: string): ZernoContact | undefined {
+  const { workspace } = useAppContext()
+  return useDocSelector(workspace, (d) => d.contacts[id])
+}
+
+// MARK: useChannelAccounts
+
+/** Account ids of everyone in your channels */
+export function useChannelAccounts(): string[] {
+  const zerno = useZerno()
+  const version = useKeyhiveVersion()
+  const { workspace } = useAppContext()
+  const channelUrls = useDocSelector(workspace, (d) => d.channels)
+  const [channels] = useDocuments<ZernoChannel>(channelUrls, {
+    suspense: false,
+  })
+  const [ids, setIds] = useState<string[]>([])
+
+  // A string, so a change in a channel does not collect everyone again
+  const groups = useMemo(() => {
+    const groups = new Set<string>()
+    for (const channel of channels.values()) groups.add(channel.group)
+    return [...groups].join(" ")
+  }, [channels])
+
+  useEffect(() => {
+    let isMounted = true
+    const collect = async () => {
+      const ids = new Set<string>()
+      for (const group of groups.split(" ").filter(Boolean)) {
+        for (const member of await zerno.groups.members(group)) {
+          ids.add(toHex(member.id.toBytes()))
+        }
+        if (!isMounted) return
+      }
+      setIds([...ids])
+    }
+    collect().catch(console.error)
+    return () => {
+      isMounted = false
+    }
+  }, [zerno, groups, version])
+
+  return ids
+}
+
+// MARK: useShareProfile
+
+/**
+ * Keeps your profile with the people in your channels while the app is open:
+ * adds it to the channels that do not have it, and moves your online signal
+ * once someone is gone from all of them
+ */
+export function useShareProfile() {
+  const zerno = useZerno()
+  const { workspace, account, service } = useAppContext()
+  const version = useKeyhiveVersion()
+  const profile = useDocSelector(workspace, (d) => d.profile)
+  const urls = useDocSelector(workspace, (d) => d.channels)
+  const handles = useDocHandles<ZernoChannel>(urls, { suspense: false })
+  const channels = useMemo(
+    () => [...handles.values()].filter((handle) => handle !== undefined),
+    [handles]
+  )
+  // One run at a time, or two of them add the profile twice
+  const queue = useRef(Promise.resolve())
+
+  useEffect(() => {
+    if (!profile) return
+    queue.current = queue.current
+      .then(async () => {
+        for (const channel of channels) {
+          if (channel.fullDoc().profiles?.[account] === profile) continue
+          // Everyone else finds the profile through the channel document
+          const canEdit = await zerno.power.hasAtLeast({
+            id: channel.url,
+            member: account,
+            power: Power.edit(),
+          })
+          if (canEdit) await service.profiles.share({ workspace, channel })
+        }
+        await service.profiles.settleAudience({
+          workspace,
+          groups: channels.map((channel) => channel.fullDoc().group),
+        })
+      })
+      .catch((e) => console.error("Could not share your profile", e))
+  }, [zerno, service, workspace, account, profile, channels, version])
 }

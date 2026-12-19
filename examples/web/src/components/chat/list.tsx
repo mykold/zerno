@@ -29,16 +29,17 @@ import {
 } from "@/components/ui/dialog"
 
 import { useAppContext } from "@/app-context"
-import { useMessagePages } from "@/hooks/use-message-pages"
-import { useReactions } from "@/hooks/use-reactions"
-import { useNewMessageSound } from "@/hooks/use-message-sound"
-import { useNewMessageTitle } from "@/hooks/use-new-message-title"
-import { useCopyMessages } from "@/hooks/use-copy-messages"
-import { useDragSelection } from "@/hooks/use-drag-selection"
-import { useMessageEditing } from "@/hooks/use-message-editing"
-import { useMessageSelection } from "@/hooks/use-message-selection"
-import { useSelectionKeys } from "@/hooks/use-selection-keys"
-import { useVisible } from "@/hooks/use-visible"
+import { useMessagePages } from "@/hooks/messages"
+import { useReactions } from "@/hooks/reactions"
+import { useNewMessageSound, useNewMessageTitle } from "@/hooks/notifications"
+import {
+  useCopyMessages,
+  useDragSelection,
+  useMessageSelection,
+  useSelectionKeys,
+} from "@/hooks/message-selection"
+import { useMessageEditing } from "@/hooks/message-editing"
+import { useVisible } from "@/hooks/browser"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"

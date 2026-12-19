@@ -6,7 +6,7 @@ import { useDocument } from "zerno-react"
 import { Button } from "@/components/ui/button"
 import { EmojiText } from "@/components/emoji"
 import { SidePane } from "@/components/side-pane"
-import { useChannelPane, type ChannelPaneView } from "@/hooks/use-channel-pane"
+import { useChannelPane, type ChannelPaneView } from "@/hooks/navigation"
 import type { ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
 

@@ -16,9 +16,8 @@ import {
   type Member,
 } from "@/components/member-row"
 import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
-import { useOnline } from "@/hooks/use-online"
-import { useRelayConnected } from "@/hooks/use-relay-connected"
-import { useTypers } from "@/hooks/use-typing"
+import { useOnline, useTypers } from "@/hooks/presence"
+import { useRelayConnected } from "@/hooks/relay"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"

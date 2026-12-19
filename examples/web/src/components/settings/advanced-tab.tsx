@@ -40,7 +40,7 @@ import { useAppContext } from "@/app-context"
 import { DatabaseDialog } from "@/components/database/database-dialog"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
 import { Setting } from "@/components/settings/setting"
-import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { useRelayConnected } from "@/hooks/relay"
 import { changeSettings, defaultSettings, settings } from "@/settings"
 
 const FIELD_LABEL = "text-xs text-muted-foreground"

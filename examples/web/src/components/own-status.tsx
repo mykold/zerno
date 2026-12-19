@@ -1,7 +1,7 @@
 import { TypingDots } from "@/components/typing-dots"
 import { useAppContext } from "@/app-context"
-import { useOwnStatus, type OwnStatus } from "@/hooks/use-own-status"
-import { useProfile } from "@/hooks/use-profiles"
+import { useOwnStatus, type OwnStatus } from "@/hooks/presence"
+import { useProfile } from "@/hooks/accounts"
 import { formatSeen } from "@/utilities"
 import { cn } from "cn"
 

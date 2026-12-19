@@ -21,8 +21,8 @@ import {
 } from "@/components/ui/sidebar"
 import type { ZernoChannel } from "@/service"
 import { changeSettings } from "@/settings"
-import { useUnread } from "@/hooks/use-unread"
-import { useTypers } from "@/hooks/use-typing"
+import { useUnread } from "@/hooks/messages"
+import { useTypers } from "@/hooks/presence"
 import { useAppContext } from "@/app-context"
 import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
@@ -120,7 +120,7 @@ function LoadedChannel({
   const unread = useUnread(url, channel)
   const typers = useTypers(useDocHandle<ZernoChannel>(url))
   const hasDraft = useDocSelector(workspace, (d) =>
-    Boolean(d.drafts?.[url]?.content.trim())
+    Boolean(d.drafts[url]?.content.trim())
   )
   const openDetails = () => {
     navigate(`/channels/${url}?channel=channel`)

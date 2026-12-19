@@ -1,7 +1,7 @@
 import { EllipsisVerticalIcon, ShareIcon } from "lucide-react"
 
 import { AppItem } from "@/components/app-item"
-import type { Install } from "@/hooks/use-install"
+import type { Install } from "@/hooks/install"
 
 const INLINE_ICON = "inline size-3.5 align-[-0.125em]"
 

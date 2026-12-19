@@ -6,7 +6,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { EmojiText } from "@/components/emoji"
-import { useSize } from "@/hooks/use-size"
+import { useSize } from "@/hooks/browser"
 import { treemap, visibleSizes, type Rect } from "@/lib/treemap"
 import type { DatabaseEntry, DatabaseGroup } from "@/service"
 import { cn } from "cn"

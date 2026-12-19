@@ -23,6 +23,8 @@ export interface ZernoWorkspace {
   recentEmoji: string[]
   // Links of invites this account created that nobody has used yet
   invites?: Record<string /* Invite identity */, string /* link */>
+  // TODO(old-accounts): `profile` and `privacy` are required once every account
+  // from before 2026-12-16 was opened, which adds them
   profile?: AutomergeUrl /* ZernoProfile */
   privacy?: ZernoPrivacy
   // Who can know where your devices signal that they are online
@@ -128,6 +130,7 @@ export class WorkspaceService {
     return workspace
   }
 
+  // TODO(old-accounts)
   /** For an account made before there were profiles */
   async addDefaults(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
     const profile = await this.profiles.create({
@@ -215,12 +218,12 @@ export class WorkspaceService {
     })
   }
 
-  /** Puts `emoji` first, workspaces created before it have no list */
+  /** Puts `emoji` first */
   rememberEmoji(args: {
     workspace: DocHandle<ZernoWorkspace>
     emoji: string
   }): void {
-    const recent = args.workspace.fullDoc().recentEmoji ?? []
+    const recent = args.workspace.fullDoc().recentEmoji
     if (recent[0] === args.emoji) return
     const next = [...new Set([args.emoji, ...recent])]
     args.workspace.change((d) => {

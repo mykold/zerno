@@ -18,10 +18,11 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import {
   closeSettings,
   openSettings,
-  useSettingsDialog,
   type SettingsTab,
-} from "@/hooks/use-settings-dialog"
-import { stopTour, useTour } from "@/hooks/use-tour"
+  stopTour,
+  useSettingsDialog,
+  useTour,
+} from "@/hooks/navigation"
 
 interface Tab {
   value: SettingsTab

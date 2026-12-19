@@ -13,8 +13,8 @@ import {
 import { Profile } from "@/components/profile"
 import { EmojiText } from "@/components/emoji"
 import { useAppContext } from "@/app-context"
-import { openSettings } from "@/hooks/use-settings-dialog"
-import { useNames } from "@/hooks/use-profiles"
+import { openSettings } from "@/hooks/navigation"
+import { useNames } from "@/hooks/accounts"
 import { cn } from "cn"
 
 export interface AccountLinkProps {

@@ -9,8 +9,8 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import type { LiveState } from "@/hooks/use-live-text"
-import { useDeviceOwners } from "@/hooks/use-profiles"
+import type { LiveState } from "@/hooks/live-text"
+import { useDeviceOwners } from "@/hooks/accounts"
 import type { LiveEdit, LivePlace } from "@/lib/live-text"
 import { DEFAULT_PRIVACY, type ZernoChannel } from "@/service"
 
@@ -89,7 +89,7 @@ export function useNotePresence(
 
   useEffect(() => {
     if (address || !canWrite) return
-    // A channel made before notes
+    // TODO(old-channels): made before notes
     const live = { address: zerno.signals.address(), key: zerno.signals.key() }
     channel.change((d) => (d.live ??= live)).catch(console.error)
   }, [zerno, channel, address, canWrite])

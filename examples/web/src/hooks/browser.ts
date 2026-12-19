@@ -1,4 +1,48 @@
-import { useRef } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+
+const COARSE_POINTER = "(pointer: coarse)"
+
+function onPointerChange(onChange: () => void) {
+  const mql = window.matchMedia(COARSE_POINTER)
+  mql.addEventListener("change", onChange)
+  return () => mql.removeEventListener("change", onChange)
+}
+
+export function useIsTouch() {
+  return useSyncExternalStore(
+    onPointerChange,
+    () => window.matchMedia(COARSE_POINTER).matches
+  )
+}
+
+function onVisibilityChange(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange)
+  return () => document.removeEventListener("visibilitychange", onChange)
+}
+
+/** Whether the tab is on screen */
+export function useVisible() {
+  return useSyncExternalStore(onVisibilityChange, () => !document.hidden)
+}
+
+/** The size of the element that gets `ref`, zero until it is measured */
+export function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize({ width, height })
+    })
+    observer.observe(ref.current!)
+    return () => observer.disconnect()
+  }, [])
+
+  return { ref, ...size }
+}
+
+// MARK: useLongPress
 
 const LONG_PRESS_MS = 350
 const MOVE_TOLERANCE_PX = 10

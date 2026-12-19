@@ -15,8 +15,12 @@ import {
   PopoverTitle,
 } from "@/components/ui/popover"
 import { BASICS, TOPICS, type Step, type Topic } from "@/components/tour-topics"
-import { closeSettings, openSettings } from "@/hooks/use-settings-dialog"
-import { stopTour, useTour } from "@/hooks/use-tour"
+import {
+  closeSettings,
+  openSettings,
+  stopTour,
+  useTour,
+} from "@/hooks/navigation"
 import { cn } from "cn"
 
 // The app renders after onboarding

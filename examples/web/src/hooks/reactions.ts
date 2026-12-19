@@ -1,6 +1,7 @@
-import { useMemo } from "react"
-import type { AutomergeUrl, DocMap } from "zerno-react"
+import { useCallback, useMemo } from "react"
+import { useDocSelector, type AutomergeUrl, type DocMap } from "zerno-react"
 
+import { useAppContext } from "@/app-context"
 import type { ZernoMessageList } from "@/service"
 
 export interface Reaction {
@@ -24,7 +25,8 @@ export function useReactions(
       let list = messageLists.get(head)
       while (list) {
         lists.push(list)
-        if (!list.keepsReactions || !list.previous) break
+        if (!list.keepsReactions) break // TODO(old-pages)
+        if (!list.previous) break
         list = messageLists.get(list.previous)
       }
     }
@@ -45,4 +47,17 @@ export function useReactions(
 
     return reactions
   }, [messageLists, heads])
+}
+
+const NONE: string[] = []
+
+/** Recently picked emoji, newest first, the same on all your devices */
+export function useRecentEmoji(): [string[], (emoji: string) => void] {
+  const { service, workspace } = useAppContext()
+  const recent = useDocSelector(workspace, (d) => d.recentEmoji) ?? NONE
+  const remember = useCallback(
+    (emoji: string) => service.workspaces.rememberEmoji({ workspace, emoji }),
+    [service, workspace]
+  )
+  return [recent, remember]
 }

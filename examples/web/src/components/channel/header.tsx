@@ -10,10 +10,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useChannelPane } from "@/hooks/use-channel-pane"
-import { useNotesView } from "@/hooks/use-notes-view"
-import { useOnline } from "@/hooks/use-online"
-import { useRelayOffline } from "@/hooks/use-relay-connected"
+import { useChannelPane, useNotesView } from "@/hooks/navigation"
+import { useOnline } from "@/hooks/presence"
+import { useRelayOffline } from "@/hooks/relay"
 import type { ZernoChannel } from "@/service"
 
 export interface ChannelHeaderProps {

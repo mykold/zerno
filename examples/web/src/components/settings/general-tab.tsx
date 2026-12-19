@@ -7,9 +7,9 @@ import { BuildVersion } from "@/components/build-version"
 import { InstallItem } from "@/components/install-item"
 import { Setting } from "@/components/settings/setting"
 import { useTheme } from "@/components/theme-provider"
-import { useInstall } from "@/hooks/use-install"
-import { canNotify } from "@/hooks/use-message-notifications"
-import { startTour } from "@/hooks/use-tour"
+import { useInstall } from "@/hooks/install"
+import { canNotify } from "@/hooks/notifications"
+import { startTour } from "@/hooks/navigation"
 import {
   changeSettings,
   LOAD_LIMITS,

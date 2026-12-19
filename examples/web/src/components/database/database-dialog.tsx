@@ -27,7 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { EmojiText } from "@/components/emoji"
-import { useDatabase } from "@/hooks/use-database"
+import { useDatabase } from "@/hooks/database"
 import type { DatabaseEntry, DatabaseGroup } from "@/service"
 import { cn } from "cn"
 import { DatabaseMap } from "./database-map"

@@ -31,9 +31,12 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { AccountStatus } from "@/components/account-status"
 import { List, ListButton } from "@/components/channel/channel-pane/layout"
 import { useAppContext } from "@/app-context"
-import { useChannelAccounts } from "@/hooks/use-channel-accounts"
-import { useContact } from "@/hooks/use-contact"
-import { useNames, useProfile } from "@/hooks/use-profiles"
+import {
+  useChannelAccounts,
+  useContact,
+  useNames,
+  useProfile,
+} from "@/hooks/accounts"
 import type { ZernoChannel, ZernoMessageList } from "@/service"
 import { formatDay, shortId } from "@/utilities"
 import { cn } from "cn"

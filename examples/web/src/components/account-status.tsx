@@ -1,6 +1,6 @@
 import { TypingDots } from "@/components/typing-dots"
-import { useOnline } from "@/hooks/use-online"
-import { useProfile } from "@/hooks/use-profiles"
+import { useOnline } from "@/hooks/presence"
+import { useProfile } from "@/hooks/accounts"
 import { formatSeen } from "@/utilities"
 
 export interface AccountStatusProps {

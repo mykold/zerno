@@ -3,8 +3,8 @@ import { toast } from "sonner"
 import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { openSettings } from "@/hooks/use-settings-dialog"
-import { useRelayConnected } from "@/hooks/use-relay-connected"
+import { openSettings } from "@/hooks/navigation"
+import { useRelayConnected } from "@/hooks/relay"
 
 // Another device may have done it already, its changes come first
 const SYNC_MS = 10_000
@@ -19,6 +19,7 @@ export function AccountDefaults({ hasSkipped }: { hasSkipped: boolean }) {
   const isConnected = useRelayConnected()
   const [isTold, setIsTold] = useState(hasSkipped)
 
+  // TODO(old-accounts)
   useEffect(() => {
     if (hasProfile || !isConnected) return
     const timer = setTimeout(() => {

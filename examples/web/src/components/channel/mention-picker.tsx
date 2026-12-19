@@ -4,7 +4,7 @@ import { useGroupMembers } from "zerno-react"
 
 import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
-import { useNames } from "@/hooks/use-profiles"
+import { useNames } from "@/hooks/accounts"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 import { shortId } from "@/utilities"
@@ -113,7 +113,7 @@ export function useMentionPicker(
 
   /** The message to send: picked labels become `@<identifier>` */
   const toMessage = (draft: string) => {
-    const mentions = workspace.fullDoc().drafts?.[channel.url]?.mentions ?? {}
+    const mentions = workspace.fullDoc().drafts[channel.url]?.mentions ?? {}
     let message = draft
     for (const [label, id] of Object.entries(mentions)) {
       message = message.split(`@${label}`).join(`@${id}`)

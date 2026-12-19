@@ -89,7 +89,3 @@ export function openedInvite(hash = location.hash): InviteLink | undefined {
     ...(expires && { expires }),
   }
 }
-
-export function forgetOpenedInvite(): void {
-  history.replaceState(history.state, "", location.pathname + location.search)
-}
