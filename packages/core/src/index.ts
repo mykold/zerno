@@ -15,6 +15,7 @@ export {
   InviteUsedError,
 } from "./invites.js";
 export { SignalService, isSignalAddress } from "./signals.js";
+export { SignalPeers } from "./signal-peers.js";
 export {
   IdentityService,
   encodeContactCard,

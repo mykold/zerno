@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { useDocSelector, useZerno } from "zerno-react"
+import { SignalPeers, useDocSelector, useZerno } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { useDeviceOwners, useProfiles } from "@/hooks/use-profiles"
@@ -150,33 +150,22 @@ function useBroadcast(): React.RefObject<() => void> {
 /** The devices that are online, and what to call when one signals */
 function useDevices(answer: React.RefObject<() => void>) {
   const [devices, setDevices] = useState(NOBODY)
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
-
-  const leave = useCallback((device: string) => {
-    clearTimeout(timers.current.get(device))
-    if (!timers.current.delete(device)) return
-    setDevices((devices) => {
-      const left = new Set(devices)
-      left.delete(device)
-      return left
-    })
-  }, [])
+  const [online] = useState(
+    () =>
+      new SignalPeers<true>(GONE_MS, (peers) =>
+        setDevices(new Set(peers.keys()))
+      )
+  )
 
   const arrive = useCallback(
     (device: string) => {
-      if (!timers.current.has(device)) {
-        // In a crowd everyone would answer everyone, the next signal is enough
-        if (timers.current.size < MAX_ANSWERED) answer.current()
-        setDevices((devices) => new Set(devices).add(device))
-      }
-      clearTimeout(timers.current.get(device))
-      timers.current.set(
-        device,
-        setTimeout(() => leave(device), GONE_MS)
-      )
+      const isNew = online.hear(device, true)
+      // In a crowd everyone would answer everyone, the next signal is enough
+      if (isNew && online.size <= MAX_ANSWERED) answer.current()
     },
-    [answer, leave]
+    [answer, online]
   )
+  const leave = useCallback((device: string) => online.leave(device), [online])
 
   return { devices, arrive, leave }
 }

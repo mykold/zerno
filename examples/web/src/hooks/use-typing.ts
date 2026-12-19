@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import {
+  SignalPeers,
   isSignalAddress,
   useDocSelector,
   useZerno,
@@ -83,30 +84,17 @@ export function useTypers(handle: DocHandle<ZernoChannel> | undefined) {
 
   useEffect(() => {
     if (!isSignalAddress(address)) return
-    const timers = new Map<string, ReturnType<typeof setTimeout>>()
-
-    const stop = (device: string) => {
-      clearTimeout(timers.get(device))
-      if (timers.delete(device)) setDevices([...timers.keys()])
-    }
+    const typing = new SignalPeers<true>(GONE_MS, (peers) =>
+      setDevices([...peers.keys()])
+    )
     const channel = zerno.signals.open(address, ({ sender, bytes }) => {
-      if (bytes[0] !== TYPING[0]) {
-        stop(sender)
-        return
-      }
-      const isNew = !timers.has(sender)
-      clearTimeout(timers.get(sender))
-      timers.set(
-        sender,
-        setTimeout(() => stop(sender), GONE_MS)
-      )
-      if (isNew) setDevices([...timers.keys()])
+      if (bytes[0] === TYPING[0]) typing.hear(sender, true)
+      else typing.leave(sender)
     })
 
     return () => {
       channel.close().catch(console.warn)
-      for (const timer of timers.values()) clearTimeout(timer)
-      setDevices([])
+      typing.clear()
     }
   }, [zerno, address])
 
