@@ -53,11 +53,18 @@ const STICK_THRESHOLD = 32
 const MARK_READ_MS = 10_000
 const UNSTICK_KEYS = ["ArrowUp", "PageUp", "Home"]
 
+// Keeps its last height while its messages are replaced. Safari drops the old
+// ones before it adds the new, and would scroll up by their height meanwhile
 const VirtuosoList = forwardRef<
   HTMLDivElement,
   { style?: CSSProperties; children?: ReactNode }
 >(({ style, children }, ref) => (
-  <div ref={ref} style={style} className="px-3 md:px-6">
+  <div
+    ref={ref}
+    style={style}
+    // Without the spacer above it
+    className="min-h-[calc(var(--list-height)-1rem)] px-3 md:px-6"
+  >
     {children}
   </div>
 ))
@@ -249,6 +256,17 @@ export function ChannelMessageList({
       if (el) el.scrollTop = el.scrollHeight
     })
   }, [])
+  // On an iPhone Virtuoso corrects the height only once the list stands still,
+  // which moves the bottom away from where the scroll has ended
+  const followOnceStill = (isScrolling: boolean) => {
+    if (isScrolling) return
+    requestAnimationFrame(() => {
+      const el = scrollerElRef.current
+      if (!el || !stickRef.current) return
+      const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+      if (gap > STICK_THRESHOLD) el.scrollTop = el.scrollHeight
+    })
+  }
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
   // Read means seen: the newest message is on screen in a visible tab
@@ -431,7 +449,12 @@ export function ChannelMessageList({
           if (atBottom) stickRef.current = true
           setIsAtBottom(atBottom)
         }}
-        totalListHeightChanged={() => {
+        isScrolling={followOnceStill}
+        totalListHeightChanged={(height) => {
+          scrollerElRef.current?.style.setProperty(
+            "--list-height",
+            `${height}px`
+          )
           if (stickRef.current) scrollToBottom()
         }}
         className="flex-1 animate-in duration-200 fade-in"
