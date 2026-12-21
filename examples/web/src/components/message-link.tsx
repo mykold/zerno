@@ -1,0 +1,69 @@
+import type { MouseEvent, ReactNode } from "react"
+import { useDocSelector, useDocument } from "zerno-react"
+
+import { useAppContext } from "@/app-context"
+import { EmojiText } from "@/components/emoji"
+import { useOpenPath } from "@/hooks/links"
+import {
+  parseChannelLink,
+  pathInApp,
+  type ChannelLink,
+} from "@/lib/channel-link"
+import type { ZernoChannel } from "@/service"
+
+export interface MessageLinkProps {
+  href: string
+  children: ReactNode
+}
+
+/** Links to this app open in place, since it runs in one tab */
+export function MessageLink({ href, children }: MessageLinkProps) {
+  const openPath = useOpenPath()
+  const path = pathInApp(href)
+
+  const onClick = (e: MouseEvent) => {
+    if (!path || e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    openPath(path)
+  }
+
+  const link = parseChannelLink(href)
+  // Text that the author wrote for the link stays
+  const isBare = children === href
+
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
+      {link && isBare ? (
+        <LinkLabel link={link}>{children}</LinkLabel>
+      ) : (
+        children
+      )}
+    </a>
+  )
+}
+
+interface LinkLabelProps {
+  link: ChannelLink
+  children: ReactNode
+}
+
+function LinkLabel({ link, children }: LinkLabelProps) {
+  const { workspace } = useAppContext()
+  const isMine = useDocSelector(workspace, (d) =>
+    d.channels.includes(link.channel)
+  )
+  if (!isMine) return children
+  return <ChannelLabel link={link}>{children}</ChannelLabel>
+}
+
+function ChannelLabel({ link, children }: LinkLabelProps) {
+  const [channel] = useDocument<ZernoChannel>(link.channel, {
+    suspense: false,
+  })
+  if (!channel) return children
+  return (
+    <>
+      {link.message && "Message in "}#<EmojiText text={channel.name} />
+    </>
+  )
+}

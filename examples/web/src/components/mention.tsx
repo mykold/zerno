@@ -2,6 +2,7 @@ import type { Components } from "react-markdown"
 
 import { EmojiText } from "@/components/emoji"
 import { AccountLink } from "@/components/account-name"
+import { MessageLink } from "@/components/message-link"
 import { useNames } from "@/hooks/accounts"
 
 // Messages store mentions as `@<identifier>`, names are only yours
@@ -27,16 +28,12 @@ export function mentions(content: string): string[] {
 }
 
 export const mentionComponents: Components = {
-  a: ({ children, href, ...props }) => {
+  a: ({ children, href }) => {
     if (href?.startsWith(MENTION_HREF)) {
       return <Mention id={href.slice(MENTION_HREF.length)} />
     }
     if (!href) return <>{children}</>
-    return (
-      <a {...props} href={href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
-    )
+    return <MessageLink href={href}>{children}</MessageLink>
   },
 }
 

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { useDocSelector, useDocument, useZerno } from "zerno-react"
 
@@ -26,20 +25,6 @@ async function notify(title: string, options: NotificationOptions = {}) {
   const registration = await navigator.serviceWorker?.getRegistration()
   if (registration?.active) await registration.showNotification(title, options)
   else new Notification(title, options)
-}
-
-/** Opens what a clicked notification is about, sent by sw.js */
-export function useNotificationClicks() {
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    const onMessage = ({ data }: MessageEvent) => {
-      if (data?.type === "open") navigate(data.path)
-    }
-    navigator.serviceWorker?.addEventListener("message", onMessage)
-    return () =>
-      navigator.serviceWorker?.removeEventListener("message", onMessage)
-  }, [navigate])
 }
 
 // MARK: New messages

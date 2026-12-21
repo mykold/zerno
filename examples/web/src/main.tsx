@@ -57,7 +57,7 @@ import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { Tour } from "@/components/tour.tsx"
 import { useCompact } from "@/hooks/database"
-import { useSettleInvites } from "@/hooks/links"
+import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import { OnlineProvider } from "@/hooks/presence"
 import { ProfilesProvider, useShareProfile } from "@/hooks/accounts"
 import {
@@ -65,6 +65,7 @@ import {
   useMessageNotifications,
 } from "@/hooks/notifications"
 import { useInstallToast } from "@/hooks/install"
+import { openInOtherTab } from "@/lib/other-tab.ts"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
 
 const STORAGE_KEY = "zerno"
@@ -178,6 +179,7 @@ function Background() {
   useSettleInvites()
   useShareProfile()
   useJoinNotifications()
+  useOpenedPaths()
   return null
 }
 
@@ -232,21 +234,35 @@ async function main() {
   // automerge-repo 3 takes one live backend per database, a second tab would
   // corrupt it
   if (!(await holdStorageLock())) {
-    root.render(
-      <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
-        <ErrorScreen
-          icon={<AppWindowIcon />}
-          title="Zerno is open in another tab"
-          description="It runs in one tab at a time. Keep using the other tab, or close it and this one opens by itself."
-          actions={
-            <Button variant="outline" onClick={() => location.reload()}>
-              <RotateCwIcon />
-              Reload
-            </Button>
-          }
-        />
-      </ThemeProvider>
+    const show = (title: string, description: string) =>
+      root.render(
+        <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+          <ErrorScreen
+            icon={<AppWindowIcon />}
+            title={title}
+            description={description}
+            actions={
+              <Button variant="outline" onClick={() => location.reload()}>
+                <RotateCwIcon />
+                Reload
+              </Button>
+            }
+          />
+        </ThemeProvider>
+      )
+    show(
+      "Zerno is open in another tab",
+      "It runs in one tab at a time. Keep using the other tab, or close it and this one opens by itself."
     )
+    const path = location.pathname + location.search + location.hash
+    if (path !== "/") {
+      openInOtherTab(path).then(() =>
+        show(
+          "The link is open in your other tab",
+          "Zerno runs in one tab at a time, so you can close this one."
+        )
+      )
+    }
     // The lock frees up once the other tab closes
     navigator.locks.request(STORAGE_KEY, () => location.reload())
     return

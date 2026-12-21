@@ -1,10 +1,12 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "zerno-core"
 import { useDocSelector, useKeyhiveVersion, useZerno } from "zerno-react"
@@ -12,6 +14,7 @@ import { useDocSelector, useKeyhiveVersion, useZerno } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { linkedCode } from "@/lib/device-link"
 import { openedInvite, type InviteLink } from "@/lib/invite-link"
+import { onOpenFromOtherTab } from "@/lib/other-tab"
 import type { Service, ZernoChannel } from "@/service"
 
 function subscribe(onChange: () => void) {
@@ -22,6 +25,38 @@ function subscribe(onChange: () => void) {
 function forgetLink() {
   history.replaceState(history.state, "", location.pathname + location.search)
   window.dispatchEvent(new HashChangeEvent("hashchange"))
+}
+
+// MARK: Links to this app
+
+export function useOpenPath() {
+  const navigate = useNavigate()
+  return useCallback(
+    (path: string) => {
+      navigate(path)
+      // The router does not fire it, and invites are read from the hash
+      window.dispatchEvent(new HashChangeEvent("hashchange"))
+    },
+    [navigate]
+  )
+}
+
+/** Opens what a clicked notification or a link in another tab leads to */
+export function useOpenedPaths() {
+  const openPath = useOpenPath()
+
+  useEffect(() => {
+    // Sent by sw.js
+    const onMessage = ({ data }: MessageEvent) => {
+      if (data?.type === "open") openPath(data.path)
+    }
+    navigator.serviceWorker?.addEventListener("message", onMessage)
+    const stop = onOpenFromOtherTab(openPath)
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", onMessage)
+      stop()
+    }
+  }, [openPath])
 }
 
 // MARK: Device links
