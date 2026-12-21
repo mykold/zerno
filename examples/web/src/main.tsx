@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { createRoot } from "react-dom/client"
+import { BrowserRouter } from "react-router"
 import useSound from "use-sound"
 
 import "./forget-v2.ts" // TODO(v2)
@@ -311,9 +312,14 @@ async function main() {
                 />
               )}
             >
-              <AppProvider service={service} storageKey={WORKSPACE_STORAGE_KEY}>
-                <AppRouter />
-              </AppProvider>
+              <BrowserRouter>
+                <AppProvider
+                  service={service}
+                  storageKey={WORKSPACE_STORAGE_KEY}
+                >
+                  <AppRouter />
+                </AppProvider>
+              </BrowserRouter>
             </ErrorBoundary>
           </ThemeProvider>
         </Suspense>

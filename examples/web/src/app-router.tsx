@@ -1,5 +1,5 @@
 import { toast } from "sonner"
-import { BrowserRouter, Navigate, Route, Routes } from "react-router"
+import { Navigate, Route, Routes } from "react-router"
 import { useSelectedChannelUrl } from "@/hooks/navigation"
 import { isValidAutomergeUrl } from "@automerge/automerge-repo"
 
@@ -22,12 +22,10 @@ function ChannelRoute() {
 
 export function AppRouter() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<App />} />
-        <Route path="/channels/:channel" element={<ChannelRoute />} />
-        <Route path="*" element={<RootRoute />} />
-      </Routes>
-    </BrowserRouter>
+    <Routes>
+      <Route path="/" element={<App />} />
+      <Route path="/channels/:channel" element={<ChannelRoute />} />
+      <Route path="*" element={<RootRoute />} />
+    </Routes>
   )
 }

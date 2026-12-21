@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { InviteRevokedError, InviteUsedError, fromBase64 } from "zerno-core"
 
@@ -24,6 +25,7 @@ export function JoinChannelDialog() {
   const { workspace, service } = useAppContext()
   const [invite, forget] = useInviteLink()
   const [isJoining, setIsJoining] = useState(false)
+  const navigate = useNavigate()
   const isOnline = useRelayConnected()
   const isExpired = !!invite?.expires && invite.expires <= Date.now()
 
@@ -46,6 +48,7 @@ export function JoinChannelDialog() {
       } else {
         toast.success(`Joined #${invite.name}`)
       }
+      navigate(`/channels/${invite.channel}`)
     } catch (e) {
       let description = (e as Error).message
       const isSpent =
