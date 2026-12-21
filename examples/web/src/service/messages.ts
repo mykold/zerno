@@ -58,10 +58,28 @@ export function messageText(message: ZernoMessage): string {
 export class MessageService {
   private readonly zerno: Zerno
   private readonly files: FileService
+  private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
 
   constructor(zerno: Zerno, files: FileService) {
     this.zerno = zerno
     this.files = files
+  }
+
+  /**
+   * One write to this device's list in `channel` at a time: two at once would
+   * both start a list, and the messages of the replaced one would be lost
+   */
+  private inTurn<T>(
+    channel: DocHandle<ZernoChannel>,
+    write: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.queues.get(channel.url) ?? Promise.resolve()
+    const result = previous.then(write)
+    this.queues.set(
+      channel.url,
+      result.catch(() => {})
+    )
+    return result
   }
 
   /** This device's newest message list in `channel`, created on first use */
@@ -127,14 +145,18 @@ export class MessageService {
     return messageList
   }
 
-  async send(args: {
+  send(args: {
     channel: DocHandle<ZernoChannel>
     author: string
     content: string
     replyTo?: string
     files?: ZernoFile[]
     after: number
-  }) {
+  }): Promise<void> {
+    return this.inTurn(args.channel, () => this.append(args))
+  }
+
+  private async append(args: Parameters<MessageService["send"]>[0]) {
     let messageList = await this.myList(args.channel, args.author)
 
     if (messageList.fullDoc().messages.length >= PAGE_SIZE) {
@@ -191,11 +213,13 @@ export class MessageService {
         })
       }
     } else {
-      const list = await this.myList(args.channel, args.author)
-      await list.change((d) => {
-        // Read back after assigning: the assigned [] is not the document's list
-        d.reactions[id] ??= []
-        d.reactions[id].push(args.emoji)
+      await this.inTurn(args.channel, async () => {
+        const list = await this.myList(args.channel, args.author)
+        await list.change((d) => {
+          // Read back after assigning: the assigned [] is not the document's list
+          d.reactions[id] ??= []
+          d.reactions[id].push(args.emoji)
+        })
       })
     }
   }
