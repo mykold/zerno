@@ -267,6 +267,24 @@ export function ChannelMessageList({
   }
   // Virtuoso reports it on mount, after the jump to the first unread
   const [isAtBottom, setIsAtBottom] = useState(false)
+  const reportedAtBottomRef = useRef(false)
+  // Virtuoso also reports the bottom for a moment before that jump, which
+  // would mark everything as read, so the rendered height has to agree
+  const handleAtBottom = (atBottom: boolean) => {
+    reportedAtBottomRef.current = atBottom
+    if (!atBottom) {
+      setIsAtBottom(false)
+      return
+    }
+    requestAnimationFrame(() => {
+      const el = scrollerElRef.current
+      if (!el || !reportedAtBottomRef.current) return
+      const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+      if (gap > STICK_THRESHOLD) return
+      stickRef.current = true
+      setIsAtBottom(true)
+    })
+  }
   // Read means seen: the newest message is on screen in a visible tab
   const [seen, setSeen] = useState(readUntil)
   const unreadCount = useMemo(
@@ -443,10 +461,7 @@ export function ChannelMessageList({
       <Virtuoso
         ref={virtuosoRef}
         scrollerRef={scrollerRef}
-        atBottomStateChange={(atBottom) => {
-          if (atBottom) stickRef.current = true
-          setIsAtBottom(atBottom)
-        }}
+        atBottomStateChange={handleAtBottom}
         isScrolling={followOnceStill}
         totalListHeightChanged={(height) => {
           scrollerElRef.current?.style.setProperty(
