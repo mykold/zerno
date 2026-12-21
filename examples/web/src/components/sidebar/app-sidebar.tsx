@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useLocation } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 import { Link2Icon, SettingsIcon, SquarePenIcon } from "lucide-react"
 
 import {
@@ -18,10 +18,11 @@ import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
+import { Channel } from "@/components/sidebar/channels/channel"
 import { AccountName } from "@/components/account-name"
 import { OwnStatus } from "@/components/own-status"
 import { useProfile } from "@/hooks/accounts"
-import { useChannelUrls } from "@/hooks/channels"
+import { useChannelUrls, useSavedUrl } from "@/hooks/channels"
 import { openSettings, useSelectedChannelUrl } from "@/hooks/navigation"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
@@ -65,6 +66,30 @@ function AppSidebarFooter() {
         </SidebarMenuItem>
       </SidebarMenu>
     </SidebarFooter>
+  )
+}
+
+// MARK: SavedItem
+
+function SavedItem() {
+  const { service, workspace } = useAppContext()
+  const navigate = useNavigate()
+  const url = useSavedUrl()
+  const isSelected = useSelectedChannelUrl() === url
+  if (!url) return null
+
+  return (
+    <SidebarMenuItem className="group/item">
+      <Channel
+        url={url}
+        isSaved
+        isSelected={isSelected}
+        onChannelSelect={() => navigate(`/channels/${url}`)}
+        onChannelClose={() =>
+          service.workspaces.closeChannel({ workspace, channelId: url })
+        }
+      />
+    </SidebarMenuItem>
   )
 }
 
@@ -124,6 +149,7 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </OpenChannelPopover>
               </SidebarMenuItem>
+              <SavedItem />
             </SidebarMenu>
           </SidebarGroup>
           <nav aria-label="Channels" data-tour="channels">

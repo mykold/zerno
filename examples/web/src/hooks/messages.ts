@@ -3,6 +3,7 @@ import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import {
   useDocSelector,
+  useDocument,
   useDocuments,
   useKeyhiveVersion,
   type DocHandle,
@@ -13,6 +14,8 @@ import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
 import { mentionsIn } from "@/components/mention"
 import { useDeviceOwners, useProfiles } from "@/hooks/accounts"
+import { useSavedUrl } from "@/hooks/channels"
+import { useOpenPath } from "@/hooks/links"
 import { saveFiles } from "@/lib/save-files"
 import {
   compareMessages,
@@ -128,14 +131,17 @@ export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
 
 // MARK: useMessagePages
 
-export function useMessagePages(channel: ZernoChannel) {
+const NO_MESSAGES: ZernoChannel["messages"] = {}
+
+export function useMessagePages(channel: ZernoChannel | undefined) {
+  const heads = channel?.messages ?? NO_MESSAGES
   const [older, setOlder] = useState<Record<string, AutomergeUrl[]>>({})
 
   const urls = useMemo(() => {
-    const urls = Object.values(channel.messages)
+    const urls = Object.values(heads)
     for (const pages of Object.values(older)) urls.push(...pages)
     return urls
-  }, [channel.messages, older])
+  }, [heads, older])
   const pages = useMessageLists(urls)
 
   const view = useMemo(() => {
@@ -145,7 +151,7 @@ export function useMessagePages(channel: ZernoChannel) {
     let frontier = -Infinity
     let next: { author: string; url: AutomergeUrl } | undefined
 
-    for (const [author, head] of Object.entries(channel.messages)) {
+    for (const [author, head] of Object.entries(heads)) {
       let oldest: ZernoMessageList | undefined
       let isLoading = false
       let oldestClock = Infinity
@@ -185,7 +191,7 @@ export function useMessagePages(channel: ZernoChannel) {
       isEmptyFrontier: frontier === Infinity,
       next,
     }
-  }, [channel.messages, older, pages])
+  }, [heads, older, pages])
 
   const { next } = view
   const loadOlder = useCallback(() => {
@@ -211,6 +217,47 @@ export function useMessagePages(channel: ZernoChannel) {
   }
 }
 
+// MARK: useSendCopies
+
+/** Sends copies: power is over a whole list, not over one message in it */
+function useSendCopies() {
+  const { service, account: author } = useAppContext()
+  const profiles = useProfiles()
+
+  return useCallback(
+    async (args: {
+      channel: DocHandle<ZernoChannel>
+      from: AutomergeUrl /* ZernoChannel */
+      messages: ZernoMessage[]
+    }) => {
+      const { channel, from, messages } = args
+      for (const message of messages) {
+        const files: ZernoUnsentFile[] = []
+        for (const file of message.files ?? []) {
+          files.push(await service.files.copy(file))
+        }
+        // Not the name you gave them, only you see that one
+        const name = profiles.get(message.author)?.name
+        await service.messages.send({
+          channel,
+          author,
+          content: message.content.val,
+          files: await saveFiles(service, channel, files),
+          forwarded: {
+            author: message.author,
+            ...(name && { name }),
+            createdAt: message.createdAt,
+            channel: from,
+            message: message.id,
+            ...message.forwarded,
+          },
+        })
+      }
+    },
+    [service, author, profiles]
+  )
+}
+
 // MARK: useForwardMessages
 
 interface ForwardArgs {
@@ -220,10 +267,9 @@ interface ForwardArgs {
   comment: string
 }
 
-/** Sends copies: power is over a whole list, not over one message in it */
 export function useForwardMessages() {
   const { service, account: author } = useAppContext()
-  const profiles = useProfiles()
+  const sendCopies = useSendCopies()
 
   return useCallback(
     async ({ messages, from, to, comment }: ForwardArgs) => {
@@ -234,28 +280,7 @@ export function useForwardMessages() {
           if (comment) {
             await service.messages.send({ channel, author, content: comment })
           }
-          for (const message of messages) {
-            const files: ZernoUnsentFile[] = []
-            for (const file of message.files ?? []) {
-              files.push(await service.files.copy(file))
-            }
-            // Not the name you gave them, only you see that one
-            const name = profiles.get(message.author)?.name
-            await service.messages.send({
-              channel,
-              author,
-              content: message.content.val,
-              files: await saveFiles(service, channel, files),
-              forwarded: {
-                author: message.author,
-                ...(name && { name }),
-                createdAt: message.createdAt,
-                channel: from,
-                message: message.id,
-                ...message.forwarded,
-              },
-            })
-          }
+          await sendCopies({ channel, from, messages })
         }
       } catch (e) {
         const description = (e as Error).message
@@ -265,6 +290,73 @@ export function useForwardMessages() {
       const label = messages.length === 1 ? "Message" : "Messages"
       toast.success(`${label} forwarded`, { id: toastId })
     },
-    [service, author, profiles]
+    [service, author, sendCopies]
+  )
+}
+
+// MARK: useSaved
+
+interface SavedMessage {
+  id: string
+  list: AutomergeUrl /* ZernoMessageList */
+}
+
+/** The id of the first message, however many times it was forwarded */
+export function originalId({ id, forwarded }: ZernoMessage): string {
+  return forwarded?.message ?? id
+}
+
+/** What you saved, by {@link originalId} */
+export function useSavedMessages(): Map<string, SavedMessage> {
+  const [channel] = useDocument<ZernoChannel>(useSavedUrl(), {
+    suspense: false,
+  })
+  const { messages, pageOf, hasOlder, loadOlder } = useMessagePages(channel)
+
+  useEffect(() => {
+    if (hasOlder) loadOlder()
+  }, [hasOlder, loadOlder])
+
+  return useMemo(() => {
+    const saved = new Map<string, SavedMessage>()
+    for (const message of messages) {
+      if (!message.forwarded) continue
+      const list = pageOf.get(message.id)!
+      saved.set(originalId(message), { id: message.id, list })
+    }
+    return saved
+  }, [messages, pageOf])
+}
+
+export function useSaveMessages(from: AutomergeUrl /* ZernoChannel */) {
+  const { service, workspace } = useAppContext()
+  const openPath = useOpenPath()
+  const sendCopies = useSendCopies()
+  const saved = useSavedMessages()
+
+  return useCallback(
+    async (selected: ZernoMessage[]) => {
+      const messages = selected.filter((m) => !saved.has(originalId(m)))
+      if (messages.length === 0) {
+        toast.info("Already saved")
+        return
+      }
+      try {
+        const channel = await service.channels.saved(workspace)
+        await sendCopies({ channel, from, messages })
+        const label =
+          messages.length === 1 ? "Saved" : `${messages.length} messages saved`
+        toast.success(label, {
+          action: {
+            label: "Open",
+            onClick: () => openPath(`/channels/${channel.url}`),
+          },
+        })
+      } catch (e) {
+        const description = (e as Error).message
+        toast.error("Could not save", { description })
+      }
+    },
+    [service, workspace, sendCopies, from, openPath, saved]
   )
 }

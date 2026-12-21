@@ -4,6 +4,7 @@ import { SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Popover,
   PopoverContent,
@@ -12,19 +13,35 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { AccountName } from "@/components/account-name"
 import { AccountAvatar } from "@/components/account-avatar"
+import { ForwardedName } from "@/components/chat/forwarded-from"
 import { useMessagePages } from "@/hooks/messages"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/components/mention"
 import { useNames } from "@/hooks/accounts"
-import { messageText, type ZernoChannel } from "@/service"
+import {
+  isPhoto,
+  messageText,
+  type ZernoChannel,
+  type ZernoMessage,
+} from "@/service"
 import { formatTimestamp } from "@/utilities"
 
 const MAX_RESULTS = 50
+
+const KINDS = ["Links", "Photos", "Files"] as const
+type Kind = (typeof KINDS)[number]
+
+function hasKind({ content, files = [] }: ZernoMessage, kind: Kind): boolean {
+  if (kind === "Links") return /https?:\/\//.test(content.val)
+  if (kind === "Photos") return files.some(isPhoto)
+  return files.some((file) => !isPhoto(file))
+}
 
 /** Finds messages in the channel, picking one jumps to it via `?message=` */
 export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
+  const [kind, setKind] = useState<Kind>()
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
   const [, setSearchParams] = useSearchParams()
   const nameOf = useNames()
@@ -32,17 +49,18 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   const { messages, hasOlder, loadOlder } = useMessagePages(channel)
 
   const results = useMemo(() => {
-    if (!deferredQuery) return []
+    if (!deferredQuery && !kind) return []
     // ponytail: scans every message per keystroke, index if channels get big
     const results = []
     for (let i = messages.length - 1; i >= 0; i--) {
+      if (kind && !hasKind(messages[i], kind)) continue
       const text = labelMentions(messageText(messages[i]), nameOf)
       if (!text.toLowerCase().includes(deferredQuery)) continue
       results.push({ message: messages[i], text })
       if (results.length === MAX_RESULTS) break
     }
     return results
-  }, [messages, nameOf, deferredQuery])
+  }, [messages, nameOf, deferredQuery, kind])
 
   const pick = (id: string) => {
     setSearchParams((params) => {
@@ -81,7 +99,25 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
           autoComplete="off"
           className="border-none font-normal shadow-none focus-visible:ring-0"
         />
-        {deferredQuery && (
+        <ToggleGroup
+          type="single"
+          size="sm"
+          value={kind ?? ""}
+          onValueChange={(value) => setKind((value as Kind) || undefined)}
+          aria-label="Show only"
+          className="px-1 pb-1"
+        >
+          {KINDS.map((kind) => (
+            <ToggleGroupItem
+              key={kind}
+              value={kind}
+              className="font-normal text-muted-foreground"
+            >
+              {kind}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {(deferredQuery || kind) && (
           <ScrollArea className="max-h-80 border-t pt-1">
             {results.length === 0 ? (
               <p className="px-2 py-6 text-center text-sm font-normal text-muted-foreground">
@@ -103,6 +139,9 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
                         <span className="truncate font-medium">
                           <AccountName id={message.author} />
                         </span>
+                        {message.forwarded && (
+                          <ForwardedName forwarded={message.forwarded} />
+                        )}
                         <span className="shrink-0 text-muted-foreground">
                           {date ? `${date}, ${time}` : time}
                         </span>
@@ -133,6 +172,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
 }
 
 function Highlight({ text, query }: { text: string; query: string }) {
+  if (!query) return <EmojiText text={text} />
   const start = text.toLowerCase().indexOf(query)
   if (start < 0) return <EmojiText text={text} />
   const end = start + query.length

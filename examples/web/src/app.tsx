@@ -25,6 +25,7 @@ import {
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
+import { useSavedUrl } from "@/hooks/channels"
 import { MessageEditingProvider } from "@/hooks/message-editing"
 import { MessageSelectionProvider } from "@/hooks/message-selection"
 import type { ZernoChannel } from "@/service"
@@ -177,10 +178,13 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
   const { ref, hasRoom } = useHasRoom<HTMLDivElement>()
   const { view: notesView } = useNotesView()
   const pane = useChannelPane()
+  const isSaved = useSavedUrl() === url
   let channelView = pane.view
   if (!channelView && !notesView && hasRoom && pane.staysOpen) {
     channelView = { name: "channel" }
   }
+  // Nobody to add or to look at
+  if (isSaved) channelView = undefined
 
   return (
     <div
@@ -194,7 +198,11 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
           (notesView || channelView) && "@max-3xl/channel:invisible"
         )}
       >
-        <ChannelHeader channel={channel} isPaneOpen={!!channelView} />
+        <ChannelHeader
+          channel={channel}
+          isSaved={isSaved}
+          isPaneOpen={!!channelView}
+        />
         <AddChannelBar url={url} />
         {/* Keyed so the refs never carry one channel's state into another */}
         <MessageEditingProvider key={url} channelUrl={url}>
@@ -203,7 +211,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
               selectedChannelUrl={url}
               selectedChannel={channel}
             />
-            <SelectionBar>
+            <SelectionBar url={url}>
               <Suspense fallback={<ChannelInputSkeleton />}>
                 <ChannelInput selectedChannelUrl={url} />
               </Suspense>

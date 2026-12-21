@@ -18,10 +18,15 @@ import type { ZernoChannel } from "@/service"
 
 export interface ChannelHeaderProps {
   channel: ZernoChannel
+  isSaved: boolean
   isPaneOpen: boolean
 }
 
-export function ChannelHeader({ channel, isPaneOpen }: ChannelHeaderProps) {
+export function ChannelHeader({
+  channel,
+  isSaved,
+  isPaneOpen,
+}: ChannelHeaderProps) {
   const members = useGroupMembers(channel.group)
   const isOffline = useRelayOffline()
   const notes = useNotesView()
@@ -31,24 +36,36 @@ export function ChannelHeader({ channel, isPaneOpen }: ChannelHeaderProps) {
   let about = `${members.length} ${members.length === 1 ? "member" : "members"}`
   if (onlineCount > 0) about += `, ${onlineCount} online`
 
+  const title = (
+    <>
+      <ChannelIcon
+        icon={channel.icon}
+        className="size-5 shrink-0 text-muted-foreground"
+      />
+      <span className="truncate">
+        <EmojiText text={channel.name} />
+      </span>
+    </>
+  )
+
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 font-semibold md:px-6">
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center">
-        <Button
-          variant="ghost"
-          className="-ml-2 max-w-full min-w-0 shrink gap-1.5 px-2 text-base font-semibold"
-          aria-label={`#${channel.name}, channel details`}
-          onClick={() => pane.open({ name: "channel" })}
-        >
-          <ChannelIcon
-            icon={channel.icon}
-            className="size-5 shrink-0 text-muted-foreground"
-          />
-          <span className="truncate">
-            <EmojiText text={channel.name} />
-          </span>
-        </Button>
+        {isSaved ? (
+          <h1 className="flex min-w-0 items-center gap-1.5 text-base">
+            {title}
+          </h1>
+        ) : (
+          <Button
+            variant="ghost"
+            className="-ml-2 max-w-full min-w-0 shrink gap-1.5 px-2 text-base font-semibold"
+            aria-label={`#${channel.name}, channel details`}
+            onClick={() => pane.open({ name: "channel" })}
+          >
+            {title}
+          </Button>
+        )}
       </div>
       {isOffline && (
         <Tooltip>
@@ -66,26 +83,28 @@ export function ChannelHeader({ channel, isPaneOpen }: ChannelHeaderProps) {
           </TooltipContent>
         </Tooltip>
       )}
-      <Button
-        variant={isPaneOpen ? "secondary" : "ghost"}
-        size="sm"
-        aria-label={about}
-        aria-expanded={isPaneOpen}
-        data-tour="members"
-        className="shrink-0 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums"
-        onClick={() =>
-          isPaneOpen ? pane.close() : pane.open({ name: "channel" })
-        }
-      >
-        <UsersIcon />
-        {members.length}
-        {onlineCount > 0 && (
-          <>
-            <span className="ml-1 size-2 rounded-full bg-online" />
-            {onlineCount}
-          </>
-        )}
-      </Button>
+      {!isSaved && (
+        <Button
+          variant={isPaneOpen ? "secondary" : "ghost"}
+          size="sm"
+          aria-label={about}
+          aria-expanded={isPaneOpen}
+          data-tour="members"
+          className="shrink-0 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums"
+          onClick={() =>
+            isPaneOpen ? pane.close() : pane.open({ name: "channel" })
+          }
+        >
+          <UsersIcon />
+          {members.length}
+          {onlineCount > 0 && (
+            <>
+              <span className="ml-1 size-2 rounded-full bg-online" />
+              {onlineCount}
+            </>
+          )}
+        </Button>
+      )}
       <Button
         variant={notes.view ? "secondary" : "ghost"}
         size="icon-sm"

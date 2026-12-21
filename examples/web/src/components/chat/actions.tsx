@@ -1,4 +1,5 @@
 import {
+  BookmarkIcon,
   CircleCheckIcon,
   CopyIcon,
   ForwardIcon,
@@ -19,6 +20,8 @@ export interface MessageAction {
   onSelect: () => void
   variant?: "default" | "destructive"
   disabled?: boolean
+  /** Already done, picking it again takes it back */
+  isDone?: boolean
   isInMenuOnly?: boolean
 }
 
@@ -30,6 +33,9 @@ interface MessageActionsArgs {
   canCopy: boolean
   onReply: () => void
   onForward: () => void
+  /** Not in Saved itself */
+  onSave?: () => void
+  isSaved: boolean
   onCopy: () => void
   onCopyLink: () => void
   onSelect: () => void
@@ -46,6 +52,8 @@ export function getMessageActions({
   canCopy,
   onReply,
   onForward,
+  onSave,
+  isSaved,
   onCopy,
   onCopyLink,
   onSelect,
@@ -65,6 +73,14 @@ export function getMessageActions({
     icon: ForwardIcon,
     onSelect: onForward,
   })
+  if (onSave) {
+    actions.push({
+      label: isSaved ? "Remove from Saved" : "Save",
+      icon: BookmarkIcon,
+      onSelect: onSave,
+      isDone: isSaved,
+    })
+  }
   if (canCopy) {
     actions.push({
       label: "Copy",
@@ -104,6 +120,11 @@ export function getMessageActions({
   return actions
 }
 
+export function ActionIcon({ action }: { action: MessageAction }) {
+  const { icon: Icon, isDone } = action
+  return <Icon strokeWidth={1.5} className={cn(isDone && "fill-current")} />
+}
+
 const messageActionsClass =
   "pointer-events-none absolute top-0 left-full z-10 mt-0.5 ml-1 flex items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100 @max-[54rem]/list:-top-4 @max-[54rem]/list:left-2 @max-[54rem]/list:mt-0 @max-[54rem]/list:ml-0 @max-[54rem]/list:rounded-md @max-[54rem]/list:border @max-[54rem]/list:bg-popover @max-[54rem]/list:shadow-sm"
 
@@ -122,20 +143,20 @@ export function MessageActionButtons({
       onContextMenu={(e) => e.stopPropagation()}
     >
       {children}
-      {buttons.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
+      {buttons.map((action) => (
         <Button
-          key={label}
+          key={action.label}
           variant="ghost"
           size="icon-xs"
-          aria-label={label}
-          onClick={onSelect}
-          disabled={disabled}
+          aria-label={action.label}
+          onClick={action.onSelect}
+          disabled={action.disabled}
           className={cn(
             "text-muted-foreground",
-            variant === "destructive" && "hover:text-destructive"
+            action.variant === "destructive" && "hover:text-destructive"
           )}
         >
-          <Icon strokeWidth={1.5} />
+          <ActionIcon action={action} />
         </Button>
       ))}
     </div>
@@ -143,15 +164,15 @@ export function MessageActionButtons({
 }
 
 export function MessageActionMenuItems({ actions }: MessageActionsProps) {
-  return actions.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
+  return actions.map((action) => (
     <ContextMenuItem
-      key={label}
-      onSelect={onSelect}
-      variant={variant}
-      disabled={disabled}
+      key={action.label}
+      onSelect={action.onSelect}
+      variant={action.variant}
+      disabled={action.disabled}
     >
-      <Icon />
-      {label}
+      <ActionIcon action={action} />
+      {action.label}
     </ContextMenuItem>
   ))
 }

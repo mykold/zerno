@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Emoji } from "@/components/emoji"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "cn"
-import type { MessageAction } from "./actions"
+import { ActionIcon, type MessageAction } from "./actions"
 import { EmojiPopover } from "./emoji-popover"
 import { useQuickReactions } from "./reactions"
 
@@ -66,23 +66,23 @@ export function MessageSheet({
             </EmojiPopover>
           </div>
         )}
-        {actions.map(({ label, icon: Icon, onSelect, variant, disabled }) => (
+        {actions.map((action) => (
           <Button
-            key={label}
+            key={action.label}
             variant="ghost"
-            disabled={disabled}
+            disabled={action.disabled}
             onClick={() => {
               setOpen(false)
-              onSelect()
+              action.onSelect()
             }}
             className={cn(
               "h-11 justify-start gap-3 px-3 text-base [&_svg:not([class*='size-'])]:size-5",
-              variant === "destructive" &&
+              action.variant === "destructive" &&
                 "text-destructive hover:text-destructive"
             )}
           >
-            <Icon strokeWidth={1.5} />
-            {label}
+            <ActionIcon action={action} />
+            {action.label}
           </Button>
         ))}
       </SheetContent>

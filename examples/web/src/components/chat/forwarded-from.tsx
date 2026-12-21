@@ -73,9 +73,22 @@ function SourceChannel({ channel: url, message }: SourceChannelProps) {
   )
 }
 
+/** Next to who forwarded it */
+export function ForwardedName({ forwarded }: { forwarded: ZernoForwarded }) {
+  const name = useForwardedName(forwarded)
+  return (
+    <span className="truncate text-muted-foreground">
+      <ForwardIcon
+        aria-label="Forwarded from"
+        className="mr-1 inline size-3 align-[-0.15em]"
+      />
+      <EmojiText text={name} />
+    </span>
+  )
+}
+
 /** Your name for the author, or theirs, or the one that came along */
-// eslint-disable-next-line react-refresh/only-export-components
-export function useForwardedName({ author, name }: ZernoForwarded): string {
+function useForwardedName({ author, name }: ZernoForwarded): string {
   const contact = useContact(author)
   const profile = useProfile(author)
   return contact?.name ?? profile?.name ?? name ?? shortId(author)

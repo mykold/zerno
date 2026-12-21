@@ -33,7 +33,13 @@ import {
 } from "@/components/ui/dialog"
 
 import { useAppContext } from "@/app-context"
-import { useMessagePages } from "@/hooks/messages"
+import { useSavedUrl } from "@/hooks/channels"
+import {
+  originalId,
+  useMessagePages,
+  useSavedMessages,
+  useSaveMessages,
+} from "@/hooks/messages"
 import { useReactions } from "@/hooks/reactions"
 import { useNewMessageTitle } from "@/hooks/notifications"
 import {
@@ -230,6 +236,29 @@ export function ChannelMessageList({
     showReplyingTo(replyingTo)
     dropDeleted()
   }, [messagesById, messagesByIdRef, replyingTo, showReplyingTo, dropDeleted])
+
+  const isSavedChannel = useSavedUrl() === selectedChannelUrl
+  const saved = useSavedMessages()
+  const savedRef = useRef(saved)
+  useEffect(() => {
+    savedRef.current = saved
+  }, [saved])
+  const saveMessages = useSaveMessages(selectedChannelUrl)
+  const toggleSaved = useCallback(
+    async (message: ZernoMessage) => {
+      const copy = savedRef.current.get(originalId(message))
+      if (!copy) return await saveMessages([message])
+      try {
+        await service.messages.delete({ messageList: copy.list, id: copy.id })
+      } catch (e) {
+        const description = (e as Error).message
+        toast.error("Could not remove it from Saved", { description })
+        return
+      }
+      toast.success("Removed from Saved")
+    },
+    [service, saveMessages]
+  )
 
   const copyMessages = useCopyMessages()
   const copyMessage = useCallback(
@@ -565,6 +594,8 @@ export function ChannelMessageList({
             isSelecting={isSelecting}
             isSelected={ids.has(entry.message.id)}
             onForward={forwardMessage}
+            onSave={isSavedChannel ? undefined : toggleSaved}
+            isSaved={saved.has(originalId(entry.message))}
             onCopy={copyMessage}
             onCopyLink={copyLink}
             onSelect={selectMessage}

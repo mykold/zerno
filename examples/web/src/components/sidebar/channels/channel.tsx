@@ -39,6 +39,7 @@ export interface ChannelProps {
   isSelected: boolean
   onChannelSelect: () => void
   onChannelClose: () => void
+  isSaved?: boolean
 }
 
 // A channel can come from the network, so it is never waited for: the row
@@ -112,6 +113,7 @@ function LoadedChannel({
   url,
   channel,
   isSelected,
+  isSaved,
   onChannelSelect,
 }: LoadedChannelProps) {
   const { workspace } = useAppContext()
@@ -196,14 +198,16 @@ function LoadedChannel({
           )}
         />
       )}
-      <SidebarMenuAction
-        showOnHover
-        aria-label="Channel details"
-        className="transition-opacity hover:bg-transparent md:after:block"
-        onClick={openDetails}
-      >
-        <MoreHorizontalIcon />
-      </SidebarMenuAction>
+      {!isSaved && (
+        <SidebarMenuAction
+          showOnHover
+          aria-label="Channel details"
+          className="transition-opacity hover:bg-transparent md:after:block"
+          onClick={openDetails}
+        >
+          <MoreHorizontalIcon />
+        </SidebarMenuAction>
+      )}
     </>
   )
 }

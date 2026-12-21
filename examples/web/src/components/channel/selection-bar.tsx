@@ -1,13 +1,29 @@
-import { CopyIcon, ForwardIcon } from "lucide-react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { BookmarkIcon, CopyIcon, ForwardIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useSavedUrl } from "@/hooks/channels"
 import { useMessageSelection } from "@/hooks/message-selection"
+import { useSaveMessages } from "@/hooks/messages"
 import { cn } from "cn"
 
+export interface SelectionBarProps {
+  url: AutomergeUrl
+  children: React.ReactNode
+}
+
 /** Covers the composer, which keeps its height so the list stays in place */
-export function SelectionBar({ children }: { children: React.ReactNode }) {
-  const { ids, isSelecting, clear, copySelected, forwardSelected } =
-    useMessageSelection()
+export function SelectionBar({ url, children }: SelectionBarProps) {
+  const {
+    ids,
+    isSelecting,
+    clear,
+    copySelected,
+    forwardSelected,
+    takeSelected,
+  } = useMessageSelection()
+  const saveMessages = useSaveMessages(url)
+  const canSave = useSavedUrl() !== url
 
   return (
     <div className="grid shrink-0 grid-cols-1 *:col-start-1 *:row-start-1">
@@ -24,13 +40,23 @@ export function SelectionBar({ children }: { children: React.ReactNode }) {
             <Button variant="ghost" className="rounded-xl" onClick={clear}>
               Cancel
             </Button>
+            {canSave && (
+              <Button
+                variant="ghost"
+                className="rounded-xl"
+                onClick={() => saveMessages(takeSelected())}
+              >
+                <BookmarkIcon />
+                <span className="max-sm:sr-only">Save</span>
+              </Button>
+            )}
             <Button
               variant="ghost"
               className="rounded-xl"
               onClick={copySelected}
             >
               <CopyIcon />
-              Copy
+              <span className="max-sm:sr-only">Copy</span>
             </Button>
             <Button className="rounded-xl" onClick={forwardSelected}>
               <ForwardIcon />

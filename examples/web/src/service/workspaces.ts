@@ -31,6 +31,9 @@ export interface ZernoWorkspace {
   // Sorts the channels: moving one writes only its own key, so two devices can
   // move channels at the same time
   order?: Record<AutomergeUrl /* channel */, string>
+  // The channel for what you save, only you are in it. Also in `channels`, so
+  // one that another device made at the same time stays an ordinary channel
+  saved?: AutomergeUrl /* ZernoChannel */
   // Who can know where your devices signal that they are online
   audience?: Record<string /* GroupId */, string[] /* Account ids */>
 }
@@ -99,9 +102,9 @@ export class WorkspaceService {
     channelUrl: AutomergeUrl
     index: number
   }): Promise<void> {
-    const { channels, order = {} } = args.workspace.fullDoc()
+    const { channels, order = {}, saved } = args.workspace.fullDoc()
     const urls = orderedChannels(channels, order).filter(
-      (url) => url !== args.channelUrl
+      (url) => url !== args.channelUrl && url !== saved
     )
     urls.splice(args.index, 0, args.channelUrl)
 

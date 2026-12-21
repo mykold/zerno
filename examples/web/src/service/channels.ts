@@ -53,6 +53,7 @@ export interface ZernoInvite {
 
 export class ChannelService {
   private readonly zerno: Zerno
+  private creatingSaved?: Promise<DocHandle<ZernoChannel>>
 
   constructor(zerno: Zerno) {
     this.zerno = zerno
@@ -72,6 +73,7 @@ export class ChannelService {
   async create(args: {
     workspace: DocHandle<ZernoWorkspace>
     name: string
+    icon?: string
   }): Promise<DocHandle<ZernoChannel>> {
     const owner = args.workspace.fullDoc().account
     const account = await this.zerno.accounts.find(owner)
@@ -81,6 +83,7 @@ export class ChannelService {
 
     const channel = await this.zerno.documents.create<ZernoChannel>({
       name: args.name,
+      ...(args.icon && { icon: args.icon }),
       group,
       owner,
       messages: {},
@@ -95,6 +98,32 @@ export class ChannelService {
     })
 
     await args.workspace.change((d) => addChannel(d, channel.url))
+    return channel
+  }
+
+  /** The channel for what you save, created with the first message */
+  async saved(
+    workspace: DocHandle<ZernoWorkspace>
+  ): Promise<DocHandle<ZernoChannel>> {
+    const { saved, channels } = workspace.fullDoc()
+    if (saved && channels.includes(saved)) return await this.find(saved)
+
+    // Two saved at once go to the same one
+    this.creatingSaved ??= this.createSaved(workspace).finally(() => {
+      this.creatingSaved = undefined
+    })
+    return await this.creatingSaved
+  }
+
+  private async createSaved(workspace: DocHandle<ZernoWorkspace>) {
+    const channel = await this.create({
+      workspace,
+      name: "Saved",
+      icon: "bookmark",
+    })
+    await workspace.change((d) => {
+      d.saved = channel.url
+    })
     return channel
   }
 

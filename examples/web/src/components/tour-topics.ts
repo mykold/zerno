@@ -189,12 +189,12 @@ export const TOPICS: Topic[] = [
       },
       {
         title: "Messages",
-        text: "Hover a message, or hold it on a phone, to react, reply, copy, edit or delete it.",
+        text: "Hover a message, or hold it on a phone, to react, reply, forward, save, edit or delete it.",
       },
       {
         target: "search",
         title: "Search",
-        text: "Finds messages in this channel and jumps to them.",
+        text: "Finds messages, links, photos and files in this channel and jumps to them.",
       },
       {
         title: "Offline",

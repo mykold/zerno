@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/tooltip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
+import { useSavedUrl } from "@/hooks/channels"
 import { useChannelClock } from "@/hooks/messages"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useIsTouch } from "@/hooks/browser"
@@ -129,6 +130,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   })
   const typers = useTyping(channel, content.trim())
   const channelName = useDocSelector(channel, (d) => d.name)
+  const isSaved = useSavedUrl() === selectedChannelUrl
   const nameOf = useNames()
   const mentionPicker = useMentionPicker(
     channel,
@@ -266,6 +268,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   }
 
   let placeholder = `Message #${channelName}`
+  if (isSaved) placeholder = "Write to yourself"
   if (replyingTo) {
     placeholder = `Reply to ${nameOf(replyingTo.author)}`
   }

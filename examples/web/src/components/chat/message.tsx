@@ -274,6 +274,8 @@ interface MessageBubbleProps {
   isRunTail: boolean
   isSelecting: boolean
   onForward: () => void
+  onSave?: () => void
+  isSaved: boolean
   onCopy: () => void
   onCopyLink: () => void
   onSelect: () => void
@@ -292,6 +294,8 @@ function MessageBubble({
   isRunTail,
   isSelecting,
   onForward,
+  onSave,
+  isSaved,
   onCopy,
   onCopyLink,
   onSelect,
@@ -309,6 +313,8 @@ function MessageBubble({
     canCopy: !!message.content.val,
     onReply,
     onForward,
+    onSave,
+    isSaved,
     onCopy,
     onCopyLink,
     onSelect,
@@ -470,6 +476,8 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
   isSelecting: boolean
   isSelected: boolean
   onForward: (message: ZernoMessage) => void
+  onSave?: (message: ZernoMessage) => void
+  isSaved: boolean
   onCopy: (message: ZernoMessage) => void
   onCopyLink: (message: ZernoMessage) => void
   onSelect: (id: string, isRange: boolean) => void
@@ -501,6 +509,8 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   isSelecting,
   isSelected,
   onForward,
+  onSave,
+  isSaved,
   onCopy,
   onCopyLink,
   onSelect,
@@ -557,6 +567,8 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
               isSelecting={isSelecting}
               canWrite={canWrite}
               onForward={() => onForward(message)}
+              onSave={onSave && (() => onSave(message))}
+              isSaved={isSaved}
               onCopy={() => onCopy(message)}
               onCopyLink={() => onCopyLink(message)}
               onSelect={() => onSelect(message.id, false)}

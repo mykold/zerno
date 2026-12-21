@@ -17,6 +17,7 @@ import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { useChannelPane } from "@/hooks/navigation"
+import { useSavedUrl } from "@/hooks/channels"
 import { useChannelClock } from "@/hooks/messages"
 import type { ZernoChannel } from "@/service"
 
@@ -34,9 +35,24 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
   const members = useGroupMembers(channel.group)
   const canWrite = usePower(url)?.atLeast(Power.edit()) ?? false
   const pane = useChannelPane()
+  const isSaved = useSavedUrl() === url
 
   const name = <EmojiText text={channel.name} />
   const others = members.filter((member) => member.id !== account)
+
+  if (isSaved) {
+    return (
+      <Empty className="flex-1">
+        <EmptyHeader className="max-w-sm">
+          <EmptyTitle className="text-lg">Nothing saved</EmptyTitle>
+          <EmptyDescription className="text-sm">
+            Save a message in any channel, or write here. Only you see it, on
+            all your devices.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
 
   if (others.length === 0 && canWrite) {
     return (

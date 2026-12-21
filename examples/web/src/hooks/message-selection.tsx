@@ -36,6 +36,8 @@ interface MessageSelectionContextValue extends Selection {
   forwarding: ZernoMessage[]
   forward: (messages: ZernoMessage[]) => void
   forwardSelected: () => void
+  /** Ends the selection, returns its messages in the order of the chat */
+  takeSelected: () => ZernoMessage[]
 }
 
 const MessageSelectionContext =
@@ -96,7 +98,6 @@ export function MessageSelectionProvider({
     })
   }, [messagesByIdRef])
 
-  /** In the order of the chat */
   const takeSelected = useCallback(() => {
     const messages = [...messagesByIdRef.current.values()]
     clear()
@@ -135,6 +136,7 @@ export function MessageSelectionProvider({
       forwarding,
       forward,
       forwardSelected,
+      takeSelected,
     }),
     [
       selection,
@@ -146,6 +148,7 @@ export function MessageSelectionProvider({
       copySelected,
       forwarding,
       forwardSelected,
+      takeSelected,
     ]
   )
 
