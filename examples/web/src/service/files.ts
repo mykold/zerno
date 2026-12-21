@@ -182,6 +182,20 @@ export class FileService {
     })
   }
 
+  /** The same file to send to another channel, waits until it is here */
+  async copy(file: ZernoFile): Promise<ZernoUnsentFile> {
+    const chunks = await this.load(file)
+    const { name, type, photo } = file
+    return {
+      id: crypto.randomUUID(),
+      name,
+      type,
+      bytes: new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer()),
+      // An object of one document cannot be put into another
+      ...(photo && { photo: { ...photo } }),
+    }
+  }
+
   /** Its bytes stay in the encrypted history of the list */
   async delete(file: ZernoFile) {
     const list = await this.zerno.documents.find<ZernoFileList>(file.list)

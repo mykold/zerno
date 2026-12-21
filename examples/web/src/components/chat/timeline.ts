@@ -1,6 +1,6 @@
 import { formatDay } from "@/utilities"
 import type { ZernoMessage } from "@/service"
-import { mentions } from "@/components/mention"
+import { mentionsIn } from "@/components/mention"
 
 const RUN_PAUSE_MS = 2 * 60_000
 
@@ -77,8 +77,7 @@ export function buildTimelineEntries(
       bottomSpacing: endsRun ? "relaxed" : "compact",
       isRunTail:
         !next || endsRun || next.createdAt - message.createdAt > RUN_PAUSE_MS,
-      isMention:
-        message.author !== myId && mentions(message.content.val).includes(myId),
+      isMention: message.author !== myId && mentionsIn(message).includes(myId),
       isFirstUnread: message === firstUnread,
     }
 

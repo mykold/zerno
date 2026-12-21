@@ -1,4 +1,4 @@
-import { CopyIcon } from "lucide-react"
+import { CopyIcon, ForwardIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useMessageSelection } from "@/hooks/message-selection"
@@ -6,7 +6,8 @@ import { cn } from "cn"
 
 /** Covers the composer, which keeps its height so the list stays in place */
 export function SelectionBar({ children }: { children: React.ReactNode }) {
-  const { ids, isSelecting, clear, copySelected } = useMessageSelection()
+  const { ids, isSelecting, clear, copySelected, forwardSelected } =
+    useMessageSelection()
 
   return (
     <div className="grid shrink-0 grid-cols-1 *:col-start-1 *:row-start-1">
@@ -23,9 +24,17 @@ export function SelectionBar({ children }: { children: React.ReactNode }) {
             <Button variant="ghost" className="rounded-xl" onClick={clear}>
               Cancel
             </Button>
-            <Button className="rounded-xl" onClick={copySelected}>
+            <Button
+              variant="ghost"
+              className="rounded-xl"
+              onClick={copySelected}
+            >
               <CopyIcon />
               Copy
+            </Button>
+            <Button className="rounded-xl" onClick={forwardSelected}>
+              <ForwardIcon />
+              Forward
             </Button>
           </div>
         </div>

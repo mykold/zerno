@@ -52,6 +52,7 @@ import type { ZernoChannel, ZernoMessage } from "@/service"
 import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
 import { EmptyChannel } from "./empty-channel"
+import { ForwardDialog } from "./forward-dialog"
 
 const FIRST_ITEM_INDEX = 1_000_000
 const STICK_THRESHOLD = 32
@@ -207,8 +208,20 @@ export function ChannelMessageList({
     lastOwnMessageIdRef,
   } = useMessageEditing()
 
-  const { ids, isSelecting, anchor, toggle, selectRange, dropDeleted } =
-    useMessageSelection()
+  const {
+    ids,
+    isSelecting,
+    anchor,
+    toggle,
+    selectRange,
+    dropDeleted,
+    forwarding,
+    forward,
+  } = useMessageSelection()
+  const forwardMessage = useCallback(
+    (message: ZernoMessage) => forward([message]),
+    [forward]
+  )
 
   const replyingTo =
     replyToId === undefined ? undefined : (messagesById.get(replyToId) ?? null)
@@ -258,7 +271,8 @@ export function ChannelMessageList({
     }
   }
   const lastOwnMessageId =
-    entries.findLast((entry) => entry.isOwn)?.message.id ?? null
+    entries.findLast(({ isOwn, message }) => isOwn && !message.forwarded)
+      ?.message.id ?? null
   useEffect(() => {
     lastOwnMessageIdRef.current = lastOwnMessageId
   }, [lastOwnMessageId, lastOwnMessageIdRef])
@@ -550,6 +564,7 @@ export function ChannelMessageList({
             isJumpedTo={jumpedId === entry.message.id}
             isSelecting={isSelecting}
             isSelected={ids.has(entry.message.id)}
+            onForward={forwardMessage}
             onCopy={copyMessage}
             onCopyLink={copyLink}
             onSelect={selectMessage}
@@ -578,6 +593,11 @@ export function ChannelMessageList({
           )}
         </Button>
       )}
+      <ForwardDialog
+        from={selectedChannelUrl}
+        messages={forwarding}
+        onClose={() => forward([])}
+      />
       <Dialog
         open={deletingId !== null}
         onOpenChange={(open) => !open && setDeletingId(null)}

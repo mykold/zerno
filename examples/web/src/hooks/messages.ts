@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { toast } from "sonner"
 import {
   useDocSelector,
   useDocuments,
@@ -10,14 +11,16 @@ import {
 
 import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
-import { mentions } from "@/components/mention"
-import { useDeviceOwners } from "@/hooks/accounts"
+import { mentionsIn } from "@/components/mention"
+import { useDeviceOwners, useProfiles } from "@/hooks/accounts"
+import { saveFiles } from "@/lib/save-files"
 import {
   compareMessages,
   withAuthor,
   type ZernoChannel,
   type ZernoMessage,
   type ZernoMessageList,
+  type ZernoUnsentFile,
 } from "@/service"
 
 /** Message lists by the author keyhive knows, left out until it does */
@@ -118,9 +121,7 @@ export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
     return {
       count: unread.length,
       hasMore,
-      isMentioned: unread.some((message) =>
-        mentions(message.content.val).includes(myId)
-      ),
+      isMentioned: unread.some((message) => mentionsIn(message).includes(myId)),
     }
   }, [messages, messageLists, myId, readUntil])
 }
@@ -208,4 +209,62 @@ export function useMessagePages(channel: ZernoChannel) {
     hasOlder: view.hasOlder,
     loadOlder,
   }
+}
+
+// MARK: useForwardMessages
+
+interface ForwardArgs {
+  messages: ZernoMessage[]
+  from: AutomergeUrl /* ZernoChannel */
+  to: AutomergeUrl[] /* ZernoChannel */
+  comment: string
+}
+
+/** Sends copies: power is over a whole list, not over one message in it */
+export function useForwardMessages() {
+  const { service, account: author } = useAppContext()
+  const profiles = useProfiles()
+
+  return useCallback(
+    async ({ messages, from, to, comment }: ForwardArgs) => {
+      const toastId = toast.loading("Forwarding")
+      try {
+        for (const url of to) {
+          const channel = await service.channels.find(url)
+          if (comment) {
+            await service.messages.send({ channel, author, content: comment })
+          }
+          for (const message of messages) {
+            const files: ZernoUnsentFile[] = []
+            for (const file of message.files ?? []) {
+              files.push(await service.files.copy(file))
+            }
+            // Not the name you gave them, only you see that one
+            const name = profiles.get(message.author)?.name
+            await service.messages.send({
+              channel,
+              author,
+              content: message.content.val,
+              files: await saveFiles(service, channel, files),
+              forwarded: {
+                author: message.author,
+                ...(name && { name }),
+                createdAt: message.createdAt,
+                channel: from,
+                message: message.id,
+                ...message.forwarded,
+              },
+            })
+          }
+        }
+      } catch (e) {
+        const description = (e as Error).message
+        toast.error("Could not forward", { id: toastId, description })
+        return
+      }
+      const label = messages.length === 1 ? "Message" : "Messages"
+      toast.success(`${label} forwarded`, { id: toastId })
+    },
+    [service, author, profiles]
+  )
 }

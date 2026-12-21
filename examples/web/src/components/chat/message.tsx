@@ -47,6 +47,7 @@ import {
   MessageActionMenuItems,
 } from "./actions"
 import { Files } from "./files"
+import { ForwardedAuthor, ForwardedSource } from "./forwarded-from"
 import { MessageSheet } from "./message-sheet"
 import { QuickReactionItems, ReactionPicker, Reactions } from "./reactions"
 import type { Reaction } from "@/hooks/reactions"
@@ -272,6 +273,7 @@ interface MessageBubbleProps {
   isAuthorLead: boolean
   isRunTail: boolean
   isSelecting: boolean
+  onForward: () => void
   onCopy: () => void
   onCopyLink: () => void
   onSelect: () => void
@@ -289,6 +291,7 @@ function MessageBubble({
   isAuthorLead,
   isRunTail,
   isSelecting,
+  onForward,
   onCopy,
   onCopyLink,
   onSelect,
@@ -299,11 +302,13 @@ function MessageBubble({
 }: MessageBubbleProps) {
   const actions = getMessageActions({
     isOwn,
-    canEdit: canWrite,
+    // Someone else's words
+    canEdit: canWrite && !message.forwarded,
     canDelete,
     canReply: canWrite,
     canCopy: !!message.content.val,
     onReply,
+    onForward,
     onCopy,
     onCopyLink,
     onSelect,
@@ -332,7 +337,24 @@ function MessageBubble({
               {formatTimestamp(message.createdAt).time}
             </span>
           )}
-          <BubbleContent className="border-0 p-0">
+          <BubbleContent
+            className={cn(
+              "border-0 p-0",
+              // An outline sets it apart from the words of who forwarded it
+              message.forwarded && "ring-1 ring-border ring-inset"
+            )}
+          >
+            {message.forwarded && (
+              <div
+                className={cn(
+                  "px-2.5 pt-1.5",
+                  message.files && "pb-1.5",
+                  message.files && "w-0 min-w-full"
+                )}
+              >
+                <ForwardedAuthor forwarded={message.forwarded} />
+              </div>
+            )}
             {/* As wide as the files, so a long caption wraps under them */}
             {message.files && <Files files={message.files} />}
             {(message.content.val || message.editedAt) && (
@@ -349,6 +371,17 @@ function MessageBubble({
                     (edited)
                   </span>
                 )}
+              </div>
+            )}
+            {message.forwarded && (
+              <div
+                className={cn(
+                  "px-2.5 pb-1.5",
+                  message.files && "w-0 min-w-full",
+                  message.files && !message.content.val && "pt-1.5"
+                )}
+              >
+                <ForwardedSource forwarded={message.forwarded} />
               </div>
             )}
           </BubbleContent>
@@ -436,6 +469,7 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
   isJumpedTo: boolean
   isSelecting: boolean
   isSelected: boolean
+  onForward: (message: ZernoMessage) => void
   onCopy: (message: ZernoMessage) => void
   onCopyLink: (message: ZernoMessage) => void
   onSelect: (id: string, isRange: boolean) => void
@@ -466,6 +500,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   isJumpedTo,
   isSelecting,
   isSelected,
+  onForward,
   onCopy,
   onCopyLink,
   onSelect,
@@ -521,6 +556,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
               isRunTail={isRunTail}
               isSelecting={isSelecting}
               canWrite={canWrite}
+              onForward={() => onForward(message)}
               onCopy={() => onCopy(message)}
               onCopyLink={() => onCopyLink(message)}
               onSelect={() => onSelect(message.id, false)}

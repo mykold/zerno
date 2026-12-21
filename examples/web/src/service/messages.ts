@@ -22,6 +22,19 @@ export interface ZernoMessage {
   editedAt?: number
   replyTo?: string /* ZernoMessage.id, from any message list */
   files?: ZernoFile[]
+  forwarded?: ZernoForwarded
+}
+
+/**
+ * Where a copy of someone's message comes from. Nobody checks it, it is what
+ * the one who forwarded it says
+ */
+export interface ZernoForwarded {
+  author: string /* Account id */
+  name?: string /* The author's own, for those who do not know them */
+  createdAt: number
+  channel: AutomergeUrl /* ZernoChannel */
+  message: string /* ZernoMessage.id */
 }
 
 // Only the author writes their message list, so reactions to everyone's
@@ -192,7 +205,9 @@ export class MessageService {
     content: string
     replyTo?: string
     files?: ZernoFile[]
-    after: number
+    forwarded?: ZernoForwarded
+    /** The newest message it follows, by default of those on this device */
+    after?: number
   }): Promise<void> {
     return this.inTurn(args.channel, () => this.append(args))
   }
@@ -211,7 +226,8 @@ export class MessageService {
       })
     }
 
-    const clock = Math.max(args.after, messageList.fullDoc().clock) + 1
+    const after = args.after ?? this.newestClock(args.channel)
+    const clock = Math.max(after, messageList.fullDoc().clock) + 1
     await messageList.change((d) => {
       d.clock = clock
       d.messages.push({
@@ -222,8 +238,19 @@ export class MessageService {
         createdAt: Date.now(),
         ...(args.replyTo && { replyTo: args.replyTo }),
         ...(args.files?.length && { files: args.files }),
+        ...(args.forwarded && { forwarded: args.forwarded }),
       })
     })
+  }
+
+  private newestClock(channel: DocHandle<ZernoChannel>): number {
+    let newest = 0
+    for (const url of Object.values(channel.fullDoc().messages)) {
+      const state = this.zerno.repo.query<ZernoMessageList>(url).state()
+      if (state.status !== "ready") continue
+      newest = Math.max(newest, state.handle.fullDoc().clock)
+    }
+    return newest
   }
 
   /** Adds your `emoji` to the message, or takes it back from all your devices */

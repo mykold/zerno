@@ -1,6 +1,7 @@
 import {
   CircleCheckIcon,
   CopyIcon,
+  ForwardIcon,
   LinkIcon,
   PencilIcon,
   ReplyIcon,
@@ -28,6 +29,7 @@ interface MessageActionsArgs {
   canReply: boolean
   canCopy: boolean
   onReply: () => void
+  onForward: () => void
   onCopy: () => void
   onCopyLink: () => void
   onSelect: () => void
@@ -43,6 +45,7 @@ export function getMessageActions({
   canReply,
   canCopy,
   onReply,
+  onForward,
   onCopy,
   onCopyLink,
   onSelect,
@@ -57,6 +60,11 @@ export function getMessageActions({
       onSelect: onReply,
     })
   }
+  actions.push({
+    label: "Forward",
+    icon: ForwardIcon,
+    onSelect: onForward,
+  })
   if (canCopy) {
     actions.push({
       label: "Copy",

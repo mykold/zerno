@@ -32,6 +32,10 @@ interface MessageSelectionContextValue extends Selection {
   dropDeleted: () => void
   clear: () => void
   copySelected: () => void
+  /** The messages you are picking a channel for */
+  forwarding: ZernoMessage[]
+  forward: (messages: ZernoMessage[]) => void
+  forwardSelected: () => void
 }
 
 const MessageSelectionContext =
@@ -51,6 +55,7 @@ export function MessageSelectionProvider({
   const { messagesByIdRef } = useMessageEditing()
   const copyMessages = useCopyMessages()
   const [selection, setSelection] = useState(NOTHING)
+  const [forwarding, forward] = useState<ZernoMessage[]>([])
   const isSelecting = selection.ids.size > 0
 
   const clear = useCallback(() => setSelection(NOTHING), [])
@@ -91,11 +96,20 @@ export function MessageSelectionProvider({
     })
   }, [messagesByIdRef])
 
-  const copySelected = useCallback(() => {
+  /** In the order of the chat */
+  const takeSelected = useCallback(() => {
     const messages = [...messagesByIdRef.current.values()]
-    copyMessages(messages.filter((message) => selection.ids.has(message.id)))
     clear()
-  }, [messagesByIdRef, copyMessages, selection.ids, clear])
+    return messages.filter((message) => selection.ids.has(message.id))
+  }, [messagesByIdRef, selection.ids, clear])
+
+  const copySelected = useCallback(() => {
+    copyMessages(takeSelected())
+  }, [copyMessages, takeSelected])
+
+  const forwardSelected = useCallback(() => {
+    forward(takeSelected())
+  }, [takeSelected])
 
   // The event and not the keys, which differ between layouts and systems
   useEffect(() => {
@@ -118,6 +132,9 @@ export function MessageSelectionProvider({
       dropDeleted,
       clear,
       copySelected,
+      forwarding,
+      forward,
+      forwardSelected,
     }),
     [
       selection,
@@ -127,6 +144,8 @@ export function MessageSelectionProvider({
       dropDeleted,
       clear,
       copySelected,
+      forwarding,
+      forwardSelected,
     ]
   )
 
