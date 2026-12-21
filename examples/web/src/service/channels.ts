@@ -8,7 +8,7 @@ import type {
 } from "zerno-core"
 
 import type { ZernoNoteInfo } from "./notes.js"
-import type { ZernoWorkspace } from "./workspaces.js"
+import { addChannel, type ZernoWorkspace } from "./workspaces.js"
 import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
 export interface ZernoChannel {
@@ -93,7 +93,7 @@ export class ChannelService {
       power: Power.edit(),
     })
 
-    await args.workspace.change((d) => d.channels.push(channel.url))
+    await args.workspace.change((d) => addChannel(d, channel.url))
     return channel
   }
 
@@ -287,6 +287,6 @@ export class ChannelService {
     channel: AutomergeUrl
   ): Promise<void> {
     if (workspace.fullDoc().channels.includes(channel)) return
-    await workspace.change((d) => d.channels.push(channel))
+    await workspace.change((d) => addChannel(d, channel))
   }
 }

@@ -1,5 +1,6 @@
 import { Power, accountId, decodeContactCard } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
+import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ZernoDraft } from "./drafts.js"
@@ -27,6 +28,9 @@ export interface ZernoWorkspace {
   // from before 2026-12-16 was opened, which adds them
   profile?: AutomergeUrl /* ZernoProfile */
   privacy?: ZernoPrivacy
+  // Sorts the channels: moving one writes only its own key, so two devices can
+  // move channels at the same time
+  order?: Record<AutomergeUrl /* channel */, string>
   // Who can know where your devices signal that they are online
   audience?: Record<string /* GroupId */, string[] /* Account ids */>
 }
@@ -41,6 +45,33 @@ export interface ZernoDevice {
 export interface ZernoContact {
   name?: string
   note?: string
+}
+
+/**
+ * Your channels in your order, each one once. Those without a key were added
+ * before there was an order, they come last
+ */
+export function orderedChannels(
+  channels: AutomergeUrl[],
+  order: ZernoWorkspace["order"] = {}
+): AutomergeUrl[] {
+  return [...new Set(channels)].sort((a, b) => {
+    const [keyA, keyB] = [order[a], order[b]]
+    if (!keyA && !keyB) return 0
+    if (!keyA) return 1
+    if (!keyB) return -1
+    // Two devices can give the same key
+    if (keyA === keyB) return a < b ? -1 : 1
+    return keyA < keyB ? -1 : 1
+  })
+}
+
+/** Adds the channel above the others */
+export function addChannel(d: ZernoWorkspace, channel: AutomergeUrl): void {
+  const first = orderedChannels(d.channels, d.order).at(0)
+  d.channels.push(channel)
+  d.order ??= {}
+  d.order[channel] = generateKeyBetween(null, first && d.order[first])
 }
 
 export class WorkspaceService {
@@ -59,7 +90,38 @@ export class WorkspaceService {
     if (args.workspace.fullDoc().channels.some((c) => c === args.channel.url)) {
       throw new Error("Channel already opened in your workspace")
     }
-    await args.workspace.change((d) => d.channels.push(args.channel.url))
+    await args.workspace.change((d) => addChannel(d, args.channel.url))
+  }
+
+  /** Moves the channel to the place `index` of your list */
+  async moveChannel(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    channelUrl: AutomergeUrl
+    index: number
+  }): Promise<void> {
+    const { channels, order = {} } = args.workspace.fullDoc()
+    const urls = orderedChannels(channels, order).filter(
+      (url) => url !== args.channelUrl
+    )
+    urls.splice(args.index, 0, args.channelUrl)
+
+    const isFirst = args.index === 0
+    const isLast = args.index === urls.length - 1
+    const from = isFirst ? null : order[urls[args.index - 1]]
+    const to = isLast ? null : order[urls[args.index + 1]]
+
+    await args.workspace.change((d) => {
+      d.order ??= {}
+      const fits =
+        from !== undefined && to !== undefined && (!from || !to || from < to)
+      if (fits) {
+        d.order[args.channelUrl] = generateKeyBetween(from, to)
+        return
+      }
+      // A neighbour has no key yet, or both have the same one
+      const keys = generateNKeysBetween(null, null, urls.length)
+      for (const [i, url] of urls.entries()) d.order[url] = keys[i]
+    })
   }
 
   /** Empty fields are removed, and so is a contact left with none */
@@ -114,6 +176,7 @@ export class WorkspaceService {
     const workspace = await this.zerno.documents.create<ZernoWorkspace>({
       account: accountId(account),
       channels: [],
+      order: {},
       contacts: {},
       devices: {},
       lastRead: {},
@@ -243,10 +306,12 @@ export class WorkspaceService {
     workspace: DocHandle<ZernoWorkspace>
     channelId: AutomergeUrl
   }): Promise<void> {
-    // Remove the channel from the workspace
     await args.workspace.change((d) => {
-      const index = d.channels.indexOf(args.channelId)
-      if (index !== -1) d.channels.splice(index, 1)
+      // Two devices that added it at the same time left it here twice
+      for (let i = d.channels.length - 1; i >= 0; i--) {
+        if (d.channels[i] === args.channelId) d.channels.splice(i, 1)
+      }
+      delete d.order?.[args.channelId]
     })
   }
 }

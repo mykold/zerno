@@ -1,7 +1,6 @@
 import { useEffect } from "react"
 import { useLocation } from "react-router"
 import { Link2Icon, SettingsIcon, SquarePenIcon } from "lucide-react"
-import { useDocSelector } from "zerno-react"
 
 import {
   SidebarTrigger,
@@ -22,6 +21,7 @@ import { Channels } from "@/components/sidebar/channels"
 import { AccountName } from "@/components/account-name"
 import { OwnStatus } from "@/components/own-status"
 import { useProfile } from "@/hooks/accounts"
+import { useChannelUrls } from "@/hooks/channels"
 import { openSettings, useSelectedChannelUrl } from "@/hooks/navigation"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
@@ -71,9 +71,7 @@ function AppSidebarFooter() {
 // MARK: AppSidebar
 
 export function AppSidebar() {
-  const { workspace } = useAppContext()
-  const channels = useDocSelector(workspace, (d) => d.channels)
-
+  const channels = useChannelUrls()
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
@@ -128,8 +126,8 @@ export function AppSidebar() {
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
-          <nav aria-label="Channels">
-            <Channels urls={channels ?? []} />
+          <nav aria-label="Channels" data-tour="channels">
+            <Channels urls={channels} />
           </nav>
         </ScrollArea>
       </SidebarContent>

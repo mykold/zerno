@@ -158,6 +158,11 @@ export const TOPICS: Topic[] = [
     icon: HashIcon,
     steps: [
       {
+        target: "channels",
+        title: "Your order",
+        text: "Drag a channel to move it, on a phone hold it first. With the keyboard press Alt and an arrow key. The order is the same on all your devices, only you see it.",
+      },
+      {
         target: "members",
         title: "Members",
         text: "Opens the channel next to the chat: who is here and online, add people, rename or close it.",

@@ -31,10 +31,10 @@ import {
 } from "./settings.ts"
 import { deletePendingStorage } from "./delete-data.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
-import { AppContextProvider, useAppContext } from "@/app-context.tsx"
+import { AppContextProvider } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
 import { Service } from "./service"
-import { ZernoProvider, useDocSelector } from "zerno-react"
+import { ZernoProvider } from "zerno-react"
 import {
   AppWindowIcon,
   RotateCwIcon,
@@ -56,6 +56,7 @@ import { ErrorScreen } from "@/components/error-screen.tsx"
 import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { Tour } from "@/components/tour.tsx"
+import { useChannelUrls } from "@/hooks/channels"
 import { useCompact } from "@/hooks/database"
 import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import { OnlineProvider } from "@/hooks/presence"
@@ -185,15 +186,11 @@ function Background() {
 
 // Per channel, since on a phone the sidebar that loads them is often closed
 function MessageNotifications() {
-  const { workspace } = useAppContext()
-  const urls = useDocSelector(workspace, (d) => d.channels.join(" "))
+  const urls = useChannelUrls()
   const [play] = useSound("/notification.mp3", { interrupt: true })
-  return urls
-    .split(" ")
-    .filter(Boolean)
-    .map((url) => (
-      <ChannelNotifications key={url} url={url as AutomergeUrl} play={play} />
-    ))
+  return urls.map((url) => (
+    <ChannelNotifications key={url} url={url} play={play} />
+  ))
 }
 
 interface ChannelNotificationsProps {
