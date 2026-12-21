@@ -1,5 +1,11 @@
 import type { AutomergeUrl } from "zerno-core"
-import { useDocument, useDocumentProgress, usePower } from "zerno-react"
+import {
+  useDocHandle,
+  useDocSelector,
+  useDocument,
+  useDocumentProgress,
+  usePower,
+} from "zerno-react"
 import { useNavigate } from "react-router"
 
 import Layout from "@/components/layout"
@@ -35,6 +41,7 @@ import { Button } from "@/components/ui/button"
 import { useAppContext } from "@/app-context"
 import {
   MessageCircleIcon,
+  PlusIcon,
   ShieldOffIcon,
   XIcon,
   ShieldQuestionIcon,
@@ -138,6 +145,29 @@ function ChannelNoAccess({ url }: { url: AutomergeUrl }) {
   )
 }
 
+/** For a channel opened by its link that is not in the sidebar */
+function AddChannelBar({ url }: { url: AutomergeUrl }) {
+  const { service, workspace } = useAppContext()
+  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
+  const isMine = useDocSelector(workspace, (d) => d.channels.includes(url))
+  if (isMine) return null
+
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-b bg-muted/40 px-3 py-1.5 text-sm md:px-6">
+      <p className="min-w-0 flex-1 text-muted-foreground">
+        This channel is not in your list.
+      </p>
+      <Button
+        size="sm"
+        onClick={() => service.workspaces.openChannel({ workspace, channel })}
+      >
+        <PlusIcon />
+        Add to my channels
+      </Button>
+    </div>
+  )
+}
+
 interface ChannelPageProps {
   url: AutomergeUrl
   channel: ZernoChannel
@@ -166,6 +196,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
         )}
       >
         <ChannelHeader channel={channel} isPaneOpen={!!channelView} />
+        <AddChannelBar url={url} />
         {/* Keyed so the refs never carry one channel's state into another */}
         <MessageEditingProvider key={url} channelUrl={url}>
           <MessageSelectionProvider>

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { ArrowRightIcon, LinkIcon, Loader2Icon } from "lucide-react"
-import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { isValidAutomergeUrl } from "@automerge/automerge-repo"
 
 import {
   Popover,
@@ -11,6 +11,7 @@ import {
 import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { parseChannelLink } from "@/lib/channel-link"
 
 export interface OpenChannelPopoverProps {
   children: React.ReactNode
@@ -38,7 +39,12 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
 
     setIsOpening(true)
     try {
-      const channel = await service.channels.find(url.trim() as AutomergeUrl)
+      const text = url.trim()
+      const id = isValidAutomergeUrl(text)
+        ? text
+        : parseChannelLink(text)?.channel
+      if (!id) throw new Error("This is not a channel link")
+      const channel = await service.channels.find(id)
       await service.workspaces.openChannel({
         workspace,
         channel,
@@ -67,7 +73,7 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
           <div className="space-y-1">
             <h4 className="text-sm leading-none font-medium">Open channel</h4>
             <p className="text-xs text-muted-foreground">
-              Paste the URL that another user gave you here
+              Paste the link that another member gave you
             </p>
           </div>
           <form onSubmit={handleOpenChannel}>
@@ -75,8 +81,8 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
               <LinkIcon className="absolute left-2.5 h-4 w-4 text-muted-foreground/70" />
               <Input
                 id="url"
-                aria-label="Channel URL"
-                placeholder="automerge:2WN9h4..."
+                aria-label="Channel link"
+                placeholder={`${location.host}/channels/...`}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 className="h-9 pr-9 pl-9 text-sm focus-visible:ring-1"

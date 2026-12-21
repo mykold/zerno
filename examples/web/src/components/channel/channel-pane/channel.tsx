@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { CheckIcon, CopyIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
+import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import {
   Power,
@@ -18,6 +18,7 @@ import {
 import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
 import { useOnline, useTypers } from "@/hooks/presence"
 import { useRelayConnected } from "@/hooks/relay"
+import { channelLink } from "@/lib/channel-link"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -62,9 +63,9 @@ export function ChannelView({ url, setView }: ViewProps) {
 
   const copyUrl = async () => {
     try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(channelLink({ channel: url }))
     } catch (e) {
-      toast.error("Could not copy the URL", {
+      toast.error("Could not copy the link", {
         description: (e as Error).message,
       })
       return
@@ -124,12 +125,12 @@ export function ChannelView({ url, setView }: ViewProps) {
             </ListButton>
           )}
           <ListButton
-            icon={copied ? <CheckIcon /> : <CopyIcon />}
+            icon={copied ? <CheckIcon /> : <LinkIcon />}
             onClick={copyUrl}
             chevron={false}
           >
             <ItemTitle className="font-normal">
-              {copied ? "Copied" : "Copy URL"}
+              {copied ? "Copied" : "Copy link"}
             </ItemTitle>
           </ListButton>
           <ListButton
