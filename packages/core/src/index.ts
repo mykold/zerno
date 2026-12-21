@@ -25,7 +25,7 @@ export { toHex, fromHex, toBase64, fromBase64 } from "./bytes.js";
 
 export type { GroupMember } from "./groups.js";
 export type { DocMember } from "./power.js";
-export type { Account } from "./accounts.js";
+export type { Account, Creator } from "./accounts.js";
 export type { Invite } from "./invites.js";
 export type { Signal, SignalChannel } from "./signals.js";
 

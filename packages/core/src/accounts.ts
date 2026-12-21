@@ -10,10 +10,16 @@ import {
   Power,
 } from "@keyhive/keyhive/slim";
 import { fromBase64, toBase64, toHex } from "./bytes.js";
-import { toIdentifier } from "./power.js";
+import { documentId, toIdentifier } from "./power.js";
 
 /** A keyhive group whose admins are the devices of one person */
 export type Account = Group;
+
+export interface Creator {
+  /** `undefined` if none of the accounts asked about has the device */
+  account?: string;
+  device: string;
+}
 
 async function pipe(
   bytes: Uint8Array,
@@ -113,6 +119,63 @@ export class AccountService {
       }
       return devices;
     });
+  }
+
+  /** Every device the account has ever had, also the unlinked ones */
+  private async pastDevices(account: string): Promise<Set<string>> {
+    const devices = new Set<string>();
+    await this.local.queue.run(async () => {
+      const keyhive = this.local.keyhive();
+      const principal = await keyhive.getPrincipal(toIdentifier(account));
+      const membership = await keyhive.membershipOpsForAgent(principal);
+      for (const event of membership.values()) {
+        const signed = event.asSignedDelegation();
+        if (!signed?.delegation || !signed.subjectId) continue;
+        if (toHex(signed.subjectId.toBytes()) !== account) continue;
+        devices.add(toHex(signed.delegation.delegate.toBytes()));
+      }
+    });
+    return devices;
+  }
+
+  /**
+   * Which of `accounts` made the document. A document signs its first
+   * delegation itself, to the device that creates it, so nobody can make one
+   * in the name of someone else. Returns `undefined` while the document is
+   * unknown.
+   */
+  async creator(args: {
+    id: AutomergeUrl;
+    accounts: Iterable<string>;
+  }): Promise<Creator | undefined> {
+    const id = documentId(args.id);
+    const document = toHex(id.toBytes());
+    const members = await this.local.members(MemberedId.document(id));
+
+    const creators: string[] = [];
+    for (const member of members ?? []) {
+      const issuer = member.proof.delegation?.issuer;
+      if (!issuer || toHex(issuer.toBytes()) !== document) continue;
+      creators.push(toHex(member.who.toBytes()));
+    }
+    const [device] = creators;
+    if (!device) return undefined;
+
+    const accounts: string[] = [];
+    for (const id of args.accounts) {
+      const isKnown = await this.local.hasAgent(toIdentifier(id));
+      if (isKnown) accounts.push(id);
+    }
+    for (const account of accounts) {
+      const devices = await this.devices(await this.find(account));
+      const current = new Set(devices.map((id) => toHex(id.toBytes())));
+      if (creators.every((id) => current.has(id))) return { account, device };
+    }
+    for (const account of accounts) {
+      const past = await this.pastDevices(account);
+      if (creators.every((id) => past.has(id))) return { account, device };
+    }
+    return { device };
   }
 
   /**

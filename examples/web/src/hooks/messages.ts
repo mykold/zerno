@@ -3,6 +3,7 @@ import type { AutomergeUrl } from "@automerge/automerge-repo"
 import {
   useDocSelector,
   useDocuments,
+  useKeyhiveVersion,
   type DocHandle,
   type DocMap,
 } from "zerno-react"
@@ -10,20 +11,58 @@ import {
 import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
 import { mentions } from "@/components/mention"
+import { useDeviceOwners } from "@/hooks/accounts"
 import {
   compareMessages,
+  withAuthor,
   type ZernoChannel,
   type ZernoMessage,
   type ZernoMessageList,
 } from "@/service"
+
+/** Message lists by the author keyhive knows, left out until it does */
+function useMessageLists(urls: AutomergeUrl[]): DocMap<ZernoMessageList> {
+  const { service } = useAppContext()
+  const owners = useDeviceOwners()
+  const version = useKeyhiveVersion()
+  const [found, setFound] = useState(0)
+  const [lists] = useDocuments<ZernoMessageList>(urls, { suspense: false })
+
+  const byAuthor = useMemo(() => {
+    const byAuthor: DocMap<ZernoMessageList> = new Map()
+    for (const [url, list] of lists) {
+      const author = service.messages.author(url)
+      if (author) byAuthor.set(url, withAuthor(list, author))
+    }
+    return byAuthor
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [service, lists, found])
+
+  useEffect(() => {
+    const known = new Set(owners.values())
+    const check = async (url: AutomergeUrl, claimed: string) => {
+      const accounts = [claimed, ...known]
+      const author = await service.messages.findAuthor({ url, accounts })
+      return author !== byAuthor.get(url)?.author
+    }
+    const checks: Promise<boolean>[] = []
+    for (const [url, { author }] of lists) checks.push(check(url, author))
+    Promise.all(checks)
+      .then((isNew) => {
+        if (isNew.includes(true)) setFound((found) => found + 1)
+      })
+      .catch(console.error)
+  }, [service, lists, byAuthor, owners, version])
+
+  return byAuthor
+}
 
 /** The newest list of everyone who writes in a channel */
 export function useLatestLists(
   heads: ZernoChannel["messages"] | undefined
 ): DocMap<ZernoMessageList> {
   const urls = useMemo(() => Object.values(heads ?? {}), [heads])
-  const [lists] = useDocuments<ZernoMessageList>(urls, { suspense: false })
-  return lists
+  return useMessageLists(urls)
 }
 
 export function useMessages(messageLists: DocMap<ZernoMessageList>) {
@@ -96,7 +135,7 @@ export function useMessagePages(channel: ZernoChannel) {
     for (const pages of Object.values(older)) urls.push(...pages)
     return urls
   }, [channel.messages, older])
-  const [pages] = useDocuments<ZernoMessageList>(urls, { suspense: false })
+  const pages = useMessageLists(urls)
 
   const view = useMemo(() => {
     const messages: ZernoMessage[] = []

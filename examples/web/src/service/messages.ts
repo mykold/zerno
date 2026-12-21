@@ -1,6 +1,6 @@
 import { ImmutableString } from "@automerge/automerge"
 import { Power, toHex } from "zerno-core"
-import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
+import type { AutomergeUrl, Creator, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import { isPhoto, type FileService, type ZernoFile } from "./files.js"
@@ -9,12 +9,14 @@ import { isPhoto, type FileService, type ZernoFile } from "./files.js"
 // square of their number; a page of 300 opens about as fast as one of 100
 export const PAGE_SIZE = 300
 
+const ACCOUNT_ID = /^[0-9a-f]{64}$/
+
 export interface ZernoMessage {
   id: string
   content: ImmutableString
-  // We store the author explicitly here because `findMessages` merges
-  // all message lists into a single array.
-  author: string /* Inherited from ZernoMessageList */
+  // Any client can write any author here and in the list, so what is shown
+  // comes from `withAuthor`
+  author: string /* Account id */
   clock: number
   createdAt: number
   editedAt?: number
@@ -44,6 +46,19 @@ export function compareMessages(a: ZernoMessage, b: ZernoMessage): number {
   )
 }
 
+/** The list with its real author, whoever it says it is from */
+export function withAuthor(
+  list: ZernoMessageList,
+  author: string
+): ZernoMessageList {
+  const isTrue =
+    list.author === author &&
+    list.messages.every((message) => message.author === author)
+  if (isTrue) return list
+  const messages = list.messages.map((message) => ({ ...message, author }))
+  return { ...list, author, messages }
+}
+
 /** The message as one line of text, also when it has only files */
 export function messageText(message: ZernoMessage): string {
   if (message.content.val) return message.content.val
@@ -59,6 +74,10 @@ export class MessageService {
   private readonly zerno: Zerno
   private readonly files: FileService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
+  private readonly creators = new Map<
+    AutomergeUrl /* ZernoMessageList */,
+    Creator
+  >()
 
   constructor(zerno: Zerno, files: FileService) {
     this.zerno = zerno
@@ -80,6 +99,27 @@ export class MessageService {
       result.catch(() => {})
     )
     return result
+  }
+
+  /** Who wrote the list, once {@link findAuthor} has found out */
+  author(url: AutomergeUrl): string | undefined {
+    const creator = this.creators.get(url)
+    return creator?.account ?? creator?.device
+  }
+
+  /** An account, or a device if it is of none of `accounts` */
+  async findAuthor(args: {
+    url: AutomergeUrl
+    /** Who it can be: the one the list names and everyone you know */
+    accounts: string[]
+  }): Promise<string | undefined> {
+    if (this.creators.get(args.url)?.account) return this.author(args.url)
+    const creator = await this.zerno.accounts.creator({
+      id: args.url,
+      accounts: args.accounts.filter((id) => ACCOUNT_ID.test(id)),
+    })
+    if (creator) this.creators.set(args.url, creator)
+    return this.author(args.url)
   }
 
   /** This device's newest message list in `channel`, created on first use */
@@ -141,6 +181,7 @@ export class MessageService {
     })
 
     const device = this.zerno.identity.id("string")
+    this.creators.set(messageList.url, { account: initial.author, device })
     await channel.change((d) => (d.messages[device] = messageList.url))
     return messageList
   }
