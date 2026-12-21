@@ -495,7 +495,7 @@ export function ChannelMessageList({
             onReact={toggleReaction}
             onJumpTo={jumpTo}
             isFresh={Date.now() - entry.message.createdAt < 1000}
-            isEditing={editingId === entry.message.id}
+            isEditing={canWrite && editingId === entry.message.id}
             isJumpedTo={jumpedId === entry.message.id}
             isSelecting={isSelecting}
             isSelected={ids.has(entry.message.id)}

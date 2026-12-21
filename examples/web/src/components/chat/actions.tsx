@@ -22,6 +22,7 @@ export interface MessageAction {
 
 interface MessageActionsArgs {
   isOwn: boolean
+  canEdit: boolean
   canDelete: boolean
   canReply: boolean
   canCopy: boolean
@@ -35,6 +36,7 @@ interface MessageActionsArgs {
 // eslint-disable-next-line react-refresh/only-export-components
 export function getMessageActions({
   isOwn,
+  canEdit,
   canDelete,
   canReply,
   canCopy,
@@ -65,21 +67,21 @@ export function getMessageActions({
     onSelect,
     isInMenuOnly: true,
   })
+  if (isOwn && canEdit) {
+    actions.push({
+      label: "Edit",
+      icon: PencilIcon,
+      onSelect: onEdit,
+    })
+  }
   if (isOwn) {
-    actions.push(
-      {
-        label: "Edit",
-        icon: PencilIcon,
-        onSelect: onEdit,
-      },
-      {
-        label: "Delete",
-        icon: Trash2Icon,
-        onSelect: onDelete,
-        variant: "destructive",
-        disabled: !canDelete,
-      }
-    )
+    actions.push({
+      label: "Delete",
+      icon: Trash2Icon,
+      onSelect: onDelete,
+      variant: "destructive",
+      disabled: !canDelete,
+    })
   }
   return actions
 }

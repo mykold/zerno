@@ -297,6 +297,7 @@ function MessageBubble({
 }: MessageBubbleProps) {
   const actions = getMessageActions({
     isOwn,
+    canEdit: canWrite,
     canDelete,
     canReply: canWrite,
     canCopy: !!message.content.val,
