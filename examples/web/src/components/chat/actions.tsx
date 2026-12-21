@@ -69,7 +69,6 @@ export function getMessageActions({
       label: "Copy link",
       icon: LinkIcon,
       onSelect: onCopyLink,
-      isInMenuOnly: true,
     },
     {
       label: "Select",
