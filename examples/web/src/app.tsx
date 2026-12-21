@@ -19,6 +19,7 @@ import {
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
+import { useNotificationClicks } from "@/hooks/notifications"
 import { MessageEditingProvider } from "@/hooks/message-editing"
 import { MessageSelectionProvider } from "@/hooks/message-selection"
 import type { ZernoChannel } from "@/service"
@@ -196,6 +197,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
 }
 
 export function App() {
+  useNotificationClicks()
   const selectedChannelUrl = useSelectedChannelUrl()
   const [selectedChannel] = useDocument<ZernoChannel>(selectedChannelUrl, {
     suspense: false,

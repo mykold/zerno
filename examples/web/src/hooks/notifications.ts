@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
-import useSound from "use-sound"
 import { useDocSelector, useDocument, useZerno } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
@@ -13,6 +13,34 @@ import { settings } from "@/settings"
 
 /** iOS Safari has no Notification outside an installed app */
 export const canNotify = "Notification" in window
+
+function isAway() {
+  return document.hidden || !document.hasFocus()
+}
+
+/** `silent`, because the app plays its own sound */
+async function notify(title: string, options: NotificationOptions = {}) {
+  options = { silent: true, ...options }
+  // Chrome on Android shows them only through the service worker, which also
+  // handles the click. A development build has none
+  const registration = await navigator.serviceWorker?.getRegistration()
+  if (registration?.active) await registration.showNotification(title, options)
+  else new Notification(title, options)
+}
+
+/** Opens what a clicked notification is about, sent by sw.js */
+export function useNotificationClicks() {
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const onMessage = ({ data }: MessageEvent) => {
+      if (data?.type === "open") navigate(data.path)
+    }
+    navigator.serviceWorker?.addEventListener("message", onMessage)
+    return () =>
+      navigator.serviceWorker?.removeEventListener("message", onMessage)
+  }, [navigate])
+}
 
 // MARK: New messages
 
@@ -42,26 +70,12 @@ function useNewMessage(
   }, [messages, myId, onNewMessage])
 }
 
-export function useNewMessageSound(
-  messages: ZernoMessage[],
-  myId: string,
-  src: string
-) {
-  const [play] = useSound(src, { interrupt: true })
-
-  useNewMessage(messages, myId, () => {
-    if (!document.hidden && document.hasFocus()) return
-    if (!settings.sound) return
-    play()
-  })
-}
-
 export function useNewMessageTitle(messages: ZernoMessage[], myId: string) {
   const unreadsRef = useRef(0)
   const baseTitleRef = useRef(document.title)
 
   useNewMessage(messages, myId, () => {
-    if (!document.hidden && document.hasFocus()) return
+    if (!isAway()) return
 
     unreadsRef.current += 1
     document.title = `(${unreadsRef.current}) ${baseTitleRef.current}`
@@ -90,30 +104,28 @@ export function useNewMessageTitle(messages: ZernoMessage[], myId: string) {
   }, [])
 }
 
-/** A system notification for a message from someone else while the tab is hidden */
-export function useMessageNotifications(url: AutomergeUrl) {
+/** Tells about a message from someone else while the app is not in focus */
+export function useMessageNotifications(url: AutomergeUrl, play: () => void) {
   const { account: myId } = useAppContext()
   const nameOf = useNames()
   const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
   const messages = useMessages(useLatestLists(channel?.messages))
 
-  const notify = useCallback(
+  const onNewMessage = useCallback(
     (message: ZernoMessage) => {
-      if (!document.hidden || Notification.permission !== "granted") return
-      const notification = new Notification(`#${channel?.name}`, {
+      if (!isAway()) return
+      if (settings.sound) play()
+      if (!settings.notifications || !canNotify) return
+      if (Notification.permission !== "granted") return
+      notify(`#${channel?.name}`, {
         body: `${nameOf(message.author)}: ${labelMentions(messageText(message), nameOf)}`,
         tag: url,
-      })
-      notification.onclick = () => {
-        window.focus()
-        history.pushState(null, "", `/channels/${url}`)
-        dispatchEvent(new PopStateEvent("popstate"))
-        notification.close()
-      }
+        data: { path: `/channels/${url}` },
+      }).catch(console.error)
     },
-    [channel?.name, nameOf, url]
+    [channel?.name, nameOf, url, play]
   )
-  useNewMessage(messages, myId, notify)
+  useNewMessage(messages, myId, onNewMessage)
 }
 
 // MARK: New members
@@ -176,7 +188,7 @@ export function useJoinNotifications() {
 
 function notifyJoined(text: string) {
   if (document.hidden && canNotify && Notification.permission === "granted") {
-    new Notification(text)
+    notify(text, { silent: !settings.sound }).catch(console.error)
     return
   }
   toast.success(text)

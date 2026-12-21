@@ -80,6 +80,23 @@ sw.addEventListener("activate", (event) => {
   event.waitUntil(activate())
 })
 
+/** @param {Notification} notification */
+async function openNotification(notification) {
+  const path = notification.data?.path ?? "/"
+  const [client] = await sw.clients.matchAll({ type: "window" })
+  if (!client) {
+    await sw.clients.openWindow(path)
+    return
+  }
+  await client.focus()
+  client.postMessage({ type: "open", path })
+}
+
+sw.addEventListener("notificationclick", (event) => {
+  event.notification.close()
+  event.waitUntil(openNotification(event.notification))
+})
+
 sw.addEventListener("fetch", (event) => {
   const request = event.request
   const url = new URL(request.url)

@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { createRoot } from "react-dom/client"
+import useSound from "use-sound"
 
 import "./forget-v2.ts" // TODO(v2)
 import "@automerge/subduction"
@@ -59,7 +60,6 @@ import { useSettleInvites } from "@/hooks/links"
 import { OnlineProvider } from "@/hooks/presence"
 import { ProfilesProvider, useShareProfile } from "@/hooks/accounts"
 import {
-  canNotify,
   useJoinNotifications,
   useMessageNotifications,
 } from "@/hooks/notifications"
@@ -122,9 +122,9 @@ export function AppProvider({
   storageKey,
 }: AppProviderProps) {
   useInstallToast()
-  const hasNotifications = useSyncExternalStore(
+  const isNotified = useSyncExternalStore(
     onSettingsChange,
-    () => settings.notifications
+    () => settings.sound || settings.notifications
   )
 
   const [workspaceUrl, setWorkspaceUrl] = useState(
@@ -165,7 +165,7 @@ export function AppProvider({
           <Background />
           <AccountDefaults hasSkipped={hasSkipped} />
           <Tour />
-          {hasNotifications && canNotify && <MessageNotifications />}
+          {isNotified && <MessageNotifications />}
         </OnlineProvider>
       </ProfilesProvider>
     </AppContextProvider>
@@ -184,14 +184,22 @@ function Background() {
 function MessageNotifications() {
   const { workspace } = useAppContext()
   const urls = useDocSelector(workspace, (d) => d.channels.join(" "))
+  const [play] = useSound("/notification.mp3", { interrupt: true })
   return urls
     .split(" ")
     .filter(Boolean)
-    .map((url) => <ChannelNotifications key={url} url={url as AutomergeUrl} />)
+    .map((url) => (
+      <ChannelNotifications key={url} url={url as AutomergeUrl} play={play} />
+    ))
 }
 
-function ChannelNotifications({ url }: { url: AutomergeUrl }) {
-  useMessageNotifications(url)
+interface ChannelNotificationsProps {
+  url: AutomergeUrl
+  play: () => void
+}
+
+function ChannelNotifications({ url, play }: ChannelNotificationsProps) {
+  useMessageNotifications(url, play)
   return null
 }
 

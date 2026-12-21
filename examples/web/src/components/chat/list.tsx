@@ -31,7 +31,7 @@ import {
 import { useAppContext } from "@/app-context"
 import { useMessagePages } from "@/hooks/messages"
 import { useReactions } from "@/hooks/reactions"
-import { useNewMessageSound, useNewMessageTitle } from "@/hooks/notifications"
+import { useNewMessageTitle } from "@/hooks/notifications"
 import {
   useCopyMessages,
   useDragSelection,
@@ -48,7 +48,6 @@ import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
 import { EmptyChannel } from "./empty-channel"
 
-const NEW_MESSAGE_SOUND_PATH = "/notification.mp3"
 const FIRST_ITEM_INDEX = 1_000_000
 const STICK_THRESHOLD = 32
 const MARK_READ_MS = 10_000
@@ -169,8 +168,6 @@ export function ChannelMessageList({
     [service, channel, myId, messagesByIdRef]
   )
 
-  // TODO: Make this configurable
-  useNewMessageSound(messages, myId, NEW_MESSAGE_SOUND_PATH)
   useNewMessageTitle(messages, myId)
 
   const entries = useMemo(
