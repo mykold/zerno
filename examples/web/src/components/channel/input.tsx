@@ -6,7 +6,6 @@ import {
   SmileIcon,
   XIcon,
 } from "lucide-react"
-import { flushSync } from "react-dom"
 import { useNavigate, useSearchParams } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
@@ -37,7 +36,9 @@ import { useDroppedFiles, useUnsentFiles } from "@/hooks/files"
 import { useNames } from "@/hooks/accounts"
 import { AccountName } from "@/components/account-name"
 import { UnsentFiles } from "@/components/channel/unsent-files"
+import { useEmojiCodePicker } from "@/components/channel/emoji-code-picker"
 import { useMentionPicker } from "@/components/channel/mention-picker"
+import { setText } from "@/components/channel/suggestion-picker"
 import { MentionLabels } from "@/components/mention"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
@@ -136,6 +137,8 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     composerRef
   )
 
+  const emojiPicker = useEmojiCodePicker(content, setContent, composerRef)
+
   const canWrite = !!myPower?.atLeast(Power.edit())
   const unsent = useUnsentFiles(selectedChannelUrl)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -198,19 +201,35 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const insertEmoji = (emoji: string) => {
     const textarea = composerRef.current!
     const start = textarea.selectionStart
-    const next = start + emoji.length
-    // Synchronous, or React writes the value later and the caret jumps to
-    // the end
-    flushSync(() =>
-      setContent(
-        content.slice(0, start) + emoji + content.slice(textarea.selectionEnd)
-      )
+    setText(
+      composerRef,
+      setContent,
+      content.slice(0, start) + emoji + content.slice(textarea.selectionEnd),
+      start + emoji.length
     )
-    textarea.setSelectionRange(next, next)
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const { value, selectionStart: caret } = e.target
+    setContent(value)
+    // Typed, not deleted back to it
+    if (value.length > content.length) {
+      const before = emojiPicker.complete(value.slice(0, caret))
+      if (before !== undefined) {
+        setText(
+          composerRef,
+          setContent,
+          before + value.slice(caret),
+          before.length
+        )
+      }
+    }
+    mentionPicker.trackCaret(e)
+    emojiPicker.trackCaret(e)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (mentionPicker.onKeyDown(e)) return
+    if (mentionPicker.onKeyDown(e) || emojiPicker.onKeyDown(e)) return
 
     if (e.key === "Escape" && replyToId !== undefined) {
       e.preventDefault()
@@ -286,7 +305,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
       </div>
       <form id={formId} onSubmit={handleSendMessage} className="relative">
         <div className="absolute inset-x-0 bottom-full mb-1">
-          {mentionPicker.list}
+          {mentionPicker.list || emojiPicker.list}
         </div>
         <div className="rounded-2xl border bg-muted/40 transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
           {replyingTo !== undefined && (
@@ -367,11 +386,11 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
             <Textarea
               ref={composerRef}
               value={content}
-              onChange={(e) => {
-                setContent(e.target.value)
+              onChange={handleChange}
+              onSelect={(e) => {
                 mentionPicker.trackCaret(e)
+                emojiPicker.trackCaret(e)
               }}
-              onSelect={mentionPicker.trackCaret}
               onKeyDown={handleKeyDown}
               rows={1}
               aria-label="Message"

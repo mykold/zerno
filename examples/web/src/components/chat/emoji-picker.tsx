@@ -17,7 +17,11 @@ import {
 import { Emoji } from "@/components/emoji"
 import { Input } from "@/components/ui/input"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
-import { EMOJI_GROUPS } from "@/lib/emoji-data"
+import {
+  EMOJI_BY_CHARACTER,
+  EMOJI_GROUPS,
+  type EmojiInfo,
+} from "@/lib/emoji-data"
 import { useRecentEmoji } from "@/hooks/reactions"
 import { cn } from "cn"
 
@@ -36,24 +40,7 @@ const ICONS: Record<string, LucideIcon> = {
   Flags: FlagIcon,
 }
 
-interface Emoji {
-  emoji: string
-  name: string
-}
-
-const GROUPS = EMOJI_GROUPS.map(({ name, emoji }) => ({
-  name,
-  emoji: emoji.split("\n").map((line): Emoji => {
-    const space = line.indexOf(" ")
-    return { emoji: line.slice(0, space), name: line.slice(space + 1) }
-  }),
-}))
-
-const BY_EMOJI = new Map(
-  GROUPS.flatMap((group) => group.emoji).map((e) => [e.emoji, e])
-)
-
-function rowsOf(emoji: Emoji[]): Emoji[][] {
+function rowsOf(emoji: EmojiInfo[]): EmojiInfo[][] {
   const rows = []
   for (let i = 0; i < emoji.length; i += COLUMNS) {
     rows.push(emoji.slice(i, i + COLUMNS))
@@ -73,20 +60,23 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
   const [recentEmoji, rememberRecentEmoji] = useRecentEmoji()
   // Read once, so the picker does not shift under the pointer
   const [recent] = useState(() =>
-    recentEmoji.flatMap((emoji) => BY_EMOJI.get(emoji) ?? [])
+    recentEmoji.flatMap((emoji) => EMOJI_BY_CHARACTER.get(emoji) ?? [])
   )
   const virtuoso = useRef<GroupedVirtuosoHandle>(null)
   const [activeGroup, setActiveGroup] = useState(0)
 
   const { names, groupCounts, groupStarts, rows } = useMemo(() => {
     const words = deferredQuery.toLowerCase().split(/\s+/).filter(Boolean)
-    const groups = [{ name: "Recent", emoji: recent }, ...GROUPS]
+    const groups = [{ name: "Recent", emoji: recent }, ...EMOJI_GROUPS]
       .filter((group) => words.length === 0 || group.name !== "Recent")
       .map((group) => ({
         name: group.name,
         rows: rowsOf(
           group.emoji.filter((e) =>
-            words.every((word) => e.name.includes(word))
+            words.every(
+              (word) =>
+                e.name.includes(word) || e.codes.some((c) => c.includes(word))
+            )
           )
         ),
       }))
