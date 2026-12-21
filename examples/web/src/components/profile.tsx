@@ -1,12 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import {
-  CheckIcon,
-  CopyIcon,
-  HashIcon,
-  KeyRoundIcon,
-  PencilIcon,
-} from "lucide-react"
+import { CheckIcon, CopyIcon, KeyRoundIcon, PencilIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { useDocSelector, useDocuments, useGroupMembers } from "zerno-react"
@@ -26,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountStatus } from "@/components/account-status"
@@ -347,7 +342,10 @@ function MutualChannel({
           to={`/channels/${url}`}
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
         >
-          <HashIcon className="size-4 shrink-0 text-muted-foreground" />
+          <ChannelIcon
+            icon={channel.icon}
+            className="size-4 shrink-0 text-muted-foreground"
+          />
           <span className="min-w-0 flex-1 truncate">
             <EmojiText text={channel.name} />
           </span>

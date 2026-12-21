@@ -25,6 +25,7 @@ import { useTypers } from "@/hooks/presence"
 import { useAppContext } from "@/app-context"
 import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
+import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -139,10 +140,17 @@ function LoadedChannel({
         onClick={onChannelSelect}
         tooltip={channel.name}
       >
-        <HashIcon className="group-data-[collapsible=icon]:hidden" />
-        <span className="hidden size-4 shrink-0 items-center justify-center font-semibold group-data-[collapsible=icon]:flex">
-          <EmojiText text={initialOf(channel.name)} />
-        </span>
+        <ChannelIcon
+          icon={channel.icon}
+          className={cn(
+            !channel.icon && "group-data-[collapsible=icon]:hidden"
+          )}
+        />
+        {!channel.icon && (
+          <span className="hidden size-4 shrink-0 items-center justify-center font-semibold group-data-[collapsible=icon]:flex">
+            <EmojiText text={initialOf(channel.name)} />
+          </span>
+        )}
         <span className={cn("truncate", hasUnread && "font-semibold")}>
           <EmojiText text={channel.name} />
         </span>

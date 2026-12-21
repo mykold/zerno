@@ -1,6 +1,7 @@
-import { HashIcon, NotebookPenIcon, UsersIcon, WifiOffIcon } from "lucide-react"
+import { NotebookPenIcon, UsersIcon, WifiOffIcon } from "lucide-react"
 import { useGroupMembers } from "zerno-react"
 
+import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -40,7 +41,10 @@ export function ChannelHeader({ channel, isPaneOpen }: ChannelHeaderProps) {
           aria-label={`#${channel.name}, channel details`}
           onClick={() => pane.open({ name: "channel" })}
         >
-          <HashIcon className="size-5 shrink-0 text-muted-foreground" />
+          <ChannelIcon
+            icon={channel.icon}
+            className="size-5 shrink-0 text-muted-foreground"
+          />
           <span className="truncate">
             <EmojiText text={channel.name} />
           </span>

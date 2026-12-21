@@ -16,7 +16,7 @@ export function useSelectedChannelUrl(): AutomergeUrl {
 
 const VIEWS = [
   "channel",
-  "rename",
+  "edit",
   "add",
   "invites",
   "new-invite",

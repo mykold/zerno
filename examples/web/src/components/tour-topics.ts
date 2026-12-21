@@ -165,7 +165,7 @@ export const TOPICS: Topic[] = [
       {
         target: "members",
         title: "Members",
-        text: "Opens the channel next to the chat: who is here and online, add people, rename or close it.",
+        text: "Opens the channel next to the chat: who is here and online, add people, change its name and icon, or close it.",
       },
       {
         target: "notes",

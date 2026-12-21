@@ -13,6 +13,7 @@ import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
 export interface ZernoChannel {
   name: string
+  icon?: string /* Name of a lucide icon */
   group: string /* GroupId */
   owner: string /* Account id */
   messages: Record<
@@ -97,10 +98,21 @@ export class ChannelService {
     return channel
   }
 
-  async rename(args: { channel: DocHandle<ZernoChannel>; name: string }) {
+  async edit(args: {
+    channel: DocHandle<ZernoChannel>
+    name: string
+    icon: string | undefined
+  }) {
     if (!args.name.trim()) throw new Error("Channel name cannot be empty")
-    if (args.channel.fullDoc().name === args.name) return
-    await args.channel.change((d) => (d.name = args.name))
+    // Only what is new, or it would undo what someone else changes meanwhile
+    const { name, icon } = args.channel.fullDoc()
+    if (name === args.name && icon === args.icon) return
+    await args.channel.change((d) => {
+      if (name !== args.name) d.name = args.name
+      if (icon === args.icon) return
+      if (args.icon) d.icon = args.icon
+      else delete d.icon
+    })
   }
 
   async addMember(args: {

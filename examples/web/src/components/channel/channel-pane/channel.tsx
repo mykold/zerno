@@ -119,9 +119,9 @@ export function ChannelView({ url, setView }: ViewProps) {
           {canEdit && (
             <ListButton
               icon={<PencilIcon />}
-              onClick={() => setView({ name: "rename" })}
+              onClick={() => setView({ name: "edit" })}
             >
-              <ItemTitle className="font-normal">Rename</ItemTitle>
+              <ItemTitle className="font-normal">Name and icon</ItemTitle>
             </ListButton>
           )}
           <ListButton

@@ -11,7 +11,7 @@ import type { ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
 
 import { ChannelView } from "./channel"
-import { RenameView } from "./rename"
+import { EditView } from "./edit"
 import { MemberView } from "./member"
 import { InvitesView, InviteView, NewInviteView } from "./invites"
 import { AddView, AddByCodeView, AddFromContactsView } from "./add-member"
@@ -26,9 +26,9 @@ const HEADERS: Record<
   Exclude<ChannelPaneView["name"], "channel">,
   { title: string; description: string; parent: ChannelPaneView }
 > = {
-  rename: {
-    title: "Rename channel",
-    description: "Everyone in the channel sees the new name",
+  edit: {
+    title: "Name and icon",
+    description: "Everyone in the channel sees them",
     parent: { name: "channel" },
   },
   add: {
@@ -150,8 +150,8 @@ function ViewBody({ view, ...props }: ViewProps & { view: ChannelPaneView }) {
   switch (view.name) {
     case "channel":
       return <ChannelView {...props} />
-    case "rename":
-      return <RenameView {...props} />
+    case "edit":
+      return <EditView {...props} />
     case "add":
       return <AddView {...props} />
     case "member":
