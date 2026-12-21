@@ -1,6 +1,7 @@
 import {
   CircleCheckIcon,
   CopyIcon,
+  LinkIcon,
   PencilIcon,
   ReplyIcon,
   Trash2Icon,
@@ -28,6 +29,7 @@ interface MessageActionsArgs {
   canCopy: boolean
   onReply: () => void
   onCopy: () => void
+  onCopyLink: () => void
   onSelect: () => void
   onEdit: () => void
   onDelete: () => void
@@ -42,6 +44,7 @@ export function getMessageActions({
   canCopy,
   onReply,
   onCopy,
+  onCopyLink,
   onSelect,
   onEdit,
   onDelete,
@@ -61,12 +64,20 @@ export function getMessageActions({
       onSelect: onCopy,
     })
   }
-  actions.push({
-    label: "Select",
-    icon: CircleCheckIcon,
-    onSelect,
-    isInMenuOnly: true,
-  })
+  actions.push(
+    {
+      label: "Copy link",
+      icon: LinkIcon,
+      onSelect: onCopyLink,
+      isInMenuOnly: true,
+    },
+    {
+      label: "Select",
+      icon: CircleCheckIcon,
+      onSelect,
+      isInMenuOnly: true,
+    }
+  )
   if (isOwn && canEdit) {
     actions.push({
       label: "Edit",

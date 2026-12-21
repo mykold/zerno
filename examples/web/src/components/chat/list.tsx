@@ -13,7 +13,11 @@ import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { Power, useDocHandle, usePower } from "zerno-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router"
-import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
+import {
+  Virtuoso,
+  type IndexLocationWithAlign,
+  type VirtuosoHandle,
+} from "react-virtuoso"
 import { ArrowDownIcon, LockIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -43,6 +47,7 @@ import { useVisible } from "@/hooks/browser"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
+import { channelLink } from "@/lib/channel-link"
 import type { ZernoChannel, ZernoMessage } from "@/service"
 import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
@@ -185,6 +190,12 @@ export function ChannelMessageList({
   }
 
   const firstUnreadIndex = entries.findIndex((entry) => entry.isFirstUnread)
+  // Search and copied links have `?message=`
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = searchParams.get("message")
+  const linkedIndex = entries.findIndex(
+    (entry) => entry.message.id === linkedId
+  )
 
   const {
     editingId,
@@ -211,6 +222,20 @@ export function ChannelMessageList({
   const copyMessage = useCallback(
     (message: ZernoMessage) => copyMessages([message]),
     [copyMessages]
+  )
+  const copyLink = useCallback(
+    async ({ id }: ZernoMessage) => {
+      const link = channelLink({ channel: selectedChannelUrl, message: id })
+      try {
+        await navigator.clipboard.writeText(link)
+      } catch (e) {
+        const description = (e as Error).message
+        toast.error("Could not copy the link", { description })
+        return
+      }
+      toast.success("Link copied")
+    },
+    [selectedChannelUrl]
   )
   const selectMessage = useCallback(
     (id: string, isRange: boolean) => {
@@ -244,7 +269,7 @@ export function ChannelMessageList({
   // the bottom unsticks, not the scroll Virtuoso adjusts while heights change:
   // Virtuoso's own at-bottom state turns false when a shown message grows and
   // stops following
-  const stickRef = useRef(firstUnreadIndex < 0)
+  const stickRef = useRef(firstUnreadIndex < 0 && !linkedId)
   const scrollerElRef = useRef<HTMLElement>(null)
   // By the rendered height: Virtuoso's scrollToIndex goes by its estimate,
   // short of the bottom while new messages are still being measured
@@ -410,16 +435,20 @@ export function ChannelMessageList({
     stickRef.current = false
   })
 
-  // Search links to a message with `?message=`, jump once it has loaded
-  const [searchParams, setSearchParams] = useSearchParams()
-  const linkedId = searchParams.get("message")
+  // Jump once the linked message has loaded
   useEffect(() => {
     if (!linkedId) return
-    if (!entries.some((entry) => entry.message.id === linkedId)) {
-      if (hasOlder) loadOlder()
+    if (linkedIndex >= 0) {
+      jumpTo(linkedId)
+    } else if (hasOlder || encryptedCount > 0) {
+      loadOlder()
       return
+    } else {
+      toast.error("Message not found", {
+        id: "message-not-found",
+        description: "It was deleted, or has not reached this device yet.",
+      })
     }
-    jumpTo(linkedId)
     setSearchParams(
       (params) => {
         params.delete("message")
@@ -427,7 +456,15 @@ export function ChannelMessageList({
       },
       { replace: true }
     )
-  }, [linkedId, entries, jumpTo, setSearchParams, hasOlder, loadOlder])
+  }, [
+    linkedId,
+    linkedIndex,
+    jumpTo,
+    setSearchParams,
+    hasOlder,
+    encryptedCount,
+    loadOlder,
+  ])
 
   useEffect(() => {
     if (!editingId) return
@@ -435,6 +472,12 @@ export function ChannelMessageList({
     if (index < 0) return
     virtuosoRef.current?.scrollIntoView({ index, behavior: "smooth" })
   }, [editingId, entries])
+
+  let startAt: IndexLocationWithAlign = { index: "LAST", align: "end" }
+  if (firstUnreadIndex >= 0) {
+    startAt = { index: firstUnreadIndex, align: "start" }
+  }
+  if (linkedIndex >= 0) startAt = { index: linkedIndex, align: "center" }
 
   if (messages.length === 0) {
     return (
@@ -484,11 +527,7 @@ export function ChannelMessageList({
         followOutput={() =>
           stickRef.current || entries.at(-1)?.isOwn ? "auto" : false
         }
-        initialTopMostItemIndex={
-          firstUnreadIndex >= 0
-            ? { index: firstUnreadIndex, align: "start" }
-            : { index: "LAST", align: "end" }
-        }
+        initialTopMostItemIndex={startAt}
         alignToBottom
         computeItemKey={(_, entry) => entry.message.id}
         itemContent={(_, entry) => (
@@ -512,6 +551,7 @@ export function ChannelMessageList({
             isSelecting={isSelecting}
             isSelected={ids.has(entry.message.id)}
             onCopy={copyMessage}
+            onCopyLink={copyLink}
             onSelect={selectMessage}
             startEditing={startEditing}
             stopEditing={stopEditing}
