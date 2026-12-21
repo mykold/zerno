@@ -184,7 +184,7 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
                     aria-label={e.name}
                     className="flex aspect-square cursor-pointer items-center justify-center rounded-md hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   >
-                    <Emoji emoji={e.emoji} className="size-6" />
+                    <Emoji emoji={e.emoji} className="text-[1.5rem]" />
                   </button>
                 ))}
               </div>

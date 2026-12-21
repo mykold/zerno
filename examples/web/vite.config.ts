@@ -1,6 +1,6 @@
 import { execSync } from "child_process"
 import { createHash } from "crypto"
-import { existsSync, readdirSync, readFileSync } from "fs"
+import { readdirSync, readFileSync } from "fs"
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -12,9 +12,7 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_, bundle) {
       const files = new Set(["index.html"])
-      for (const file of Object.keys(bundle)) {
-        if (!file.startsWith("emoji/")) files.add(file)
-      }
+      for (const file of Object.keys(bundle)) files.add(file)
       const publicDir = path.resolve(import.meta.dirname, "public")
       for (const file of readdirSync(publicDir)) files.add(file)
 
@@ -51,34 +49,6 @@ function fill(source: string, placeholder: string, value: string) {
   return source.replace(placeholder, () => value)
 }
 
-const TWEMOJI_DIR = path.resolve(
-  import.meta.dirname,
-  "node_modules/@discordapp/twemoji/dist/svg"
-)
-
-function twemoji(): Plugin {
-  return {
-    name: "zerno-twemoji",
-    configureServer(server) {
-      server.middlewares.use("/emoji/", (req, res, next) => {
-        const file = path.join(TWEMOJI_DIR, path.basename(req.url ?? ""))
-        if (!existsSync(file)) return next()
-        res.setHeader("Content-Type", "image/svg+xml")
-        res.end(readFileSync(file))
-      })
-    },
-    generateBundle() {
-      for (const file of readdirSync(TWEMOJI_DIR)) {
-        this.emitFile({
-          type: "asset",
-          fileName: `emoji/${file}`,
-          source: readFileSync(path.join(TWEMOJI_DIR, file)),
-        })
-      }
-    },
-  }
-}
-
 function git(args: string) {
   return execSync(`git ${args}`, { encoding: "utf8" }).trim()
 }
@@ -110,7 +80,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), twemoji(), serviceWorker()],
+    plugins: [react(), tailwindcss(), serviceWorker()],
     define: {
       "import.meta.env.ENVIRONMENT": JSON.stringify(mode),
       "import.meta.env.BUILD_VERSION": JSON.stringify(buildVersion()),

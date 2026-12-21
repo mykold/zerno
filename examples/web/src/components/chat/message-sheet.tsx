@@ -52,7 +52,7 @@ export function MessageSheet({
                 }}
                 className="size-10 rounded-full"
               >
-                <Emoji emoji={emoji} className="size-7" />
+                <Emoji emoji={emoji} className="text-[1.75rem]" />
               </Button>
             ))}
             <EmojiPopover onPick={react} closeOnPick>

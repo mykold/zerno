@@ -36,7 +36,7 @@ export function QuickReactionItems({
             onReact(emoji)
           }}
         >
-          <Emoji emoji={emoji} className="size-5" />
+          <Emoji emoji={emoji} className="text-[1.25rem]" />
         </ContextMenuItem>
       ))}
     </div>
@@ -92,7 +92,7 @@ export function Reactions({
                 "border-blue-500/40 bg-blue-500/15 dark:border-blue-400/40 dark:bg-blue-400/15"
             )}
           >
-            <Emoji emoji={emoji} className="size-4" />
+            <Emoji emoji={emoji} className="text-[1rem]" />
             <span className="tabular-nums">{authors.length}</span>
           </Button>
         )

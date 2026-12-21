@@ -1,6 +1,4 @@
-import { useState } from "react"
-
-import { EMOJI_PATTERN, emojiUrl } from "@/lib/twemoji"
+import { EMOJI_PATTERN } from "@/lib/emoji-pattern"
 import { cn } from "cn"
 
 export interface EmojiProps {
@@ -9,20 +7,15 @@ export interface EmojiProps {
 }
 
 export function Emoji({ emoji, className }: EmojiProps) {
-  const [isFailed, setIsFailed] = useState(false)
-  if (isFailed) return emoji
-
   return (
-    <img
-      src={emojiUrl(emoji)}
-      alt={emoji}
-      draggable={false}
-      onError={() => setIsFailed(true)}
+    <span
       className={cn(
-        "mx-[0.05em] inline-block size-[1.25em] align-[-0.3em]",
+        "mx-[0.04em] inline-block size-[1em] align-[-0.12em] font-emoji text-[1.25em] leading-none font-normal not-italic",
         className
       )}
-    />
+    >
+      {emoji}
+    </span>
   )
 }
 

@@ -7,7 +7,6 @@ const ASSETS = []
 const VERSION = ""
 
 const CACHE = `zerno-${VERSION}`
-const EMOJI_CACHE = "zerno-emoji"
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (
   /** @type {unknown} */ (self)
@@ -34,7 +33,7 @@ async function install() {
 async function activate() {
   const keys = await caches.keys()
   for (const key of keys) {
-    if (key === CACHE || key === EMOJI_CACHE) continue
+    if (key === CACHE) continue
     await caches.delete(key)
   }
   await sw.clients.claim()
@@ -45,17 +44,6 @@ async function cacheFirst(request) {
   const cached = await caches.match(request)
   if (cached) return cached
   return fetch(request)
-}
-
-/** @param {Request} request */
-async function emoji(request) {
-  const cache = await caches.open(EMOJI_CACHE)
-  const cached = await cache.match(request)
-  if (cached) return cached
-
-  const response = await fetch(request)
-  if (response.ok) await cache.put(request, response.clone())
-  return response
 }
 
 /**
@@ -105,11 +93,6 @@ sw.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(cacheFirst(request))
-    return
-  }
-
-  if (url.pathname.startsWith("/emoji/")) {
-    event.respondWith(emoji(request))
     return
   }
 

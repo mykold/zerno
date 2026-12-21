@@ -6,7 +6,7 @@ import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
 
 import { Emoji, EmojiText } from "@/components/emoji"
-import { EMOJI_PATTERN } from "@/lib/twemoji"
+import { EMOJI_PATTERN } from "@/lib/emoji-pattern"
 
 function rehypeEmoji() {
   return (tree: Root) => splitEmoji(tree)
