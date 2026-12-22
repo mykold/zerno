@@ -6,6 +6,7 @@ export type { ZernoOptions } from "./zerno.js";
 
 export { loadBackend } from "./backend.js";
 export { DocumentService } from "./document.js";
+export { VersionedDocuments } from "./versions.js";
 export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
 export { AccountService, accountId } from "./accounts.js";
@@ -23,6 +24,12 @@ export {
 } from "./identity.js";
 export { toHex, fromHex, toBase64, fromBase64 } from "./bytes.js";
 
+export type {
+  DocumentStatus,
+  Migration,
+  Versioned,
+  VersionedOptions,
+} from "./versions.js";
 export type { GroupMember } from "./groups.js";
 export type { DocMember } from "./power.js";
 export type { Account, Creator } from "./accounts.js";

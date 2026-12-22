@@ -1,5 +1,11 @@
 import { Power, accountId, decodeContactCard } from "zerno-core"
-import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
+import type {
+  AutomergeUrl,
+  DocHandle,
+  Versioned,
+  VersionedDocuments,
+  Zerno,
+} from "zerno-core"
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing"
 
 import type { ZernoChannel } from "./channels.js"
@@ -13,7 +19,7 @@ import {
 
 const RECENT_EMOJI_MAX = 16
 
-export interface ZernoWorkspace {
+export interface ZernoWorkspace extends Versioned {
   account: string /* Account id */
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
   channels: AutomergeUrl[]
@@ -25,7 +31,7 @@ export interface ZernoWorkspace {
   // Links of invites this account created that nobody has used yet
   invites?: Record<string /* Invite identity */, string /* link */>
   // TODO(old-accounts): `profile` and `privacy` are required once every account
-  // from before 2026-12-16 was opened, which adds them
+  // has version 2
   profile?: AutomergeUrl /* ZernoProfile */
   privacy?: ZernoPrivacy
   // Sorts the channels: moving one writes only its own key, so two devices can
@@ -80,10 +86,27 @@ export function addChannel(d: ZernoWorkspace, channel: AutomergeUrl): void {
 export class WorkspaceService {
   private readonly zerno: Zerno
   private readonly profiles: ProfileService
+  readonly documents: VersionedDocuments<ZernoWorkspace>
 
   constructor(zerno: Zerno, profiles: ProfileService) {
     this.zerno = zerno
     this.profiles = profiles
+    this.documents = zerno.documents.versioned<ZernoWorkspace>({
+      version: 2,
+      migrations: {
+        2: { edit: (workspace) => this.addProfile(workspace) },
+      },
+    })
+  }
+
+  // TODO(old-accounts): accounts from before 2026-12-16 have neither
+  private async addProfile(workspace: DocHandle<ZernoWorkspace>) {
+    const { account, profile } = workspace.fullDoc()
+    const url = profile ?? (await this.profiles.create({ account })).url
+    return (d: ZernoWorkspace) => {
+      d.profile ??= url
+      d.privacy ??= { ...DEFAULT_PRIVACY }
+    }
   }
 
   async openChannel(args: {
@@ -176,7 +199,7 @@ export class WorkspaceService {
       name: args.name,
       avatar: args.avatar,
     })
-    const workspace = await this.zerno.documents.create<ZernoWorkspace>({
+    const workspace = await this.documents.create({
       account: accountId(account),
       channels: [],
       order: {},
@@ -194,18 +217,6 @@ export class WorkspaceService {
       power: Power.edit(),
     })
     return workspace
-  }
-
-  // TODO(old-accounts)
-  /** For an account made before there were profiles */
-  async addDefaults(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
-    const profile = await this.profiles.create({
-      account: workspace.fullDoc().account,
-    })
-    await workspace.change((d) => {
-      d.profile = profile.url
-      d.privacy ??= { ...DEFAULT_PRIVACY }
-    })
   }
 
   async findLinked(
@@ -302,7 +313,7 @@ export class WorkspaceService {
     timeout: number = 60_000 /* ms */
   ): Promise<DocHandle<ZernoWorkspace>> {
     const signal = AbortSignal.timeout(timeout)
-    return await this.zerno.documents.find<ZernoWorkspace>(id, { signal })
+    return await this.documents.find(id, { signal })
   }
 
   async closeChannel(args: {

@@ -4,6 +4,8 @@ import type {
   AutomergeUrl,
   DocHandle,
   NetworkAdapter,
+  Versioned,
+  VersionedDocuments,
   Zerno,
 } from "zerno-core"
 
@@ -11,7 +13,7 @@ import type { ZernoNoteInfo } from "./notes.js"
 import { addChannel, type ZernoWorkspace } from "./workspaces.js"
 import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
-export interface ZernoChannel {
+export interface ZernoChannel extends Versioned {
   name: string
   icon?: string /* Name of a lucide icon */
   group: string /* GroupId */
@@ -53,10 +55,20 @@ export interface ZernoInvite {
 
 export class ChannelService {
   private readonly zerno: Zerno
+  readonly documents: VersionedDocuments<ZernoChannel>
   private creatingSaved?: Promise<DocHandle<ZernoChannel>>
 
   constructor(zerno: Zerno) {
     this.zerno = zerno
+    this.documents = zerno.documents.versioned<ZernoChannel>({
+      version: 1,
+      migrations: {},
+    })
+  }
+
+  /** Whether this build can show it and write in it */
+  isCurrent(channel: ZernoChannel): boolean {
+    return this.documents.status(channel) === "current"
   }
 
   async find(
@@ -65,7 +77,7 @@ export class ChannelService {
   ): Promise<DocHandle<ZernoChannel>> {
     // documents.find retries internally while the document is unavailable
     // (e.g. keyhive capability grants still in flight).
-    return await this.zerno.documents.find<ZernoChannel>(channelId, {
+    return await this.documents.find(channelId, {
       signal: AbortSignal.timeout(timeout),
     })
   }
@@ -81,7 +93,7 @@ export class ChannelService {
     // Every device of the account administers the group
     const group = await this.zerno.groups.create({ admin: account })
 
-    const channel = await this.zerno.documents.create<ZernoChannel>({
+    const channel = await this.documents.create({
       name: args.name,
       ...(args.icon && { icon: args.icon }),
       group,
@@ -106,7 +118,11 @@ export class ChannelService {
     workspace: DocHandle<ZernoWorkspace>
   ): Promise<DocHandle<ZernoChannel>> {
     const { saved, channels } = workspace.fullDoc()
-    if (saved && channels.includes(saved)) return await this.find(saved)
+    if (saved && channels.includes(saved)) {
+      const channel = await this.find(saved)
+      if (!this.isCurrent(channel.fullDoc())) throw new Error("Update Zerno")
+      return channel
+    }
 
     // Two saved at once go to the same one
     this.creatingSaved ??= this.createSaved(workspace).finally(() => {
@@ -277,6 +293,7 @@ export class ChannelService {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
+    if (!this.isCurrent(args.channel.fullDoc())) return
     const { group, invites } = args.channel.fullDoc()
     const links = args.workspace.fullDoc().invites ?? {}
     for (const [id, invite] of Object.entries(invites ?? {})) {

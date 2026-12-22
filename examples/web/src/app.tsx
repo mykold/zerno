@@ -23,6 +23,7 @@ import {
   ChannelMessageListSkeleton,
 } from "@/components/chat/list"
 import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
+import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
 import { useSavedUrl } from "@/hooks/channels"
@@ -235,6 +236,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
 }
 
 export function App() {
+  const { service } = useAppContext()
   const selectedChannelUrl = useSelectedChannelUrl()
   const [selectedChannel] = useDocument<ZernoChannel>(selectedChannelUrl, {
     suspense: false,
@@ -252,6 +254,8 @@ export function App() {
         <ChannelUnavailable url={selectedChannelUrl} />
       ) : !selectedChannel ? (
         <ChannelSkeleton />
+      ) : !service.channels.isCurrent(selectedChannel) ? (
+        <UpdateToOpenChannel />
       ) : (
         <ChannelPage url={selectedChannelUrl} channel={selectedChannel} />
       )}

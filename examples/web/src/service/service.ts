@@ -1,4 +1,4 @@
-import type { Zerno } from "zerno-core"
+import type { DocHandle, Zerno } from "zerno-core"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 
@@ -9,7 +9,7 @@ import { FileService } from "./files.js"
 import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { ProfileService } from "./profiles.js"
-import { WorkspaceService } from "./workspaces.js"
+import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
 
 export interface ServiceOptions {
   zerno: Zerno
@@ -41,5 +41,10 @@ export class Service {
     this.messages = new MessageService(zerno, this.files)
     this.notes = new NoteService(zerno)
     this.database = new DatabaseService(zerno, storage)
+  }
+
+  /** Brings the data of this account to the version of this build */
+  async migrate(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    await this.workspaces.documents.migrate(workspace)
   }
 }

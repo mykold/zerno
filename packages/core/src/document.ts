@@ -5,6 +5,11 @@ import type {
   Repo,
 } from "@automerge/automerge-repo";
 import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
+import {
+  VersionedDocuments,
+  type Versioned,
+  type VersionedOptions,
+} from "./versions.js";
 
 /** Upper bound for .find(...) when the caller provides no signal. */
 const DEFAULT_FIND_TIMEOUT_MS = 120_000;
@@ -57,5 +62,12 @@ export class DocumentService {
 
   async delete(id: AutomergeUrl) {
     await this.repo.delete(id);
+  }
+
+  /** Documents of a type whose format changes over time */
+  versioned<T extends Versioned>(
+    options: VersionedOptions<T>,
+  ): VersionedDocuments<T> {
+    return new VersionedDocuments(this, options);
   }
 }

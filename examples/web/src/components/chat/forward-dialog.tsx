@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { useAppContext } from "@/app-context"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { useIsTouch } from "@/hooks/browser"
@@ -132,8 +133,10 @@ interface ChannelOptionProps {
 
 function ChannelOption({ url, query, isPicked, onToggle }: ChannelOptionProps) {
   const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
+  const { service } = useAppContext()
   const canWrite = !!usePower(url)?.atLeast(Power.edit())
   if (!channel || !canWrite) return null
+  if (!service.channels.isCurrent(channel)) return null
   if (!channel.name.toLowerCase().includes(query)) return null
 
   return (

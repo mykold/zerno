@@ -210,7 +210,9 @@ export function useShareProfile() {
     queue.current = queue.current
       .then(async () => {
         for (const channel of channels) {
-          if (channel.fullDoc().profiles?.[account] === profile) continue
+          const doc = channel.fullDoc()
+          if (doc.profiles?.[account] === profile) continue
+          if (!service.channels.isCurrent(doc)) continue
           // Everyone else finds the profile through the channel document
           const canEdit = await zerno.power.hasAtLeast({
             id: channel.url,

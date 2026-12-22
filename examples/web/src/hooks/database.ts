@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { useZerno } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useRelayConnected } from "@/hooks/relay"
 import type { DatabaseGroup, OpenedDocument } from "@/service"
 
 /** What is stored on this device, `undefined` until it is read */
@@ -48,6 +49,29 @@ export function useOpenedDocument(
   }, [service, url])
 
   return document
+}
+
+// Another device may have done it already, its changes come first
+const SYNC_MS = 10_000
+
+/** Brings the data to the version of this build */
+export function useMigrate() {
+  const { workspace, service } = useAppContext()
+  const isConnected = useRelayConnected()
+
+  useEffect(() => {
+    if (!isConnected) return
+    const timer = setTimeout(() => {
+      service.migrate(workspace).catch((e: Error) => {
+        console.error("Could not upgrade the data", e)
+        toast.error("Could not upgrade your data", {
+          id: "migrate",
+          description: `${e.message}. It is tried again at the next start.`,
+        })
+      })
+    }, SYNC_MS)
+    return () => clearTimeout(timer)
+  }, [service, workspace, isConnected])
 }
 
 /** Makes the next start faster, while nobody looks at this one */
