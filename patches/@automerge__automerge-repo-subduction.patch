@@ -1,0 +1,25 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index cecf59f392c13417a819834197448297daa4ef5d..6886bb28d4ce2c8f4371f0efd01291935557b339 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -17,6 +17,8 @@ export type NativeSigner = N.Signer;
+ export type Transport = N.Transport;
+ export type TransportAudience = N.TransportAudience;
+ export interface SubductionBackendOptions {
++    /** Who may connect, fetch and write; everyone when omitted. */
++    policy?: (backend: SubductionBackend) => N.Policy;
+     /** Defaults to a new in-memory identity, which does not survive restart. */
+     signer?: NativeSigner;
+     /** Storage adapter; defaults to a new {@link MemoryStorageAdapter}. */
+diff --git a/dist/index.js b/dist/index.js
+index f9be875fbfe951f14516b12f6e42dc5395e0b65e..f2a4249ce8c662fd4dd3e01a0162e4fb09adde72 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -92,6 +92,7 @@ export class SubductionBackend {
+         this.#engine = new N.Subduction({
+             signer: this.#signer,
+             storage: new ManagedStorage(storage),
++            policy: options.policy?.(this),
+             syncPolicy: syncPolicy
+                 ? (id, peer) => syncPolicy(id, peer)
+                 : undefined,

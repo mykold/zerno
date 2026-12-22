@@ -27,3 +27,5 @@ minimumReleaseAgeExclude:
   - '@automerge/automerge-repo-subduction@3.0.0'
   - '@automerge/automerge-repo@3.0.0'
   - '@automerge/subduction@0.29.0-automerge-repo-niceties.3'
+patchedDependencies:
+  '@automerge/automerge-repo-subduction': patches/@automerge__automerge-repo-subduction.patch
