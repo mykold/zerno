@@ -313,6 +313,8 @@ export function ChannelMessageList({
   // Virtuoso's own at-bottom state turns false when a shown message grows and
   // stops following
   const stickRef = useRef(firstUnreadIndex < 0 && !linkedId)
+  // A list that loads or jumps passes the bottom, which is not reading there
+  const isJumpingRef = useRef(!!linkedId)
   const scrollerElRef = useRef<HTMLElement>(null)
   // By the rendered height: Virtuoso's scrollToIndex goes by its estimate,
   // short of the bottom while new messages are still being measured
@@ -338,7 +340,7 @@ export function ChannelMessageList({
   const reportedAtBottomRef = useRef(false)
   // Virtuoso also reports the bottom for a moment before that jump, which
   // would mark everything as read, so the rendered height has to agree
-  const handleAtBottom = (atBottom: boolean) => {
+  const handleAtBottom = useCallback((atBottom: boolean) => {
     reportedAtBottomRef.current = atBottom
     if (!atBottom) {
       setIsAtBottom(false)
@@ -346,13 +348,13 @@ export function ChannelMessageList({
     }
     requestAnimationFrame(() => {
       const el = scrollerElRef.current
-      if (!el || !reportedAtBottomRef.current) return
+      if (!el || !reportedAtBottomRef.current || isJumpingRef.current) return
       const gap = el.scrollHeight - el.scrollTop - el.clientHeight
       if (gap > STICK_THRESHOLD) return
       stickRef.current = true
       setIsAtBottom(true)
     })
-  }
+  }, [])
   // Read means seen: the newest message is on screen in a visible tab
   const [seen, setSeen] = useState(readUntil)
   const unreadCount = useMemo(
@@ -403,6 +405,7 @@ export function ChannelMessageList({
       if (!(el instanceof HTMLElement)) return
       let last = { top: el.scrollTop, height: el.scrollHeight }
       const onScroll = () => {
+        if (isJumpingRef.current) return
         const gap = el.scrollHeight - el.scrollTop - el.clientHeight
         if (gap <= STICK_THRESHOLD) stickRef.current = true
         else if (el.scrollTop < last.top && el.scrollHeight === last.height)
@@ -453,18 +456,24 @@ export function ChannelMessageList({
     (id: string) => {
       const index = entries.findIndex((entry) => entry.message.id === id)
       if (index < 0) return
+      stickRef.current = false
+      isJumpingRef.current = true
+      // Not smooth: measuring the messages on the way stops it halfway
       virtuosoRef.current?.scrollToIndex({
         index,
         align: "center",
-        behavior: "smooth",
       })
       // Cleared first, so jumping to the same message blinks again
       setJumpedId(null)
       clearTimeout(jumpTimerRef.current)
       requestAnimationFrame(() => setJumpedId(id))
-      jumpTimerRef.current = setTimeout(() => setJumpedId(null), 1500)
+      jumpTimerRef.current = setTimeout(() => {
+        setJumpedId(null)
+        isJumpingRef.current = false
+        handleAtBottom(reportedAtBottomRef.current)
+      }, 1500)
     },
-    [entries]
+    [entries, handleAtBottom]
   )
   const showMessage = useCallback(
     (id: string) => {
@@ -487,6 +496,7 @@ export function ChannelMessageList({
       loadOlder()
       return
     } else {
+      isJumpingRef.current = false
       toast.error("Message not found", {
         id: "message-not-found",
         description: "It was deleted, or has not reached this device yet.",
@@ -516,11 +526,15 @@ export function ChannelMessageList({
     virtuosoRef.current?.scrollIntoView({ index, behavior: "smooth" })
   }, [editingId, entries])
 
-  let startAt: IndexLocationWithAlign = { index: "LAST", align: "end" }
-  if (firstUnreadIndex >= 0) {
-    startAt = { index: firstUnreadIndex, align: "start" }
+  // Once: Virtuoso gets there after a few renders, and by then the address no
+  // longer has the linked message
+  const [startAt, setStartAt] = useState<IndexLocationWithAlign>()
+  if (!startAt && messages.length > 0) {
+    if (linkedIndex >= 0) setStartAt({ index: linkedIndex, align: "center" })
+    else if (firstUnreadIndex >= 0)
+      setStartAt({ index: firstUnreadIndex, align: "start" })
+    else setStartAt({ index: "LAST", align: "end" })
   }
-  if (linkedIndex >= 0) startAt = { index: linkedIndex, align: "center" }
 
   if (messages.length === 0) {
     return (
