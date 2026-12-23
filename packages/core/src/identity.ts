@@ -1,57 +1,32 @@
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
-import { ContactCard, Identifier } from "@keyhive/keyhive/slim";
+import { ContactCard } from "@keyhive/keyhive/slim";
 
-import { fromBase64, toBase64, toHex } from "./bytes.js";
+import { fromBase64, toBase64 } from "./bytes.js";
+import { idOf } from "./ids.js";
 
-/** Encodes a contact card as a base64 string */
-export function encodeContactCard(card: ContactCard): string {
-  return toBase64(card.toBytes());
-}
-
-/** Decodes a base64 contact card encoded by {@link encodeContactCard} */
-export function decodeContactCard(value: string): ContactCard {
-  try {
-    return ContactCard.fromBytes(fromBase64(value));
-  } catch (cause) {
-    throw new Error("Invalid contact card", { cause });
-  }
-}
-
+/** Who this device is. Its key never leaves the storage of the backend. */
 export class IdentityService {
-  constructor(private readonly local: LocalKeyhive) {}
+  /** The id of this device */
+  readonly id: string;
 
-  id(): Identifier;
-  id(repr: "object"): Identifier;
-  id(repr: "bytes"): Uint8Array;
-  id(repr: "string"): string;
-
-  id(
-    repr: "object" | "bytes" | "string" = "object",
-  ): Identifier | string | Uint8Array {
-    const bytes = this.local.id.toBytes();
-    switch (repr) {
-      case "object":
-        return new Identifier(bytes);
-      case "bytes":
-        return bytes;
-      case "string":
-        return toHex(bytes);
-    }
+  constructor(private readonly local: LocalKeyhive) {
+    this.id = idOf(local.id);
   }
 
-  async contactCard(): Promise<ContactCard>;
-  async contactCard(repr: "object"): Promise<ContactCard>;
-  async contactCard(repr: "string"): Promise<string>;
+  /** What others need before they can give this device any power */
+  async contactCard(): Promise<string> {
+    return toBase64((await this.local.getExistingContactCard()).toBytes());
+  }
 
-  async contactCard(
-    repr: "object" | "string" = "object",
-  ): Promise<ContactCard | string> {
-    const contactCard = await this.local.getExistingContactCard();
-    switch (repr) {
-      case "object":
-        return contactCard;
-      case "string":
-        return encodeContactCard(contactCard);
+  /** Takes someone's contact card and returns the id of their device */
+  async receive(contactCard: string): Promise<string> {
+    let card: ContactCard;
+    try {
+      card = ContactCard.fromBytes(fromBase64(contactCard.trim()));
+    } catch (cause) {
+      throw new Error("Invalid contact card", { cause });
     }
+    await this.local.receiveContactCard(card);
+    return idOf(card.id);
   }
 }

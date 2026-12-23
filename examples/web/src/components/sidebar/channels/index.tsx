@@ -102,7 +102,7 @@ export function Channels({ urls }: ChannelsProps) {
     startTransition(async () => {
       setShown(arrayMove(shown, from, to))
       try {
-        await service.workspaces.moveChannel({
+        await service.channelList.move({
           workspace,
           channelUrl: shown[from],
           index: to,
@@ -150,9 +150,9 @@ export function Channels({ urls }: ChannelsProps) {
               {shown.map((url, index) => {
                 const onChannelSelect = () => navigate(`/channels/${url}`)
                 const onChannelClose = async () => {
-                  await service.workspaces.closeChannel({
+                  await service.channelList.close({
                     workspace,
-                    channelId: url,
+                    channelUrl: url,
                   })
                   if (selectedChannelUrl === url) navigate("/")
                 }

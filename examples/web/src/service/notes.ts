@@ -1,4 +1,5 @@
 import * as Automerge from "@automerge/automerge"
+import { updateText } from "@automerge/automerge-repo"
 import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
@@ -32,13 +33,11 @@ export class NoteService {
     author: string
     note?: ZernoNote
   }): Promise<AutomergeUrl> {
-    const { title, text } = args.note ?? { title: "", text: "" }
-    const note = await this.zerno.documents.create<ZernoNote>({ title, text })
-    await this.zerno.groups.addDocument({
-      group: args.channel.fullDoc().group,
-      id: note.url,
-      power: Power.edit(),
-    })
+    const { group } = args.channel.fullDoc()
+    const note = await this.zerno.documents.create<ZernoNote>(
+      args.note ?? { title: "", text: "" },
+      { group, power: Power.edit() }
+    )
     await this.put({
       channel: args.channel,
       note: note.url,
@@ -78,6 +77,22 @@ export class NoteService {
     await shared.change((d) => {
       d.notes[args.note] = { ...args.info }
     })
+  }
+
+  /** Writes an older version of the note as a new change */
+  async restore(args: {
+    note: DocHandle<ZernoNote>
+    heads: Automerge.Heads
+    author: string
+  }): Promise<void> {
+    const { title, text } = noteAt(args.note.fullDoc(), args.heads)
+    await args.note.change(
+      (d) => {
+        updateText(d, ["title"], title)
+        updateText(d, ["text"], text)
+      },
+      { message: args.author }
+    )
   }
 }
 

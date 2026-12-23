@@ -192,7 +192,7 @@ export function useReplacedChannels() {
         for (const from of replaced) {
           const { url } = await service.channels.findCurrent(from)
           if (url === from) continue
-          await service.workspaces.replaceChannel({ workspace, from, to: url })
+          await service.channelList.replace({ workspace, from, to: url })
         }
       })
       .catch((e: Error) => {

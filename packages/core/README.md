@@ -1,3 +1,629 @@
 # `zerno-core`
 
-A thin adapter over [`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo/tree/main/packages/automerge-repo) and [`@automerge/automerge-repo-keyhive`](https://www.npmjs.com/package/@automerge/automerge-repo-keyhive).
+Local-first documents that people share by identity: a thin adapter over
+[`@automerge/automerge-repo`](https://github.com/automerge/automerge-repo/tree/main/packages/automerge-repo)
+and [`@automerge/automerge-repo-keyhive`](https://www.npmjs.com/package/@automerge/automerge-repo-keyhive).
+Every device has all of its data, works offline and syncs through a relay that
+cannot read it.
+
+## The idea
+
+| Word | What it is |
+|---|---|
+| device | one installation with its own key, `zerno.identity` |
+| account | a person: a group of their devices |
+| group | accounts with a power each: `relay` < `read` < `edit` < `admin` |
+| document | Automerge data that a device made and can share with a group |
+| signal | a short message that is never stored: typing, being online |
+
+* Every id is a string: hex for devices, accounts, groups and invites, a url for
+  documents.
+* A document shared with a group is shared with whoever joins later too.
+* A grant never lowers a power. To lower one, revoke and grant again.
+* Whoever loses access keeps what they have already received.
+
+## Start
+
+```ts
+const backend = await loadBackend({ storage, network, relays });
+const zerno = new Zerno({ repo: new Repo({ backend }), backend });
+
+const me = await zerno.accounts.create();
+const group = await zerno.groups.create({ admin: me });
+const trip = await zerno.documents.create(
+  { title: "Trip" },
+  { group, power: Power.edit() },
+);
+
+// Someone sent `zerno.accounts.code(...)` of their account
+const friend = await zerno.accounts.receive(code);
+await zerno.groups.grant({ group, member: friend, power: Power.read() });
+```
+
+React bindings are in [`zerno-react`](../react/), file storage for Node.js in
+`zerno-core/node`.
+
+## API
+
+Written by `pnpm --filter zerno-core docs` from the comments in `src`, which
+`build` runs too. Change the comments, not this part.
+
+<!-- api -->
+
+### `zerno`
+
+```ts
+onKeyhiveChange(listener: () => void): () => void
+```
+
+Calls `listener` whenever accounts, groups or powers change, here or elsewhere
+
+```ts
+compact(): Promise<void>
+```
+
+Folds the keyhive events stored since the start into its archive. The next
+start does it otherwise, several times slower.
+
+### `zerno.documents`
+
+Documents that sync between devices. `create`, `change` and `delete` resolve
+once the change is stored on this device; the relay gets it later.
+
+```ts
+create<T>(
+  initialValue: T,
+  sharedWith?: SharedWith,
+): Promise<DocHandle<T, KeyhiveExtensions>>
+```
+
+Creates a document that only this device can open, or the members of a
+group too. Values read from other documents can be used as they are.
+
+```ts
+get<T>(id: AutomergeUrl): DocHandle<T, KeyhiveExtensions> | undefined
+```
+
+The document if it is open and readable now. Never waits for the relay
+
+```ts
+find<T>(
+  id: AutomergeUrl,
+  options?: AbortOptions,
+): Promise<DocHandle<T, KeyhiveExtensions>>
+```
+
+Opens a document, waiting while it is unavailable: one that someone shared
+becomes readable only once its keys arrive. Gives up after two minutes
+unless there is a `signal`.
+
+```ts
+delete(id: AutomergeUrl): Promise<void>
+```
+
+Deletes the document
+
+```ts
+versioned<T extends Versioned>(
+  options: VersionedOptions<T>,
+): VersionedDocuments<T>
+```
+
+Documents of one type whose format changes over time
+
+### `zerno.power`
+
+Who can do what with one document. To share many documents with the same
+people use a group.
+
+```ts
+grant(args: {
+  id: AutomergeUrl;
+  member: string;
+  power: Power;
+}): Promise<void>
+```
+
+Gives a device or an account power over the document. Never lowers it
+
+```ts
+revoke(args: { id: AutomergeUrl; member: string }): Promise<void>
+```
+
+Takes all the power over the document from the member
+
+```ts
+members(id: AutomergeUrl): Promise<Member[]>
+```
+
+The devices with power over the document, directly or through groups
+
+```ts
+getPower(args: {
+  id: AutomergeUrl;
+  member: string;
+}): Promise<Power | undefined>
+```
+
+The power of a device or an account, `undefined` if it has none
+
+```ts
+hasAtLeast(args: {
+  id: AutomergeUrl;
+  member: string;
+  power: Power;
+}): Promise<boolean>
+```
+
+Whether a device or an account has at least this power
+
+```ts
+maker(id: AutomergeUrl): Promise<string | undefined>
+```
+
+The device that made the document: a document signs its first delegation
+itself, so nobody can make one in the name of someone else. `undefined`
+while the document is unknown, or if it names several devices, which only
+a dishonest client does.
+
+### `zerno.identity`
+
+Who this device is. Its key never leaves the storage of the backend.
+
+```ts
+id: string
+```
+
+The id of this device
+
+```ts
+contactCard(): Promise<string>
+```
+
+What others need before they can give this device any power
+
+```ts
+receive(contactCard: string): Promise<string>
+```
+
+Takes someone's contact card and returns the id of their device
+
+### `zerno.groups`
+
+Groups of accounts. A document added to a group is shared with every member,
+including the ones that join later, at the lower of the two powers: of the
+member in the group, and of the group over the document.
+
+```ts
+create(args: { admin: string }): Promise<string>
+```
+
+Creates a group that every device of the account `admin` administers
+
+```ts
+grant(args: {
+  group: string;
+  member: string;
+  power: Power;
+}): Promise<void>
+```
+
+Adds an account. Never lowers its power: revoke it first for that
+
+```ts
+revoke(args: { group: string; member: string }): Promise<void>
+```
+
+Removes a member. What they have already received stays with them
+
+```ts
+members(group: string): Promise<GroupMember[]>
+```
+
+The accounts in the group. Invites are not listed
+
+```ts
+getPower(args: {
+  group: string;
+  member: string;
+}): Promise<Power | undefined>
+```
+
+The power of an account or an invite, `undefined` if it is not in the group
+
+```ts
+addDocument(args: {
+  group: string;
+  id: AutomergeUrl;
+  power: Power;
+}): Promise<void>
+```
+
+Shares a document with the group. A new one is shared right away with
+`documents.create(value, { group, power })`.
+
+```ts
+addGroup(args: {
+  group: string;
+  member: string;
+  power: Power;
+}): Promise<void>
+```
+
+Everyone in the group `member` gets into `group`, with at most `power`
+
+```ts
+documents(group: string): Promise<GroupDocument[]>
+```
+
+The documents added to the group itself, and which device made each
+
+```ts
+holders(args: {
+  group: string;
+  power: Power;
+  through?: string;
+}): Promise<Map<string, Set<string>>>
+```
+
+The devices and accounts that ever had at least `power` in the group, also
+those who left. A device comes with its accounts.
+
+It looks through everything the group reaches. With thousands of documents
+ask `through` another group that this one is in and that has few.
+
+```ts
+known(group: string, signal?: AbortSignal): Promise<void>
+```
+
+Resolves once this device has heard of the group
+
+### `zerno.accounts`
+
+An account is a person: a keyhive group whose admins are their devices. What
+the account has power over, every device has, also the ones linked later.
+
+```ts
+create(): Promise<string>
+```
+
+Creates an account with this device in it
+
+```ts
+link(args: { account: string; contactCard: string }): Promise<void>
+```
+
+Adds another device by its contact card
+
+```ts
+unlink(args: { account: string; device: string }): Promise<void>
+```
+
+Removes a device. What it has already received stays on it
+
+```ts
+devices(account: string): Promise<string[]>
+```
+
+The devices of the account
+
+```ts
+owner(args: {
+  device: string;
+  accounts: Iterable<string>;
+}): Promise<string | undefined>
+```
+
+Which of `accounts` the device is of, or was before it was unlinked. With
+`power.maker` it says who wrote a document.
+
+```ts
+code(account: string): Promise<string>
+```
+
+What someone needs to share documents with the account: the delegations of
+its current devices and one prekey of each. It does not grow with the
+number of documents or with the history of devices.
+
+```ts
+receive(code: string): Promise<string>
+```
+
+Takes someone's `code` and returns the id of their account
+
+```ts
+reachable(): Promise<AutomergeUrl[]>
+```
+
+Every document that this device can reach, directly or through groups
+
+### `zerno.invites`
+
+Invites let one person join a group without exchanging account codes. An
+invite is a throwaway keyhive identity in the group; whoever holds its
+secret assumes it and adds their own account. Each invite is for one
+person: a second redemption of the same identity misses the keys of
+documents added after the first one.
+
+```ts
+create(args: { group: string; power: Power }): Promise<Invite>
+```
+
+Adds an invite to the group. Whoever gets `secret` can join with `power`
+
+```ts
+redeem(args: {
+  group: string;
+  secret: Uint8Array;
+  account: string;
+  network: NetworkAdapter[];
+  relays: Uint8Array[];
+  signal?: AbortSignal;
+}): Promise<void>
+```
+
+Assumes the invite, waits until it is in the group, adds `account` with the
+invite's power and waits until this replica sees the account there.
+Rejects with `InviteUsedError` if the invite already let someone in,
+and with `InviteRevokedError` once it sees the invite revoked. A
+used invite its creator revoked since looks revoked: the revocation signs
+the member in again, without the invite.
+
+```ts
+joinedBy(args: {
+  group: string;
+  id: string;
+}): Promise<string | undefined>
+```
+
+The account that the invite let into the group, if it was used
+
+### `zerno.signals`
+
+Short messages that are never stored. Anyone who knows the address hears
+them, and the relay reads them unless there is a key, so keep both in a
+document and replace them once someone should stop hearing.
+
+```ts
+address(): string
+```
+
+A random address, no document has it
+
+```ts
+key(): string
+```
+
+A random key to encrypt signals with
+
+```ts
+open(
+  address: string,
+  onSignal?: (signal: Signal) => void,
+  key?: string,
+): SignalChannel
+```
+
+Calls `onSignal` for everyone else's signals until the channel is closed.
+With a `key` only those who have it can read them.
+
+### `VersionedDocuments`
+
+Documents of one type whose format changes over time.
+
+```ts
+const tasks = zerno.documents.versioned<Task>({
+  version: 2,
+  migrations: {
+    2: { edit: async () => (d) => (d.tags = []) },
+  },
+});
+
+const task = await tasks.migrate(await tasks.find(url));
+```
+
+```ts
+create(initialValue: T, sharedWith?: SharedWith): Promise<Handle<T>>
+```
+
+Creates a document of the current version
+
+```ts
+find(url: AutomergeUrl, options?: AbortOptions): Promise<Handle<T>>
+```
+
+The document in use now, also when `url` is of one it replaced
+
+```ts
+status(doc: T): DocumentStatus
+```
+
+What this build of the app can do with the document
+
+```ts
+migrate(document: Handle<T>): Promise<Handle<T>>
+```
+
+Brings the document to the current version and returns the one in use now.
+Safe to stop anywhere and to run on several devices at once: they end up
+at the same document.
+
+### `SignalPeers`
+
+Who signalled lately and what they said. A peer that stays silent for
+`goneMs` is forgotten, so it has to repeat its signal more often than that.
+
+```ts
+get size(): number
+```
+
+How many peers are here
+
+```ts
+hear(peer: string, state: State): boolean
+```
+
+Notes what the peer said, returns true if it was not here before
+
+```ts
+leave(peer: string): void
+```
+
+Forgets the peer at once
+
+```ts
+clear(): void
+```
+
+Forgets everyone, for when the channel closes
+
+### Functions
+
+```ts
+function loadBackend(
+  options: KeyhiveBackendOptions,
+): Promise<KeyhiveBackend>
+```
+
+A keyhive backend that also opens what earlier versions of Zerno stored
+
+```ts
+function isSignalAddress(value: unknown): value is string
+```
+
+Keyhive takes an address for a document id, which is a public key: only some
+of the 32-byte values are one, and opening another breaks its sync. Check an
+address that someone else wrote.
+
+```ts
+function toHex(bytes: Uint8Array): string
+```
+
+```ts
+function fromHex(hex: string): Uint8Array
+```
+
+```ts
+function toBase64(bytes: Uint8Array): string
+```
+
+```ts
+function fromBase64(value: string): Uint8Array
+```
+
+Errors to catch: `InviteRevokedError`, `InviteUsedError`.
+
+### Types
+
+```ts
+type DocumentStatus = "current" | "old" | "replaced" | "newer";
+```
+
+- `current`: made for this version of the app
+- `old`: waits to be migrated
+- `replaced`: another document took its place, nobody should write this one
+- `newer`: made by a newer version of the app
+
+```ts
+type Migration<T> =
+  /**
+   * Adds or removes fields: prepares what is new and returns the change. It is
+   * saved together with the version, or not at all.
+   */
+  | { edit: (document: Handle<T>) => Promise<(d: T) => void> }
+  /**
+   * Gives other powers or another shape: creates the document that takes its
+   * place. Nobody sees it until it is complete and the old one points to it.
+   */
+  | { replace: (document: Handle<T>) => Promise<Handle<T>> };
+```
+
+```ts
+interface Versioned {
+  version?: number /* 1 when missing */;
+  next?: AutomergeUrl /* The document that replaced this one */;
+}
+```
+
+A document with a version, for itself and everything it points to. Its parts
+have none, so they never disagree about it.
+
+```ts
+interface VersionedOptions<T> {
+  /** The version this build of the app reads and creates */
+  version: number;
+  /**
+   * By the version each one leads to. Once nobody has older data, delete the
+   * oldest ones; `version` stays.
+   */
+  migrations: Record<number, Migration<T>>;
+  /**
+   * Whether `next` may take the place of `document`. Needed for `replace`:
+   * everyone who can edit a document can point it anywhere.
+   */
+  canReplace?: (document: Handle<T>, next: Handle<T>) => Promise<boolean>;
+}
+```
+
+```ts
+interface SharedWith {
+  group: string;
+  power: Power;
+}
+```
+
+The group a new document is shared with, and what its members may do
+
+```ts
+interface GroupDocument {
+  url: AutomergeUrl;
+  /** The device that made it, and nobody else could have */
+  device: string;
+}
+```
+
+```ts
+interface GroupMember extends Member {
+  /** Who added them: a device or an invite */
+  addedBy?: string;
+}
+```
+
+```ts
+interface Member {
+  id: string;
+  power: Power;
+}
+```
+
+```ts
+interface Invite {
+  /** The id of the invite, a member of the group until it is revoked */
+  id: string;
+  /** Its signing key and the prekey secrets of its contact card */
+  secret: Uint8Array;
+}
+```
+
+```ts
+interface Signal {
+  sender: string /* Identity, verified by the relay connection */;
+  bytes: Uint8Array;
+}
+```
+
+```ts
+interface SignalChannel {
+  /** Best effort: lost while offline or when nobody listens */
+  send(bytes: Uint8Array): Promise<void>;
+  close(): Promise<void>;
+}
+```
+
+```ts
+type DocHandle<T> = RepoDocHandle<T, KeyhiveExtensions>;
+```
+
+A document handle of a Repo on the keyhive backend
+
+<!-- /api -->

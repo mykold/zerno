@@ -2,6 +2,7 @@ import type { DocHandle, Zerno } from "zerno-core"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 
+import { ChannelListService } from "./channel-list.js"
 import { ChannelService } from "./channels.js"
 import { ContentService } from "./contents.js"
 import { DatabaseService } from "./database.js"
@@ -10,6 +11,7 @@ import { FileService } from "./files.js"
 import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { ProfileService } from "./profiles.js"
+import { StorageService } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
 
 export interface ServiceOptions {
@@ -25,6 +27,7 @@ export class Service {
   public readonly contents: ContentService
   public readonly profiles: ProfileService
   public readonly workspaces: WorkspaceService
+  public readonly channelList: ChannelListService
   public readonly drafts: DraftService
   public readonly channels: ChannelService
   public readonly files: FileService
@@ -35,15 +38,17 @@ export class Service {
   constructor({ zerno, relays, storage }: ServiceOptions) {
     this.zerno = zerno
     this.relays = relays
+    const stored = new StorageService(storage)
     this.contents = new ContentService(zerno)
     this.profiles = new ProfileService(zerno, this.contents)
     this.workspaces = new WorkspaceService(zerno, this.profiles)
+    this.channelList = new ChannelListService()
     this.drafts = new DraftService()
     this.channels = new ChannelService(zerno, this.contents)
-    this.files = new FileService(zerno, relays, storage, this.contents)
+    this.files = new FileService(zerno, relays, stored, this.contents)
     this.messages = new MessageService(zerno, this.files, this.contents)
     this.notes = new NoteService(zerno, this.contents)
-    this.database = new DatabaseService(zerno, storage, this.contents)
+    this.database = new DatabaseService(zerno, stored, this.contents)
   }
 
   /** Brings the data of this account to the version of this build */

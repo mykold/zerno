@@ -3,21 +3,19 @@ import {
   type LocalKeyhive,
 } from "@automerge/automerge-repo-keyhive";
 import type { NetworkAdapter } from "@automerge/automerge-repo-subduction";
-import {
-  GroupId,
-  Identifier,
-  MemberedId,
-  Power,
-} from "@keyhive/keyhive/slim";
-import type { Account, AccountService } from "./accounts.js";
-import { fromHex, toHex } from "./bytes.js";
-import { toGroupId } from "./groups.js";
+import { MemberedId, type Power } from "@keyhive/keyhive/slim";
+import type { AccountService } from "./accounts.js";
+import { toHex } from "./bytes.js";
+import { delegations } from "./delegations.js";
+import { powerIn } from "./groups.js";
+import { idOf, toGroupId, toIdentifier } from "./ids.js";
+import { waitFor } from "./wait-for.js";
 
 const KEY_LENGTH = 32;
 const PREKEY_ENTRY_LENGTH = 64;
 
 export interface Invite {
-  /** The invite identity, hex */
+  /** The id of the invite, a member of the group until it is revoked */
   id: string;
   /** Its signing key and the prekey secrets of its contact card */
   secret: Uint8Array;
@@ -35,53 +33,6 @@ export class InviteRevokedError extends Error {
   }
 }
 
-/** Resolves with the first defined result of `check`, run now and on every keyhive change */
-function waitFor<T>(
-  local: LocalKeyhive,
-  check: () => Promise<T | undefined>,
-  signal?: AbortSignal,
-): Promise<T> {
-  return new Promise((resolve, reject) => {
-    let isRunning = false;
-    let isQueued = false;
-
-    const stop = () => {
-      unsubscribe();
-      signal?.removeEventListener("abort", abort);
-    };
-    const abort = () => {
-      stop();
-      reject(signal!.reason);
-    };
-    const run = async () => {
-      if (isRunning) {
-        isQueued = true;
-        return;
-      }
-      isRunning = true;
-      try {
-        do {
-          isQueued = false;
-          const value = await check();
-          if (value !== undefined) {
-            stop();
-            resolve(value);
-            return;
-          }
-        } while (isQueued);
-      } catch (error) {
-        stop();
-        reject(error);
-      }
-      isRunning = false;
-    };
-
-    const unsubscribe = local.onChange(run);
-    signal?.addEventListener("abort", abort);
-    run();
-  });
-}
-
 /**
  * Invites let one person join a group without exchanging account codes. An
  * invite is a throwaway keyhive identity in the group; whoever holds its
@@ -95,10 +46,8 @@ export class InviteService {
     private readonly accounts: AccountService,
   ) {}
 
-  async create(args: {
-    group: GroupId | string;
-    power: Power;
-  }): Promise<Invite> {
+  /** Adds an invite to the group. Whoever gets `secret` can join with `power` */
+  async create(args: { group: string; power: Power }): Promise<Invite> {
     const key = crypto.getRandomValues(new Uint8Array(KEY_LENGTH));
     const backend = await KeyhiveBackend.load({ signingKey: key });
     const local = backend.keyhive();
@@ -133,7 +82,7 @@ export class InviteService {
       MemberedId.group(toGroupId(args.group)),
       args.power,
     );
-    return { id: toHex(card.id.toBytes()), secret };
+    return { id: idOf(card.id), secret };
   }
 
   /**
@@ -145,14 +94,14 @@ export class InviteService {
    * the member in again, without the invite.
    */
   async redeem(args: {
-    group: GroupId | string;
+    group: string;
     secret: Uint8Array;
-    account: Account;
+    account: string;
     network: NetworkAdapter[];
     relays: Uint8Array[];
     signal?: AbortSignal;
   }): Promise<void> {
-    const group = toGroupId(args.group);
+    const { group } = args;
     const events = await this.accounts.events(args.account);
     const backend = await KeyhiveBackend.load({
       signingKey: args.secret.slice(0, KEY_LENGTH),
@@ -162,16 +111,17 @@ export class InviteService {
     try {
       const local = backend.keyhive();
       await local.importPrekeySecrets(args.secret.slice(KEY_LENGTH));
-      const invite = new Identifier(local.id.toBytes());
+      const invite = idOf(local.id);
 
       const power = await waitFor(
         local,
         async () => {
-          if (!(await local.hasAgent(group.toIdentifier()))) return undefined;
+          if (!(await local.hasAgent(toIdentifier(group)))) return undefined;
           if (await joinedBy(local, group, invite)) throw new InviteUsedError();
           const power = await powerIn(local, group, invite);
           if (power) return power;
-          if (await wasAdded(local, group, invite)) {
+          const found = await delegations(local, toIdentifier(group));
+          if (found.some(({ delegate }) => delegate === invite)) {
             throw new InviteRevokedError();
           }
           return undefined;
@@ -180,10 +130,14 @@ export class InviteService {
       );
 
       await local.queue.run(() => local.keyhive().ingestEventsBytes(events));
-      await local.addMember(args.account.id, MemberedId.group(group), power);
+      await local.addMember(
+        toIdentifier(args.account),
+        MemberedId.group(toGroupId(group)),
+        power,
+      );
       await waitFor(
         this.local,
-        async () => (await powerIn(this.local, group, args.account.id)) && true,
+        async () => (await powerIn(this.local, group, args.account)) && true,
         args.signal,
       );
     } finally {
@@ -191,61 +145,25 @@ export class InviteService {
     }
   }
 
-  /** The account (hex) the invite let into the group, if it was used */
+  /** The account that the invite let into the group, if it was used */
   async joinedBy(args: {
-    group: GroupId | string;
-    id: Identifier | string;
+    group: string;
+    id: string;
   }): Promise<string | undefined> {
-    let id = args.id;
-    if (typeof id === "string") id = new Identifier(fromHex(id));
-    const account = await joinedBy(this.local, toGroupId(args.group), id);
-    return account && toHex(account.toBytes());
+    return await joinedBy(this.local, args.group, args.id);
   }
 }
 
 async function joinedBy(
   local: LocalKeyhive,
-  group: GroupId,
-  invite: Identifier,
-): Promise<Identifier | undefined> {
-  return await local.queue.run(async () => {
-    const keyhive = local.keyhive();
-    const principal = await keyhive.getPrincipal(group.toIdentifier());
-    for (const event of (await keyhive.membershipOpsForAgent(principal)).values()) {
-      const delegation = event.asSignedDelegation()?.delegation;
-      if (!delegation) continue;
-      if (delegation.issuer.toString() !== invite.toString()) continue;
-      if (delegation.delegate.toString() === invite.toString()) continue;
-      return new Identifier(delegation.delegate.toBytes());
-    }
-    return undefined;
-  });
-}
-
-/** Whether `member` was ever added to the group, revoked since or not */
-async function wasAdded(
-  local: LocalKeyhive,
-  group: GroupId,
-  member: Identifier,
-): Promise<boolean> {
-  return await local.queue.run(async () => {
-    const keyhive = local.keyhive();
-    const principal = await keyhive.getPrincipal(group.toIdentifier());
-    for (const event of (await keyhive.membershipOpsForAgent(principal)).values()) {
-      const delegation = event.asSignedDelegation()?.delegation;
-      if (delegation?.delegate.toString() === member.toString()) return true;
-    }
-    return false;
-  });
-}
-
-async function powerIn(
-  local: LocalKeyhive,
-  group: GroupId,
-  member: Identifier,
-): Promise<Power | undefined> {
-  for (const { who, can } of (await local.members(MemberedId.group(group))) ?? []) {
-    if (who.toString() === member.toString()) return can;
+  group: string,
+  invite: string,
+): Promise<string | undefined> {
+  for (const { issuer, delegate } of await delegations(
+    local,
+    toIdentifier(group),
+  )) {
+    if (issuer === invite && delegate !== invite) return delegate;
   }
   return undefined;
 }

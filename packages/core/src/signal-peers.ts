@@ -11,11 +11,12 @@ export class SignalPeers<State> {
     private readonly onChange: (states: Map<string, State>) => void,
   ) {}
 
+  /** How many peers are here */
   get size(): number {
     return this.states.size;
   }
 
-  /** Returns true if the peer was not here before */
+  /** Notes what the peer said, returns true if it was not here before */
   hear(peer: string, state: State): boolean {
     const isNew = !this.states.has(peer);
     clearTimeout(this.timers.get(peer));
@@ -30,12 +31,14 @@ export class SignalPeers<State> {
     return isNew;
   }
 
+  /** Forgets the peer at once */
   leave(peer: string): void {
     clearTimeout(this.timers.get(peer));
     this.timers.delete(peer);
     if (this.states.delete(peer)) this.onChange(new Map(this.states));
   }
 
+  /** Forgets everyone, for when the channel closes */
   clear(): void {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();

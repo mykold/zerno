@@ -58,7 +58,7 @@ export function DevicesTab() {
   const devices = useDevices(account)
   const records = useDocSelector(workspace, (d) => d.devices)
   const online = useOnlineDevices()
-  const [me] = useState(() => service.zerno.identity.id("string"))
+  const me = service.zerno.identity.id
   const [code, setCode] = useState("")
   const [isLinking, setIsLinking] = useState(false)
   const [editing, setEditing] = useState<string>()

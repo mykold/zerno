@@ -1,121 +1,93 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo";
-import { parseAutomergeUrl } from "@automerge/automerge-repo";
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
-import {
-  ContactCard,
-  DocumentId,
-  Identifier,
-  MemberedId,
-  Power,
-} from "@keyhive/keyhive/slim";
-import type { Account } from "./accounts.js";
-import { fromHex, toHex } from "./bytes.js";
+import { MemberedId, Power } from "@keyhive/keyhive/slim";
+import { KeyhiveCache } from "./cache.js";
+import { idOf, toDocumentId, toIdentifier } from "./ids.js";
 
-export interface DocMember {
-  id: Identifier;
+export interface Member {
+  id: string;
   power: Power;
 }
 
-export function toIdentifier(
-  identifier: Identifier | string,
-): Identifier {
-  if (typeof identifier !== "string") return identifier;
-  return new Identifier(fromHex(identifier));
-}
-
-export function documentId(id: AutomergeUrl): DocumentId {
-  return new DocumentId(parseAutomergeUrl(id).binaryDocumentId);
-}
-
-function cacheKey(id: AutomergeUrl, member: Identifier): string {
-  return `${id}:${toHex(member.toBytes())}`;
-}
-
+/**
+ * Who can do what with one document. To share many documents with the same
+ * people use a group.
+ */
 export class PowerService {
-  private readonly powerCache = new Map<string, Power | undefined>();
-  private readonly membersCache = new Map<AutomergeUrl, DocMember[]>();
+  private readonly powers: KeyhiveCache<Power | undefined>;
+  private readonly memberLists: KeyhiveCache<Member[]>;
 
   constructor(private readonly local: LocalKeyhive) {
-    local.onChange(() => {
-      this.powerCache.clear();
-      this.membersCache.clear();
-    });
+    this.powers = new KeyhiveCache(local);
+    this.memberLists = new KeyhiveCache(local);
   }
 
-  /** Grants a contact card or an account power over a document */
+  /** Gives a device or an account power over the document. Never lowers it */
   async grant(args: {
     id: AutomergeUrl;
-    member: ContactCard | Account;
+    member: string;
     power: Power;
   }): Promise<void> {
-    if (args.member instanceof ContactCard) {
-      await this.local.receiveContactCard(args.member);
-    }
     await this.local.addMember(
-      args.member.id,
-      MemberedId.document(documentId(args.id)),
+      toIdentifier(args.member),
+      MemberedId.document(toDocumentId(args.id)),
       args.power,
     );
   }
 
-  /** Revokes a member power from a document */
-  async revoke(args: {
-    id: AutomergeUrl;
-    member: Identifier | string;
-  }): Promise<void> {
+  /** Takes all the power over the document from the member */
+  async revoke(args: { id: AutomergeUrl; member: string }): Promise<void> {
     await this.local.revokeMember(
       toIdentifier(args.member),
       true,
-      MemberedId.document(documentId(args.id)),
+      MemberedId.document(toDocumentId(args.id)),
     );
   }
 
-  /** Returns the members of a given document that have at least the given power */
-  async membersWithPower(args: {
-    id: AutomergeUrl;
-    power: Power;
-  }): Promise<DocMember[]> {
-    const members = await this.members(args.id);
-    return members.filter((member) => member.power.atLeast(args.power));
+  /** The devices with power over the document, directly or through groups */
+  async members(id: AutomergeUrl): Promise<Member[]> {
+    return await this.memberLists.get(id, async () => {
+      const found = await this.local.docMemberCapabilities(toDocumentId(id));
+      return found.map(({ who, can }) => ({ id: idOf(who.id), power: can }));
+    });
   }
 
-  /** Returns the individuals with power over a document, directly or through groups */
-  async members(id: AutomergeUrl): Promise<DocMember[]> {
-    const cached = this.membersCache.get(id);
-    if (cached) return cached;
-
-    const members: DocMember[] = [];
-    for (const membership of await this.local.docMemberCapabilities(
-      documentId(id),
-    )) {
-      members.push({ id: membership.who.id, power: membership.can });
-    }
-    this.membersCache.set(id, members);
-    return members;
-  }
-
-  /** Returns the power of a given member */
+  /** The power of a device or an account, `undefined` if it has none */
   async getPower(args: {
     id: AutomergeUrl;
-    member: Identifier | string;
+    member: string;
   }): Promise<Power | undefined> {
-    const member = toIdentifier(args.member);
-
-    const key = cacheKey(args.id, member);
-    if (this.powerCache.has(key)) return this.powerCache.get(key);
-
-    const power = await this.local.accessForDoc(member, documentId(args.id));
-    this.powerCache.set(key, power);
-    return power;
+    return await this.powers.get(`${args.id}:${args.member}`, () =>
+      this.local.accessForDoc(toIdentifier(args.member), toDocumentId(args.id)),
+    );
   }
 
-  /** Returns true if the member has at least the given power */
+  /** Whether a device or an account has at least this power */
   async hasAtLeast(args: {
     id: AutomergeUrl;
-    member: Identifier | string;
+    member: string;
     power: Power;
   }): Promise<boolean> {
     const power = await this.getPower(args);
     return power?.atLeast(args.power) ?? false;
+  }
+
+  /**
+   * The device that made the document: a document signs its first delegation
+   * itself, so nobody can make one in the name of someone else. `undefined`
+   * while the document is unknown, or if it names several devices, which only
+   * a dishonest client does.
+   */
+  async maker(id: AutomergeUrl): Promise<string | undefined> {
+    const documentId = toDocumentId(id);
+    const document = idOf(documentId);
+    const makers = new Set<string>();
+    const members = await this.local.members(MemberedId.document(documentId));
+    for (const { who, proof } of members ?? []) {
+      const issuer = proof.delegation?.issuer;
+      if (issuer && idOf(issuer) === document) makers.add(idOf(who));
+    }
+    const [maker] = makers;
+    return makers.size === 1 ? maker : undefined;
   }
 }

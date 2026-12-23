@@ -86,7 +86,7 @@ function SavedItem() {
         isSelected={isSelected}
         onChannelSelect={() => navigate(`/channels/${url}`)}
         onChannelClose={() =>
-          service.workspaces.closeChannel({ workspace, channelId: url })
+          service.channelList.close({ workspace, channelUrl: url })
         }
       />
     </SidebarMenuItem>

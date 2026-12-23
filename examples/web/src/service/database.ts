@@ -1,12 +1,10 @@
 import {
-  parseAutomergeUrl,
   stringifyAutomergeUrl,
   type AutomergeUrl,
   type BinaryDocumentId,
 } from "@automerge/automerge-repo"
-import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 import * as Automerge from "@automerge/automerge"
-import { fromHex, toHex, type DocHandle, type Zerno } from "zerno-core"
+import { fromHex, type DocHandle, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import {
@@ -20,11 +18,8 @@ import type { ZernoFile } from "./files.js"
 import type { ZernoMessageList } from "./messages.js"
 import type { ZernoNote } from "./notes.js"
 import type { ZernoProfile } from "./profiles.js"
+import { storedId, type StorageService, type StoredSize } from "./storage.js"
 import type { ZernoWorkspace } from "./workspaces.js"
-
-// Keys of a document look like
-// `subduction/v1/<store>/trees/<document>/<incarnation>/<commits|fragments>/<part>/<head>`
-const DOCUMENT_KEY = /^subduction\/v1\/\w+\/trees\/(\w+)\//
 
 // A document is on this device already, so it opens at once or has no keys
 const OPEN_TIMEOUT = 5_000 /* ms */
@@ -34,12 +29,6 @@ const KEYHIVE_NAMES: Record<string, string> = {
   "keyhive/events": "New access changes",
   "keyhive/prekey-secrets": "Secret keys for reading",
   "keyhive/signing-key": "Secret key of this device",
-}
-
-interface StoredSize {
-  size: number /* bytes */
-  /** Changes are stored one by one first, later many in one piece */
-  pieces: number
 }
 
 interface EntryBase extends StoredSize {
@@ -74,10 +63,6 @@ export interface OpenedDocument {
   changes: number
   /** With its history, before encryption */
   decryptedSize: number /* bytes */
-}
-
-function documentKey(url: AutomergeUrl): string {
-  return toHex(parseAutomergeUrl(url).binaryDocumentId)
 }
 
 function documentUrl(key: string): AutomergeUrl {
@@ -119,14 +104,10 @@ function toGroup(
 /** Shows what is stored on this device, never changes it */
 export class DatabaseService {
   private readonly zerno: Zerno
-  private readonly storage: IndexedDBStorageAdapter
+  private readonly storage: StorageService
   private readonly contents: ContentService
 
-  constructor(
-    zerno: Zerno,
-    storage: IndexedDBStorageAdapter,
-    contents: ContentService
-  ) {
+  constructor(zerno: Zerno, storage: StorageService, contents: ContentService) {
     this.zerno = zerno
     this.storage = storage
     this.contents = contents
@@ -135,23 +116,14 @@ export class DatabaseService {
   /** Everything stored, by channel, largest first */
   async read(workspace: DocHandle<ZernoWorkspace>): Promise<DatabaseGroup[]> {
     const documents = new Map<string, StoredSize>()
-    const prefixes = new Map<string /* document */, string>()
     const keyhive = new Map<string, StoredSize>()
-    for (const key of await this.storage.list("")) {
-      const document = DOCUMENT_KEY.exec(key)
-      if (document) {
-        prefixes.set(document[1], document[0])
-      } else if (key.startsWith("keyhive/")) {
-        const name = key.split("/").slice(0, 2).join("/")
-        keyhive.set(name, { size: 0, pieces: 0 })
-      }
-    }
+    const prefixes = await this.storage.prefixes()
     // One by one: all the photos at once may not fit in memory
-    for (const [id, prefix] of prefixes) {
-      documents.set(id, await this.measure(prefix))
+    for (const [id, prefix] of prefixes.documents) {
+      documents.set(id, await this.storage.measure(prefix))
     }
-    for (const name of keyhive.keys()) {
-      keyhive.set(name, await this.measure(name))
+    for (const name of prefixes.keyhive) {
+      keyhive.set(name, await this.storage.measure(name))
     }
 
     const groups: DatabaseGroup[] = []
@@ -221,7 +193,7 @@ export class DatabaseService {
     const owners = new Map<AutomergeUrl, string /* Account id */>()
     if (profile) owners.set(profile, account)
     for (const url of channels) {
-      if (!documents.has(documentKey(url))) continue
+      if (!documents.has(storedId(url))) continue
       const channel = await this.findChannel(url)
       if (!channel) continue
       for (const [id, url] of Object.entries(channel.profiles)) {
@@ -372,23 +344,12 @@ export class DatabaseService {
     return { ...content, doc, parts }
   }
 
-  private async measure(prefix: string): Promise<StoredSize> {
-    let size = 0
-    let pieces = 0
-    for (const [key, bytes] of await this.storage.loadPrefix(prefix)) {
-      size += bytes.length
-      // Each piece has its signature under a second key
-      if (!key.includes("/signed/")) pieces++
-    }
-    return { size, pieces }
-  }
-
   /** Takes the document out of `documents`, so what is left has no place */
   private take(
     url: AutomergeUrl,
     documents: Map<string, StoredSize>
   ): StoredSize | undefined {
-    const key = documentKey(url)
+    const key = storedId(url)
     const size = documents.get(key)
     documents.delete(key)
     return size

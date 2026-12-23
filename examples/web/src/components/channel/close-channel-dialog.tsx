@@ -33,7 +33,7 @@ export function CloseChannelDialog({
   const selectedChannelUrl = useSelectedChannelUrl()
 
   const close = async () => {
-    await service.workspaces.closeChannel({ workspace, channelId: url })
+    await service.channelList.close({ workspace, channelUrl: url })
     if (selectedChannelUrl === url) navigate("/")
   }
 

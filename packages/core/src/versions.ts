@@ -4,7 +4,7 @@ import type {
   DocHandle,
 } from "@automerge/automerge-repo";
 import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
-import type { DocumentService } from "./document.js";
+import type { DocumentService, SharedWith } from "./document.js";
 
 /**
  * A document with a version, for itself and everything it points to. Its parts
@@ -73,9 +73,13 @@ export class VersionedDocuments<T extends Versioned> {
     private readonly options: VersionedOptions<T>,
   ) {}
 
-  async create(initialValue: T): Promise<Handle<T>> {
+  /** Creates a document of the current version */
+  async create(initialValue: T, sharedWith?: SharedWith): Promise<Handle<T>> {
     const { version } = this.options;
-    return await this.documents.create<T>({ ...initialValue, version });
+    return await this.documents.create<T>(
+      { ...initialValue, version },
+      sharedWith,
+    );
   }
 
   /** The document in use now, also when `url` is of one it replaced */
@@ -84,6 +88,7 @@ export class VersionedDocuments<T extends Versioned> {
     return await this.follow(document, options);
   }
 
+  /** What this build of the app can do with the document */
   status(doc: T): DocumentStatus {
     const version = doc.version ?? 1;
     if (version > this.options.version) return "newer";

@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react"
-import { updateText } from "@automerge/automerge-repo"
 import { RotateCcwIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { DocHandle } from "zerno-react"
@@ -10,7 +9,6 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import {
-  noteAt,
   noteChanges,
   noteVersions,
   type NotePart,
@@ -31,7 +29,7 @@ export function NoteHistory({
   canWrite,
   onRestore,
 }: NoteHistoryProps) {
-  const { account } = useAppContext()
+  const { account, service } = useAppContext()
   const versions = useMemo(() => noteVersions(doc), [doc])
   // The newest one until another is picked
   const [picked, setPicked] = useState<number>()
@@ -54,14 +52,8 @@ export function NoteHistory({
 
   const restore = async () => {
     try {
-      const { title, text } = noteAt(doc, version.heads)
-      await note.change(
-        (d) => {
-          updateText(d, ["title"], title)
-          updateText(d, ["text"], text)
-        },
-        { message: account }
-      )
+      const { heads } = version
+      await service.notes.restore({ note, heads, author: account })
       onRestore()
     } catch (e) {
       toast.error("Could not restore the note", {

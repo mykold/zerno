@@ -1,8 +1,8 @@
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
-import { Power, type Identifier } from "@keyhive/keyhive/slim";
-import { toHex } from "./bytes.js";
+import type { Identifier, Power } from "@keyhive/keyhive/slim";
+import { idOf } from "./ids.js";
 
-/** Who was given power over what. All ids are hex */
+/** `issuer` gave `delegate` power over `subject`. All ids are hex */
 export interface Delegation {
   subject: string;
   delegate: string;
@@ -24,9 +24,9 @@ export async function delegations(
       const delegation = event.asSignedDelegation()?.delegation;
       if (!delegation) continue;
       found.push({
-        subject: toHex(delegation.subject.toBytes()),
-        delegate: toHex(delegation.delegate.toBytes()),
-        issuer: toHex(delegation.issuer.toBytes()),
+        subject: idOf(delegation.subject),
+        delegate: idOf(delegation.delegate),
+        issuer: idOf(delegation.issuer),
         power: delegation.can,
       });
     }

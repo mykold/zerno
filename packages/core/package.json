@@ -19,7 +19,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -b tsconfig.json",
+    "build": "tsc -b tsconfig.json && node scripts/readme.ts",
+    "docs": "node scripts/readme.ts",
     "prepare": "tsc -b tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

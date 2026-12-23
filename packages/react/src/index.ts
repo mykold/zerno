@@ -15,7 +15,6 @@ export {
   useDocText,
   useGroupMembers,
   useKeyhiveVersion,
-  useMembers,
   usePower,
 } from "./hooks/index.js";
 export type {

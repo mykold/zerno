@@ -9,7 +9,7 @@ export { DocumentService } from "./document.js";
 export { VersionedDocuments } from "./versions.js";
 export { PowerService } from "./power.js";
 export { GroupService } from "./groups.js";
-export { AccountService, accountId } from "./accounts.js";
+export { AccountService } from "./accounts.js";
 export {
   InviteRevokedError,
   InviteService,
@@ -17,11 +17,7 @@ export {
 } from "./invites.js";
 export { SignalService, isSignalAddress } from "./signals.js";
 export { SignalPeers } from "./signal-peers.js";
-export {
-  IdentityService,
-  encodeContactCard,
-  decodeContactCard,
-} from "./identity.js";
+export { IdentityService } from "./identity.js";
 export { toHex, fromHex, toBase64, fromBase64 } from "./bytes.js";
 
 export type {
@@ -30,9 +26,9 @@ export type {
   Versioned,
   VersionedOptions,
 } from "./versions.js";
+export type { SharedWith } from "./document.js";
 export type { GroupDocument, GroupMember } from "./groups.js";
-export type { DocMember } from "./power.js";
-export type { Account, Creator } from "./accounts.js";
+export type { Member } from "./power.js";
 export type { Invite } from "./invites.js";
 export type { Signal, SignalChannel } from "./signals.js";
 
@@ -42,9 +38,4 @@ export type DocHandle<T> = RepoDocHandle<T, KeyhiveExtensions>;
 export type { AutomergeUrl, Repo } from "@automerge/automerge-repo";
 export type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
 export type { NetworkAdapter } from "@automerge/automerge-repo-subduction";
-export {
-  ContactCard,
-  GroupId,
-  Identifier,
-  Power,
-} from "@keyhive/keyhive/slim";
+export { Power } from "@keyhive/keyhive/slim";

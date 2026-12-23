@@ -3,9 +3,10 @@ import type {
   KeyhiveBackendOptions,
   LocalKeyhive,
 } from "@automerge/automerge-repo-keyhive";
-import { DocumentId, Identifier, Power } from "@keyhive/keyhive/slim";
+import { DocumentId, Power } from "@keyhive/keyhive/slim";
 import { fromHex } from "./bytes.js";
 import { delegations, holdersOf } from "./delegations.js";
+import { toIdentifier } from "./ids.js";
 
 type CreatePolicy = NonNullable<KeyhiveBackendOptions["policy"]>;
 type Policy = ReturnType<CreatePolicy>;
@@ -82,7 +83,7 @@ export class Writers implements Policy {
 
   private async canEdit(author: string, document: string): Promise<boolean> {
     const power = await this.local!.accessForDoc(
-      new Identifier(fromHex(author)),
+      toIdentifier(author),
       new DocumentId(fromHex(document)),
     );
     return power?.atLeast(Power.edit()) ?? false;

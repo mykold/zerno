@@ -3,6 +3,10 @@ import type { AutomergeUrl, DocHandle } from "zerno-core"
 
 import type { ZernoWorkspace } from "./workspaces.js"
 
+export interface ZernoDrafts {
+  drafts: Record<AutomergeUrl /* channel */, ZernoDraft>
+}
+
 // What you were writing in a channel, the same on all your devices
 export interface ZernoDraft {
   content: string // Automerge text

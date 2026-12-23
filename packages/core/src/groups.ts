@@ -1,17 +1,17 @@
 import type { AutomergeUrl, BinaryDocumentId } from "@automerge/automerge-repo";
 import { stringifyAutomergeUrl } from "@automerge/automerge-repo";
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
-import { GroupId, Identifier, MemberedId, Power } from "@keyhive/keyhive/slim";
-import type { Account } from "./accounts.js";
-import { fromHex, toHex } from "./bytes.js";
+import { MemberedId, Power } from "@keyhive/keyhive/slim";
+import { fromHex } from "./bytes.js";
+import { KeyhiveCache } from "./cache.js";
 import { delegations, holdersOf } from "./delegations.js";
-import { documentId, toIdentifier } from "./power.js";
+import { idOf, toDocumentId, toGroupId, toIdentifier } from "./ids.js";
+import type { Member } from "./power.js";
+import { waitFor } from "./wait-for.js";
 
-export interface GroupMember {
-  id: Identifier;
-  power: Power;
-  /** Who signed the delegation: a device, or an invite identity */
-  addedBy?: Identifier;
+export interface GroupMember extends Member {
+  /** Who added them: a device or an invite */
+  addedBy?: string;
 }
 
 export interface GroupDocument {
@@ -20,55 +20,51 @@ export interface GroupDocument {
   device: string;
 }
 
-export function toGroupId(group: GroupId | string): GroupId {
-  if (typeof group !== "string") return group;
-  return new GroupId(fromHex(group));
+export async function powerIn(
+  local: LocalKeyhive,
+  group: string,
+  member: string,
+): Promise<Power | undefined> {
+  const members = await local.members(MemberedId.group(toGroupId(group)));
+  return members?.find(({ who }) => idOf(who) === member)?.can;
 }
 
 /**
- * A keyhive group of accounts. A document added to the group is shared with
- * every member, including the ones that join later, at the lower of the two
- * powers.
+ * Groups of accounts. A document added to a group is shared with every member,
+ * including the ones that join later, at the lower of the two powers: of the
+ * member in the group, and of the group over the document.
  */
 export class GroupService {
-  private readonly membersCache = new Map<string, Promise<GroupMember[]>>();
-
-  private readonly documentsCache = new Map<string, Promise<GroupDocument[]>>();
-  private readonly holdersCache = new Map<
-    string,
-    Promise<Map<string, Set<string>>>
-  >();
+  private readonly memberLists: KeyhiveCache<GroupMember[]>;
+  private readonly documentLists: KeyhiveCache<GroupDocument[]>;
+  private readonly holderLists: KeyhiveCache<Map<string, Set<string>>>;
 
   constructor(private readonly local: LocalKeyhive) {
-    local.onChange(() => {
-      this.membersCache.clear();
-      this.documentsCache.clear();
-      this.holdersCache.clear();
-    });
+    this.memberLists = new KeyhiveCache(local);
+    this.documentLists = new KeyhiveCache(local);
+    this.holderLists = new KeyhiveCache(local);
   }
 
-  /** Creates a group administered by every device of `admin` */
-  async create(args: { admin: Account }): Promise<string> {
-    const group = await this.local.generateGroup([args.admin.id]);
-    return toHex(group.toBytes());
+  /** Creates a group that every device of the account `admin` administers */
+  async create(args: { admin: string }): Promise<string> {
+    return idOf(await this.local.generateGroup([toIdentifier(args.admin)]));
   }
 
+  /** Adds an account. Never lowers its power: revoke it first for that */
   async grant(args: {
-    group: GroupId | string;
-    member: Account;
+    group: string;
+    member: string;
     power: Power;
   }): Promise<void> {
     await this.local.addMember(
-      args.member.id,
+      toIdentifier(args.member),
       MemberedId.group(toGroupId(args.group)),
       args.power,
     );
   }
 
-  async revoke(args: {
-    group: GroupId | string;
-    member: Identifier | string;
-  }): Promise<void> {
+  /** Removes a member. What they have already received stays with them */
+  async revoke(args: { group: string; member: string }): Promise<void> {
     await this.local.revokeMember(
       toIdentifier(args.member),
       true,
@@ -76,132 +72,119 @@ export class GroupService {
     );
   }
 
+  /** The accounts in the group. Invites are not listed */
+  async members(group: string): Promise<GroupMember[]> {
+    return await this.memberLists.get(group, () => this.loadMembers(group));
+  }
+
+  private async loadMembers(group: string): Promise<GroupMember[]> {
+    const found = await this.local.members(MemberedId.group(toGroupId(group)));
+    const members: GroupMember[] = [];
+    for (const { who, can, proof } of found ?? []) {
+      // The device that created the group is in it too, its account covers it
+      const principal = await this.local.getPrincipal(who);
+      if (!principal.isGroup) continue;
+      const issuer = proof.delegation?.issuer;
+      members.push({
+        id: idOf(who),
+        power: can,
+        addedBy: issuer && idOf(issuer),
+      });
+    }
+    return members;
+  }
+
+  /** The power of an account or an invite, `undefined` if it is not in the group */
+  async getPower(args: {
+    group: string;
+    member: string;
+  }): Promise<Power | undefined> {
+    return await powerIn(this.local, args.group, args.member);
+  }
+
+  /**
+   * Shares a document with the group. A new one is shared right away with
+   * `documents.create(value, { group, power })`.
+   */
   async addDocument(args: {
-    group: GroupId | string;
+    group: string;
     id: AutomergeUrl;
     power: Power;
   }): Promise<void> {
     await this.local.addMember(
-      toGroupId(args.group).toIdentifier(),
-      MemberedId.document(documentId(args.id)),
+      toIdentifier(args.group),
+      MemberedId.document(toDocumentId(args.id)),
       args.power,
     );
   }
 
-  /** Everyone in `member` gets into `group`, at the lower of the two powers */
+  /** Everyone in the group `member` gets into `group`, with at most `power` */
   async addGroup(args: {
-    group: GroupId | string;
-    member: GroupId | string;
+    group: string;
+    member: string;
     power: Power;
   }): Promise<void> {
-    await this.local.addMember(
-      toGroupId(args.member).toIdentifier(),
-      MemberedId.group(toGroupId(args.group)),
-      args.power,
-    );
+    await this.grant(args);
   }
 
-  /** The documents added to the group itself, whoever added them */
-  async documents(group: GroupId | string): Promise<GroupDocument[]> {
-    const groupId = toGroupId(group);
-    const key = toHex(groupId.toBytes());
-    let documents = this.documentsCache.get(key);
-    if (!documents) {
-      documents = this.loadDocuments(groupId);
-      this.documentsCache.set(key, documents);
-    }
-    return await documents;
+  /** The documents added to the group itself, and which device made each */
+  async documents(group: string): Promise<GroupDocument[]> {
+    return await this.documentLists.get(group, () => this.loadDocuments(group));
   }
 
-  private async loadDocuments(groupId: GroupId): Promise<GroupDocument[]> {
-    const group = toHex(groupId.toBytes());
-    if (!(await this.local.hasAgent(groupId.toIdentifier()))) return [];
-    const found = await delegations(this.local, groupId.toIdentifier());
+  private async loadDocuments(group: string): Promise<GroupDocument[]> {
+    const id = toIdentifier(group);
+    if (!(await this.local.hasAgent(id))) return [];
+    const found = await delegations(this.local, id);
 
-    // A document signs its first delegation itself, to the device that makes it
-    const makers = new Map<string, string>();
+    // See `PowerService.maker`
+    const makers = new Map<string, Set<string>>();
     for (const { subject, issuer, delegate } of found) {
-      if (subject === issuer) makers.set(subject, delegate);
+      if (subject !== issuer) continue;
+      makers.set(subject, (makers.get(subject) ?? new Set()).add(delegate));
     }
     const documents = new Map<string, GroupDocument>();
     for (const { subject, delegate } of found) {
-      const device = makers.get(subject);
-      if (delegate !== group || !device) continue;
+      const [device, ...others] = makers.get(subject) ?? [];
+      if (delegate !== group || !device || others.length > 0) continue;
       const documentId = fromHex(subject) as BinaryDocumentId;
-      documents.set(subject, {
-        url: stringifyAutomergeUrl({ documentId }),
-        device,
-      });
+      const url = stringifyAutomergeUrl({ documentId });
+      documents.set(subject, { url, device });
     }
     return [...documents.values()];
   }
 
   /**
    * The devices and accounts that ever had at least `power` in the group, also
-   * the ones that are gone from it. A device comes with its accounts.
+   * those who left. A device comes with its accounts.
    *
    * It looks through everything the group reaches. With thousands of documents
    * ask `through` another group that this one is in and that has few.
    */
   async holders(args: {
-    group: GroupId | string;
+    group: string;
     power: Power;
-    through?: GroupId | string;
+    through?: string;
   }): Promise<Map<string, Set<string>>> {
-    const group = toHex(toGroupId(args.group).toBytes());
-    const from = toGroupId(args.through ?? args.group).toIdentifier();
-    const key = `${group}:${args.power.toString()}:${from.toString()}`;
-    let holders = this.holdersCache.get(key);
-    if (!holders) {
-      holders = delegations(this.local, from).then((found) =>
-        holdersOf(group, args.power, found),
-      );
-      this.holdersCache.set(key, holders);
-    }
-    return await holders;
+    const { group, power, through = group } = args;
+    return await this.holderLists.get(
+      `${group}:${power.toString()}:${through}`,
+      async () =>
+        holdersOf(
+          group,
+          power,
+          await delegations(this.local, toIdentifier(through)),
+        ),
+    );
   }
 
   /** Resolves once this device has heard of the group */
-  async known(group: GroupId | string): Promise<void> {
-    const id = toGroupId(group).toIdentifier();
-    if (await this.local.hasAgent(id)) return;
-    await new Promise<void>((resolve, reject) => {
-      const check = () => {
-        this.local.hasAgent(id).then((isKnown) => {
-          if (!isKnown) return;
-          stop();
-          resolve();
-        }, reject);
-      };
-      const stop = this.local.onChange(check);
-      check();
-    });
-  }
-
-  /** The accounts in the group. The device that created it is left out, its account covers it. */
-  async members(group: GroupId | string): Promise<GroupMember[]> {
-    const groupId = toGroupId(group);
-    const key = toHex(groupId.toBytes());
-    let members = this.membersCache.get(key);
-    if (!members) {
-      members = this.loadMembers(groupId);
-      this.membersCache.set(key, members);
-    }
-    return await members;
-  }
-
-  private async loadMembers(groupId: GroupId): Promise<GroupMember[]> {
-    const found = await this.local.members(MemberedId.group(groupId));
-    const members: GroupMember[] = [];
-    for (const member of found ?? []) {
-      const principal = await this.local.getPrincipal(member.who);
-      if (!principal.isGroup) continue;
-      members.push({
-        id: member.who,
-        power: member.can,
-        addedBy: member.proof.delegation?.issuer,
-      });
-    }
-    return members;
+  async known(group: string, signal?: AbortSignal): Promise<void> {
+    const id = toIdentifier(group);
+    await waitFor(
+      this.local,
+      async () => (await this.local.hasAgent(id)) || undefined,
+      signal,
+    );
   }
 }

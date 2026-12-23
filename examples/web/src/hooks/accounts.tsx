@@ -7,9 +7,8 @@ import {
   useRef,
   useState,
 } from "react"
-import { Power, type AutomergeUrl } from "zerno-core"
+import type { AutomergeUrl } from "zerno-core"
 import {
-  toHex,
   useDocHandles,
   useDocSelector,
   useDocuments,
@@ -85,9 +84,8 @@ function useOwners() {
     const collect = async () => {
       const owners = new Map<string, string>()
       for (const id of new Set([account, ...addressBook])) {
-        const found = await zerno.accounts.find(id)
-        for (const device of await zerno.accounts.devices(found)) {
-          owners.set(toHex(device.toBytes()), id)
+        for (const device of await zerno.accounts.devices(id)) {
+          owners.set(device, id)
         }
         if (!isMounted) return
       }
@@ -168,7 +166,7 @@ export function useChannelAccounts(): string[] {
       const ids = new Set<string>()
       for (const group of groups.split(" ").filter(Boolean)) {
         for (const member of await zerno.groups.members(group)) {
-          ids.add(toHex(member.id.toBytes()))
+          ids.add(member.id)
         }
         if (!isMounted) return
       }
@@ -191,8 +189,7 @@ export function useChannelAccounts(): string[] {
  * once someone is gone from all of them
  */
 export function useShareProfile() {
-  const zerno = useZerno()
-  const { workspace, account, service } = useAppContext()
+  const { workspace, service } = useAppContext()
   const version = useKeyhiveVersion()
   const profile = useDocSelector(workspace, (d) => d.profile)
   const urls = useDocSelector(workspace, (d) => d.channels)
@@ -209,15 +206,8 @@ export function useShareProfile() {
     queue.current = queue.current
       .then(async () => {
         for (const channel of channels) {
-          const doc = channel.fullDoc()
-          if (!doc.shared || !service.channels.isCurrent(doc)) continue
-          // Only what writers have in the channel is shown
-          const canEdit = await zerno.power.hasAtLeast({
-            id: doc.shared,
-            member: account,
-            power: Power.edit(),
-          })
-          if (canEdit) await service.profiles.share({ workspace, channel })
+          if (!service.channels.isCurrent(channel.fullDoc())) continue
+          await service.profiles.share({ workspace, channel })
         }
         await service.profiles.settleAudience({
           workspace,
@@ -225,5 +215,5 @@ export function useShareProfile() {
         })
       })
       .catch((e) => console.error("Could not share your profile", e))
-  }, [zerno, service, workspace, account, profile, channels, version])
+  }, [service, workspace, profile, channels, version])
 }

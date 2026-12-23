@@ -1,11 +1,10 @@
-import { parseAutomergeUrl } from "@automerge/automerge-repo"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
-import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
-import { Power, toHex } from "zerno-core"
+import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
+import type { StorageService } from "./storage.js"
 
 const MB = 1024 * 1024
 
@@ -95,7 +94,7 @@ export function fileChunks(
 export class FileService {
   private readonly zerno: Zerno
   private readonly relays: WebSocketNetworkAdapter[]
-  private readonly storage: IndexedDBStorageAdapter
+  private readonly storage: StorageService
   private readonly contents: ContentService
 
   // Opening a list brings all of it from the relay, so only these are opened
@@ -105,7 +104,7 @@ export class FileService {
   constructor(
     zerno: Zerno,
     relays: WebSocketNetworkAdapter[],
-    storage: IndexedDBStorageAdapter,
+    storage: StorageService,
     contents: ContentService
   ) {
     this.zerno = zerno
@@ -130,13 +129,10 @@ export class FileService {
     return () => this.listeners.delete(listener)
   }
 
-  /** Whether the file is stored here. Asks the disk only, never the relay */
+  /** Whether the file is stored here */
   async isOnDevice(file: ZernoFile): Promise<boolean> {
-    const list = toHex(parseAutomergeUrl(file.list).binaryDocumentId)
-    const records = await this.storage.loadPrefix(`subduction/trees/${list}/`)
-    let stored = 0
-    for (const [, bytes] of records) stored += bytes.length
-    return stored >= file.size
+    const { size } = await this.storage.measureDocument(file.list)
+    return size >= file.size
   }
 
   /** Stores the file, resolves once the relay has it or while offline */
@@ -229,13 +225,11 @@ export class FileService {
   private async startFileList(
     channel: DocHandle<ZernoChannel>
   ): Promise<DocHandle<ZernoFileList>> {
-    const list = await this.zerno.documents.create<ZernoFileList>({ files: {} })
-    await this.zerno.groups.addDocument({
-      group: channel.fullDoc().group,
-      id: list.url,
-      power: Power.read(),
-    })
-    return list
+    const { group } = channel.fullDoc()
+    return await this.zerno.documents.create<ZernoFileList>(
+      { files: {} },
+      { group, power: Power.read() }
+    )
   }
 
   /** Resolves once a relay has every change of the list, or is gone */

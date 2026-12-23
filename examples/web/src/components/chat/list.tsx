@@ -384,7 +384,7 @@ export function ChannelMessageList({
   // A write stays in the workspace forever, so not one for every message
   useLayoutEffect(() => {
     const markRead = () =>
-      service.workspaces.markRead({
+      service.channelList.markRead({
         workspace,
         channelUrl: selectedChannelUrl,
         until: seenRef.current,

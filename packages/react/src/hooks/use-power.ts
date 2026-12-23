@@ -25,7 +25,7 @@ export function usePower(
     () => {
       if (!id) return undefined;
       return zerno.power
-        .getPower({ id, member: zerno.identity.id() })
+        .getPower({ id, member: zerno.identity.id })
         .then((power) => power ?? null)
         .catch((err) => {
           console.error("Failed to fetch Keyhive power:", err);

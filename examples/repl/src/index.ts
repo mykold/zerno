@@ -6,11 +6,9 @@ import { isValidAutomergeUrl, Repo } from "@automerge/automerge-repo";
 import { initKeyhiveWasm } from "@automerge/automerge-repo-keyhive";
 import { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket";
 import {
-  decodeContactCard,
   fromBase64,
   loadBackend,
   Power,
-  toHex,
   Zerno,
 } from "zerno-core";
 import type { AutomergeUrl, DocHandle } from "zerno-core";
@@ -92,8 +90,8 @@ interface ZernoDocument {
         break;
       }
       case "me": {
-        const id = zerno.identity.id("string");
-        const contactCard = await zerno.identity.contactCard("string");
+        const id = zerno.identity.id;
+        const contactCard = await zerno.identity.contactCard();
         switch (args[1]) {
           default: {
             console.log(colorize({ id, contactCard }));
@@ -146,7 +144,7 @@ interface ZernoDocument {
             members.forEach((member) => {
               console.log(
                 colorize({
-                  id: toHex(member.id.toBytes()),
+                  id: member.id,
                   power: member.power.toString(),
                 }),
               );
@@ -197,13 +195,13 @@ interface ZernoDocument {
               console.log(colorize("ERROR: contact card is not provided"));
               break;
             }
-            const decodedContactCard = decodeContactCard(contactCard);
-
+            let member: string;
             try {
+              member = await zerno.identity.receive(contactCard);
               await zerno.power.grant({
                 id: handle.url,
-                member: decodedContactCard,
-                power: power,
+                member,
+                power,
               });
             } catch (err) {
               const message = (err as Error).message;
@@ -213,7 +211,7 @@ interface ZernoDocument {
 
             console.log(
               colorize(
-                `INFO: Power granted to user '${toHex(decodedContactCard.id.toBytes())}'`,
+                `INFO: Power granted to user '${member}'`,
               ),
             );
             break;

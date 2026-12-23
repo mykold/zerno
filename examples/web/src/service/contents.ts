@@ -104,18 +104,14 @@ export class ContentService {
 
   /** What of the channel is on this device now */
   async read(channel: DocHandle<ZernoChannel>): Promise<ChannelContent> {
+    const { documents } = this.zerno
     const doc = channel.fullDoc()
     return contentOf({
       channel: doc,
-      shared: doc.shared && this.ready<ZernoShared>(doc.shared),
+      shared: doc.shared && documents.get<ZernoShared>(doc.shared)?.fullDoc(),
       indexes: await this.indexes(doc),
-      find: (url) => this.ready<ZernoIndex>(url),
+      find: (url) => documents.get<ZernoIndex>(url)?.fullDoc(),
     })
-  }
-
-  private ready<T>(url: AutomergeUrl): T | undefined {
-    const state = this.zerno.repo.query<T>(url).state()
-    return state.status === "ready" ? state.handle.fullDoc() : undefined
   }
 
   async shared(
@@ -146,7 +142,7 @@ export class ContentService {
   ): Promise<DocHandle<ZernoIndex>> {
     const { directory, previous } = channel.fullDoc()
     if (!directory) throw new Error("This channel is not upgraded yet")
-    const device = this.zerno.identity.id("string")
+    const device = this.zerno.identity.id
 
     await this.zerno.groups.known(directory)
     const indexes = await this.indexes(channel.fullDoc())
@@ -162,16 +158,13 @@ export class ContentService {
     }
     const messages = before.messages[device]
     const files = before.files?.[device]
-    const index = await this.zerno.documents.create<ZernoIndex>({
-      account,
-      ...(messages && { messages }),
-      ...(files && { files }),
-    })
-    await this.zerno.groups.addDocument({
-      group: directory,
-      id: index.url,
-      power: Power.read(),
-    })
-    return index
+    return await this.zerno.documents.create<ZernoIndex>(
+      {
+        account,
+        ...(messages && { messages }),
+        ...(files && { files }),
+      },
+      { group: directory, power: Power.read() }
+    )
   }
 }

@@ -208,7 +208,7 @@ interface LinkAccountProps {
 }
 
 function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
-  const [card] = useState(() => service.zerno.identity.contactCard("string"))
+  const [card] = useState(() => service.zerno.identity.contactCard())
   const link = deviceLink(use(card))
   const url = useLinkedWorkspace(service)
 

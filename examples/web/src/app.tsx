@@ -83,7 +83,7 @@ function ChannelUnavailable({ url }: { url: AutomergeUrl }) {
   const navigate = useNavigate()
 
   const close = async () => {
-    await service.workspaces.closeChannel({ workspace, channelId: url })
+    await service.channelList.close({ workspace, channelUrl: url })
     navigate("/")
   }
 
@@ -117,7 +117,7 @@ function ChannelNoAccess({ url }: { url: AutomergeUrl }) {
   const navigate = useNavigate()
 
   const close = async () => {
-    await service.workspaces.closeChannel({ workspace, channelId: url })
+    await service.channelList.close({ workspace, channelUrl: url })
     navigate("/")
   }
 
@@ -160,7 +160,7 @@ function AddChannelBar({ url }: { url: AutomergeUrl }) {
       </p>
       <Button
         size="sm"
-        onClick={() => service.workspaces.openChannel({ workspace, channel })}
+        onClick={() => service.channelList.open({ workspace, channel })}
       >
         <PlusIcon />
         Add to my channels

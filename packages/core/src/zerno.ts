@@ -18,7 +18,9 @@ export interface ZernoOptions {
 }
 
 export class Zerno {
+  /** @internal */
   public readonly repo: Repo<KeyhiveExtensions>;
+  /** @internal */
   public readonly backend: KeyhiveBackend;
 
   public readonly documents: DocumentService;
@@ -33,16 +35,16 @@ export class Zerno {
     this.repo = repo;
     this.backend = backend;
     const local = backend.keyhive();
-    this.documents = new DocumentService(repo);
-    this.power = new PowerService(local);
     this.identity = new IdentityService(local);
-    this.accounts = new AccountService(local);
+    this.accounts = new AccountService(local, this.identity);
     this.groups = new GroupService(local);
+    this.documents = new DocumentService(repo, this.groups);
+    this.power = new PowerService(local);
     this.invites = new InviteService(local, this.accounts);
     this.signals = new SignalService(backend);
   }
 
-  /** Calls `listener` whenever keyhive state changes, local or synced */
+  /** Calls `listener` whenever accounts, groups or powers change, here or elsewhere */
   onKeyhiveChange(listener: () => void): () => void {
     return this.backend.keyhive().onChange(listener);
   }

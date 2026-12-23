@@ -1,6 +1,6 @@
 import { ImmutableString } from "@automerge/automerge"
-import { Power, toHex } from "zerno-core"
-import type { AutomergeUrl, Creator, DocHandle, Zerno } from "zerno-core"
+import { Power } from "zerno-core"
+import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
@@ -89,9 +89,10 @@ export class MessageService {
   private readonly files: FileService
   private readonly contents: ContentService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
-  private readonly creators = new Map<
+  // Those whose account is not known yet are by their device
+  private readonly authors = new Map<
     AutomergeUrl /* ZernoMessageList */,
-    Creator
+    string /* Account id or Device Identifier */
   >()
 
   constructor(zerno: Zerno, files: FileService, contents: ContentService) {
@@ -119,8 +120,7 @@ export class MessageService {
 
   /** Who wrote the list, once {@link findAuthor} has found out */
   author(url: AutomergeUrl): string | undefined {
-    const creator = this.creators.get(url)
-    return creator?.account ?? creator?.device
+    return this.authors.get(url)
   }
 
   /** An account, or a device if it is of none of `accounts` */
@@ -129,13 +129,17 @@ export class MessageService {
     /** Who it can be: the one the list names and everyone you know */
     accounts: string[]
   }): Promise<string | undefined> {
-    if (this.creators.get(args.url)?.account) return this.author(args.url)
-    const creator = await this.zerno.accounts.creator({
-      id: args.url,
+    const known = this.authors.get(args.url)
+    if (known && args.accounts.includes(known)) return known
+    const device = await this.zerno.power.maker(args.url)
+    if (!device) return known
+    const account = await this.zerno.accounts.owner({
+      device,
       accounts: args.accounts.filter((id) => ACCOUNT_ID.test(id)),
     })
-    if (creator) this.creators.set(args.url, creator)
-    return this.author(args.url)
+    // Whoever is no longer in `accounts` stays the author
+    if (account || !known) this.authors.set(args.url, account ?? device)
+    return this.authors.get(args.url)
   }
 
   /** This device's newest message list in `channel`, created on first use */
@@ -184,19 +188,12 @@ export class MessageService {
     channel: DocHandle<ZernoChannel>,
     initial: ZernoMessageList
   ): Promise<DocHandle<ZernoMessageList>> {
-    const messageList =
-      await this.zerno.documents.create<ZernoMessageList>(initial)
-
-    // Members of the group get power over the new message list, including
-    // the ones that join later
-    await this.zerno.groups.addDocument({
-      group: channel.fullDoc().group,
-      id: messageList.url,
-      power: Power.read(),
-    })
-
-    const device = this.zerno.identity.id("string")
-    this.creators.set(messageList.url, { account: initial.author, device })
+    const { group } = channel.fullDoc()
+    const messageList = await this.zerno.documents.create<ZernoMessageList>(
+      initial,
+      { group, power: Power.read() }
+    )
+    this.authors.set(messageList.url, initial.author)
     const index = await this.contents.index(channel, initial.author)
     await index.change((d) => (d.messages = messageList.url))
     return messageList
@@ -250,9 +247,8 @@ export class MessageService {
     let newest = 0
     const { messages } = await this.contents.read(channel)
     for (const url of Object.values(messages)) {
-      const state = this.zerno.repo.query<ZernoMessageList>(url).state()
-      if (state.status !== "ready") continue
-      newest = Math.max(newest, state.handle.fullDoc().clock)
+      const list = this.zerno.documents.get<ZernoMessageList>(url)
+      if (list) newest = Math.max(newest, list.fullDoc().clock)
     }
     return newest
   }
@@ -265,12 +261,10 @@ export class MessageService {
     author: string
   }) {
     const { id, clock } = args.message
-    const account = await this.zerno.accounts.find(args.author)
     const { messages } = await this.contents.read(args.channel)
     const mine: DocHandle<ZernoMessageList>[] = []
-    for (const device of await this.zerno.accounts.devices(account)) {
-      const newest = messages[toHex(device.toBytes())]
-      mine.push(...(await this.pagesSince(newest, clock)))
+    for (const device of await this.zerno.accounts.devices(args.author)) {
+      mine.push(...(await this.pagesSince(messages[device], clock)))
     }
 
     const reacted = mine.filter((list) =>

@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react"
@@ -50,11 +49,10 @@ export function NoteEditor({
   const [title, setTitle] = useDocText(note, ["title"], titleRef, {
     message: account,
   })
-  const device = useMemo(() => zerno.identity.id("string"), [zerno])
   const { view, fresh, textarea, props } = useLiveText({
     handle: note,
     field: "text",
-    device,
+    device: zerno.identity.id,
     others: people,
     message: account,
     onShare,

@@ -1,4 +1,4 @@
-import { Power, accountId, decodeContactCard } from "zerno-core"
+import { Power } from "zerno-core"
 import type {
   AutomergeUrl,
   DocHandle,
@@ -6,42 +6,35 @@ import type {
   VersionedDocuments,
   Zerno,
 } from "zerno-core"
-import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing"
 
-import type { ZernoChannel } from "./channels.js"
-import type { ZernoDraft } from "./drafts.js"
+import type { ZernoChannelList } from "./channel-list.js"
+import type { ZernoInviteLinks } from "./channels.js"
+import type { ZernoDrafts } from "./drafts.js"
 import {
   DEFAULT_PRIVACY,
   type ProfileService,
   type ZernoAvatar,
+  type ZernoOwnProfile,
   type ZernoPrivacy,
 } from "./profiles.js"
 
 const RECENT_EMOJI_MAX = 16
 
-export interface ZernoWorkspace extends Versioned {
+/**
+ * What an account keeps for itself, the same on all its devices. Every part is
+ * described and changed by its own service, this one has the rest.
+ */
+export interface ZernoWorkspace
+  extends
+    Versioned,
+    ZernoChannelList,
+    ZernoDrafts,
+    ZernoInviteLinks,
+    ZernoOwnProfile {
   account: string /* Account id */
-  // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
-  channels: AutomergeUrl[]
-  contacts: Record<string /* Account id */, ZernoContact>
-  lastRead: Record<AutomergeUrl, Record<string /* Account id */, number>>
   devices: Record<string /* Device Identifier */, ZernoDevice>
-  drafts: Record<AutomergeUrl /* channel */, ZernoDraft>
+  contacts: Record<string /* Account id */, ZernoContact>
   recentEmoji: string[]
-  // Links of invites this account created that nobody has used yet
-  invites?: Record<string /* Invite identity */, string /* link */>
-  // TODO(old-accounts): `profile` and `privacy` are required once every account
-  // has version 2
-  profile?: AutomergeUrl /* ZernoProfile */
-  privacy?: ZernoPrivacy
-  // Sorts the channels: moving one writes only its own key, so two devices can
-  // move channels at the same time
-  order?: Record<AutomergeUrl /* channel */, string>
-  // The channel for what you save, only you are in it. Also in `channels`, so
-  // one that another device made at the same time stays an ordinary channel
-  saved?: AutomergeUrl /* ZernoChannel */
-  // Who can know where your devices signal that they are online
-  audience?: Record<string /* GroupId */, string[] /* Account ids */>
 }
 
 export interface ZernoDevice {
@@ -54,33 +47,6 @@ export interface ZernoDevice {
 export interface ZernoContact {
   name?: string
   note?: string
-}
-
-/**
- * Your channels in your order, each one once. Those without a key were added
- * before there was an order, they come last
- */
-export function orderedChannels(
-  channels: AutomergeUrl[],
-  order: ZernoWorkspace["order"] = {}
-): AutomergeUrl[] {
-  return [...new Set(channels)].sort((a, b) => {
-    const [keyA, keyB] = [order[a], order[b]]
-    if (!keyA && !keyB) return 0
-    if (!keyA) return 1
-    if (!keyB) return -1
-    // Two devices can give the same key
-    if (keyA === keyB) return a < b ? -1 : 1
-    return keyA < keyB ? -1 : 1
-  })
-}
-
-/** Adds the channel above the others */
-export function addChannel(d: ZernoWorkspace, channel: AutomergeUrl): void {
-  const first = orderedChannels(d.channels, d.order).at(0)
-  d.channels.push(channel)
-  d.order ??= {}
-  d.order[channel] = generateKeyBetween(null, first && d.order[first])
 }
 
 export class WorkspaceService {
@@ -109,47 +75,6 @@ export class WorkspaceService {
     }
   }
 
-  async openChannel(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channel: DocHandle<ZernoChannel>
-  }): Promise<void> {
-    if (args.workspace.fullDoc().channels.some((c) => c === args.channel.url)) {
-      throw new Error("Channel already opened in your workspace")
-    }
-    await args.workspace.change((d) => addChannel(d, args.channel.url))
-  }
-
-  /** Moves the channel to the place `index` of your list */
-  async moveChannel(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channelUrl: AutomergeUrl
-    index: number
-  }): Promise<void> {
-    const { channels, order = {}, saved } = args.workspace.fullDoc()
-    const urls = orderedChannels(channels, order).filter(
-      (url) => url !== args.channelUrl && url !== saved
-    )
-    urls.splice(args.index, 0, args.channelUrl)
-
-    const isFirst = args.index === 0
-    const isLast = args.index === urls.length - 1
-    const from = isFirst ? null : order[urls[args.index - 1]]
-    const to = isLast ? null : order[urls[args.index + 1]]
-
-    await args.workspace.change((d) => {
-      d.order ??= {}
-      const fits =
-        from !== undefined && to !== undefined && (!from || !to || from < to)
-      if (fits) {
-        d.order[args.channelUrl] = generateKeyBetween(from, to)
-        return
-      }
-      // A neighbour has no key yet, or both have the same one
-      const keys = generateNKeysBetween(null, null, urls.length)
-      for (const [i, url] of urls.entries()) d.order[url] = keys[i]
-    })
-  }
-
   /** Empty fields are removed, and so is a contact left with none */
   editContact(args: {
     workspace: DocHandle<ZernoWorkspace>
@@ -169,25 +94,6 @@ export class WorkspaceService {
     })
   }
 
-  /** Never moves back, so an older tab cannot unread what another read */
-  markRead(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channelUrl: AutomergeUrl
-    until: Record<string /* Account id */, number>
-  }): void {
-    const read = args.workspace.fullDoc().lastRead[args.channelUrl] ?? {}
-    const newer = Object.entries(args.until).filter(
-      ([author, until]) => until > (read[author] ?? 0)
-    )
-    if (newer.length === 0) return
-
-    args.workspace.change((d) => {
-      d.lastRead[args.channelUrl] ??= {}
-      const channel = d.lastRead[args.channelUrl]
-      for (const [author, until] of newer) channel[author] = until
-    })
-  }
-
   async create(args: {
     privacy: ZernoPrivacy
     name?: string
@@ -195,12 +101,12 @@ export class WorkspaceService {
   }): Promise<DocHandle<ZernoWorkspace>> {
     const account = await this.zerno.accounts.create()
     const profile = await this.profiles.create({
-      account: accountId(account),
+      account,
       name: args.name,
       avatar: args.avatar,
     })
     const workspace = await this.documents.create({
-      account: accountId(account),
+      account,
       channels: [],
       order: {},
       contacts: {},
@@ -239,30 +145,22 @@ export class WorkspaceService {
   }
 
   async accountCode(id: string /* Account id */): Promise<string> {
-    const account = await this.zerno.accounts.find(id)
-    return await this.zerno.accounts.code(account)
+    return await this.zerno.accounts.code(id)
   }
 
   async linkDevice(args: {
     workspace: DocHandle<ZernoWorkspace>
     code: string
   }): Promise<void> {
-    const account = await this.zerno.accounts.find(
-      args.workspace.fullDoc().account
-    )
-    await this.zerno.accounts.link({
-      account,
-      contactCard: decodeContactCard(args.code.trim()),
-    })
+    const { account } = args.workspace.fullDoc()
+    await this.zerno.accounts.link({ account, contactCard: args.code })
   }
 
   async unlinkDevice(args: {
     workspace: DocHandle<ZernoWorkspace>
     device: string
   }): Promise<void> {
-    const account = await this.zerno.accounts.find(
-      args.workspace.fullDoc().account
-    )
+    const { account } = args.workspace.fullDoc()
     await this.zerno.accounts.unlink({ account, device: args.device })
     await args.workspace.change((d) => delete d.devices[args.device])
     await this.profiles.moveOnline(args.workspace)
@@ -273,7 +171,7 @@ export class WorkspaceService {
     kind: ZernoDevice["kind"]
     name: string
   }): void {
-    const id = this.zerno.identity.id("string")
+    const id = this.zerno.identity.id
     if (args.workspace.fullDoc().devices[id]) return
     args.workspace.change((d) => {
       d.devices[id] = { kind: args.kind, name: args.name, added: Date.now() }
@@ -314,40 +212,5 @@ export class WorkspaceService {
   ): Promise<DocHandle<ZernoWorkspace>> {
     const signal = AbortSignal.timeout(timeout)
     return await this.documents.find(id, { signal })
-  }
-
-  /** The channel has another address since it was upgraded */
-  async replaceChannel(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    from: AutomergeUrl
-    to: AutomergeUrl
-  }): Promise<void> {
-    const { from, to } = args
-    await args.workspace.change((d) => {
-      const index = d.channels.indexOf(from)
-      if (index === -1) return
-      // Set in place: two devices that do it at once do not add it twice
-      if (d.channels.includes(to)) d.channels.splice(index, 1)
-      else d.channels[index] = to
-      if (d.saved === from) d.saved = to
-      for (const map of [d.order, d.lastRead, d.drafts]) {
-        if (!map?.[from]) continue
-        map[to] ??= JSON.parse(JSON.stringify(map[from]))
-        delete map[from]
-      }
-    })
-  }
-
-  async closeChannel(args: {
-    workspace: DocHandle<ZernoWorkspace>
-    channelId: AutomergeUrl
-  }): Promise<void> {
-    await args.workspace.change((d) => {
-      // Two devices that added it at the same time left it here twice
-      for (let i = d.channels.length - 1; i >= 0; i--) {
-        if (d.channels[i] === args.channelId) d.channels.splice(i, 1)
-      }
-      delete d.order?.[args.channelId]
-    })
   }
 }

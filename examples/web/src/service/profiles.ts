@@ -1,5 +1,5 @@
 import type { AutomergeUrl, DocHandle } from "zerno-core"
-import { isSignalAddress, Power, toHex, type Zerno } from "zerno-core"
+import { isSignalAddress, Power, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
@@ -31,6 +31,16 @@ export interface ZernoPrivacy {
   online: boolean
   typing: boolean
   seen: boolean
+}
+
+/** Your profile and who may know what about you */
+export interface ZernoOwnProfile {
+  // TODO(old-accounts): `profile` and `privacy` are required once every account
+  // has version 2
+  profile?: AutomergeUrl /* ZernoProfile */
+  privacy?: ZernoPrivacy
+  // Who can know where your devices signal that they are online
+  audience?: Record<string /* GroupId */, string[] /* Account ids */>
 }
 
 export const DEFAULT_PRIVACY: ZernoPrivacy = {
@@ -115,7 +125,7 @@ export class ProfileService {
     })
     await this.zerno.power.grant({
       id: profile.url,
-      member: await this.zerno.accounts.find(args.account),
+      member: args.account,
       power: Power.edit(),
     })
     return profile
@@ -148,13 +158,23 @@ export class ProfileService {
     })
   }
 
-  /** Lets everyone in the channel read your profile, later members too */
+  /**
+   * Lets everyone in the channel read your profile, later members too. Only
+   * what writers have in a channel is shown, so nothing happens for others.
+   */
   async share(args: {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
     const { profile, account } = args.workspace.fullDoc()
-    if (!profile) return
+    const { shared } = args.channel.fullDoc()
+    if (!profile || !shared) return
+    const canEdit = await this.zerno.power.hasAtLeast({
+      id: shared,
+      member: account,
+      power: Power.edit(),
+    })
+    if (!canEdit) return
     const index = await this.contents.index(args.channel, account)
     if (index.fullDoc().profile === profile) return
     await this.zerno.groups.addDocument({
@@ -196,10 +216,8 @@ export class ProfileService {
     const before = args.workspace.fullDoc().audience ?? {}
     const now: Record<string, string[]> = {}
     for (const group of args.groups) {
-      const members: string[] = []
-      for (const member of await this.zerno.groups.members(group)) {
-        members.push(toHex(member.id.toBytes()))
-      }
+      const found = await this.zerno.groups.members(group)
+      const members = found.map((member) => member.id)
       // Not synced yet
       if (members.length > 0) now[group] = members.sort()
     }

@@ -45,7 +45,7 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
         : parseChannelLink(text)?.channel
       if (!id) throw new Error("This is not a channel link")
       const channel = await service.channels.find(id)
-      await service.workspaces.openChannel({
+      await service.channelList.open({
         workspace,
         channel,
       })

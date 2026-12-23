@@ -5,6 +5,8 @@ import type {
   Repo,
 } from "@automerge/automerge-repo";
 import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
+import type { Power } from "@keyhive/keyhive/slim";
+import type { GroupService } from "./groups.js";
 import {
   VersionedDocuments,
   type Versioned,
@@ -14,16 +16,47 @@ import {
 /** Upper bound for .find(...) when the caller provides no signal. */
 const DEFAULT_FIND_TIMEOUT_MS = 120_000;
 
-export class DocumentService {
-  constructor(private readonly repo: Repo<KeyhiveExtensions>) {}
+/** The group a new document is shared with, and what its members may do */
+export interface SharedWith {
+  group: string;
+  power: Power;
+}
 
-  async create<T>(initialValue: T): Promise<DocHandle<T, KeyhiveExtensions>> {
-    return await this.repo.create<T>(initialValue);
+/**
+ * Documents that sync between devices. `create`, `change` and `delete` resolve
+ * once the change is stored on this device; the relay gets it later.
+ */
+export class DocumentService {
+  constructor(
+    private readonly repo: Repo<KeyhiveExtensions>,
+    private readonly groups: GroupService,
+  ) {}
+
+  /**
+   * Creates a document that only this device can open, or the members of a
+   * group too. Values read from other documents can be used as they are.
+   */
+  async create<T>(
+    initialValue: T,
+    sharedWith?: SharedWith,
+  ): Promise<DocHandle<T, KeyhiveExtensions>> {
+    const document = await this.repo.create<T>(initialValue);
+    if (sharedWith) {
+      await this.groups.addDocument({ ...sharedWith, id: document.url });
+    }
+    return document;
+  }
+
+  /** The document if it is open and readable now. Never waits for the relay */
+  get<T>(id: AutomergeUrl): DocHandle<T, KeyhiveExtensions> | undefined {
+    const state = this.repo.query<T>(id).state();
+    return state.status === "ready" ? state.handle : undefined;
   }
 
   /**
-   * Finds a document, waiting while it is unavailable: a document shared with
-   * us becomes readable only once its keys arrive.
+   * Opens a document, waiting while it is unavailable: one that someone shared
+   * becomes readable only once its keys arrive. Gives up after two minutes
+   * unless there is a `signal`.
    */
   async find<T>(
     id: AutomergeUrl,
@@ -60,11 +93,12 @@ export class DocumentService {
     });
   }
 
-  async delete(id: AutomergeUrl) {
+  /** Deletes the document */
+  async delete(id: AutomergeUrl): Promise<void> {
     await this.repo.delete(id);
   }
 
-  /** Documents of a type whose format changes over time */
+  /** Documents of one type whose format changes over time */
   versioned<T extends Versioned>(
     options: VersionedOptions<T>,
   ): VersionedDocuments<T> {

@@ -67,7 +67,7 @@ function NoAccessNotice({ url, name }: { url: AutomergeUrl; name: string }) {
   const navigate = useNavigate()
 
   const close = async () => {
-    await service.workspaces.closeChannel({ workspace, channelId: url })
+    await service.channelList.close({ workspace, channelUrl: url })
     navigate("/")
   }
 

@@ -1,5 +1,6 @@
 export * from "./service.js"
 export * from "./workspaces.js"
+export * from "./channel-list.js"
 export * from "./drafts.js"
 export * from "./channels.js"
 export * from "./contents.js"
