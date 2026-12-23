@@ -71,8 +71,7 @@ function read(bytes: Uint8Array): Here | undefined {
  */
 export function useNotePresence(
   channel: DocHandle<ZernoChannel>,
-  note: AutomergeUrl | undefined,
-  canWrite: boolean
+  note: AutomergeUrl | undefined
 ): [NotePresence[], (state: LiveState) => void] {
   const zerno = useZerno()
   const { workspace, account } = useAppContext()
@@ -86,13 +85,6 @@ export function useNotePresence(
   const [heard, setHeard] = useState(new Map<string /* Device */, Here>())
   const mine = useRef<Here>(undefined)
   const tell = useRef<() => void>(undefined)
-
-  useEffect(() => {
-    if (address || !canWrite) return
-    // TODO(old-channels): made before notes
-    const live = { address: zerno.signals.address(), key: zerno.signals.key() }
-    channel.change((d) => (d.live ??= live)).catch(console.error)
-  }, [zerno, channel, address, canWrite])
 
   useEffect(() => {
     mine.current = note && { note, edits: [] }

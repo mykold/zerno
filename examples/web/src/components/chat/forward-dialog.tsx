@@ -1,17 +1,16 @@
 import { useState } from "react"
 import { CheckIcon } from "lucide-react"
-import { Power, useDocument, usePower, type AutomergeUrl } from "zerno-react"
+import { useDocument, type AutomergeUrl } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { useAppContext } from "@/app-context"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { useIsTouch } from "@/hooks/browser"
-import { useChannelUrls } from "@/hooks/channels"
+import { useCanWrite, useChannelUrls } from "@/hooks/channels"
 import { useForwardMessages } from "@/hooks/messages"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { ZernoChannel, ZernoMessage } from "@/service"
@@ -133,10 +132,8 @@ interface ChannelOptionProps {
 
 function ChannelOption({ url, query, isPicked, onToggle }: ChannelOptionProps) {
   const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
-  const { service } = useAppContext()
-  const canWrite = !!usePower(url)?.atLeast(Power.edit())
+  const canWrite = useCanWrite(url)
   if (!channel || !canWrite) return null
-  if (!service.channels.isCurrent(channel)) return null
   if (!channel.name.toLowerCase().includes(query)) return null
 
   return (

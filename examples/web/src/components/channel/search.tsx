@@ -21,7 +21,7 @@ import { useNames } from "@/hooks/accounts"
 import {
   isPhoto,
   messageText,
-  type ZernoChannel,
+  type ChannelContent,
   type ZernoMessage,
 } from "@/service"
 import { formatTimestamp } from "@/utilities"
@@ -38,7 +38,7 @@ function hasKind({ content, files = [] }: ZernoMessage, kind: Kind): boolean {
 }
 
 /** Finds messages in the channel, picking one jumps to it via `?message=` */
-export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
+export function ChannelSearch({ content }: { content: ChannelContent }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [kind, setKind] = useState<Kind>()
@@ -46,7 +46,7 @@ export function ChannelSearch({ channel }: { channel: ZernoChannel }) {
   const [, setSearchParams] = useSearchParams()
   const nameOf = useNames()
 
-  const { messages, hasOlder, loadOlder } = useMessagePages(channel)
+  const { messages, hasOlder, loadOlder } = useMessagePages(content)
 
   const results = useMemo(() => {
     if (!deferredQuery && !kind) return []

@@ -30,7 +30,7 @@ export type {
   Versioned,
   VersionedOptions,
 } from "./versions.js";
-export type { GroupMember } from "./groups.js";
+export type { GroupDocument, GroupMember } from "./groups.js";
 export type { DocMember } from "./power.js";
 export type { Account, Creator } from "./accounts.js";
 export type { Invite } from "./invites.js";

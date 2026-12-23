@@ -1,13 +1,11 @@
-import {
-  parseAutomergeUrl,
-  type AutomergeUrl,
-  type DocHandle,
-} from "@automerge/automerge-repo"
+import { parseAutomergeUrl } from "@automerge/automerge-repo"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
-import { Power, toHex, type Zerno } from "zerno-core"
+import { Power, toHex } from "zerno-core"
+import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
+import type { ContentService } from "./contents.js"
 
 const MB = 1024 * 1024
 
@@ -98,6 +96,7 @@ export class FileService {
   private readonly zerno: Zerno
   private readonly relays: WebSocketNetworkAdapter[]
   private readonly storage: IndexedDBStorageAdapter
+  private readonly contents: ContentService
 
   // Opening a list brings all of it from the relay, so only these are opened
   private readonly requested = new Set<AutomergeUrl /* ZernoFileList */>()
@@ -106,11 +105,13 @@ export class FileService {
   constructor(
     zerno: Zerno,
     relays: WebSocketNetworkAdapter[],
-    storage: IndexedDBStorageAdapter
+    storage: IndexedDBStorageAdapter,
+    contents: ContentService
   ) {
     this.zerno = zerno
     this.relays = relays
     this.storage = storage
+    this.contents = contents
   }
 
   /** Lets the file load, with the others in its list */
@@ -141,11 +142,12 @@ export class FileService {
   /** Stores the file, resolves once the relay has it or while offline */
   async save(args: {
     channel: DocHandle<ZernoChannel>
+    author: string /* Account id */
     file: ZernoUnsentFile
     onProgress: (bytes: number) => void
   }): Promise<ZernoFile> {
     const { bytes, ...about } = args.file
-    const list = await this.myFileList(args.channel, bytes.length)
+    const list = await this.myFileList(args, bytes.length)
 
     await list.change((d) => {
       d.files[about.id] = []
@@ -206,23 +208,21 @@ export class FileService {
 
   /** This device's file list in `channel`, a new one if `size` does not fit */
   private async myFileList(
-    channel: DocHandle<ZernoChannel>,
+    args: { channel: DocHandle<ZernoChannel>; author: string },
     size: number
   ): Promise<DocHandle<ZernoFileList>> {
+    const { channel, author } = args
     if (size > MAX_SHARED_FILE_SIZE) return await this.startFileList(channel)
 
-    const device = this.zerno.identity.id("string")
-    const current = channel.fullDoc().files?.[device]
+    const index = await this.contents.index(channel, author)
+    const current = index.fullDoc().files
     if (current) {
       const list = await this.zerno.documents.find<ZernoFileList>(current)
       if (hasRoom(list.fullDoc(), size)) return list
     }
 
     const list = await this.startFileList(channel)
-    await channel.change((d) => {
-      d.files ??= {}
-      d.files[device] = list.url
-    })
+    await index.change((d) => (d.files = list.url))
     return list
   }
 

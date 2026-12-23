@@ -316,6 +316,28 @@ export class WorkspaceService {
     return await this.documents.find(id, { signal })
   }
 
+  /** The channel has another address since it was upgraded */
+  async replaceChannel(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    from: AutomergeUrl
+    to: AutomergeUrl
+  }): Promise<void> {
+    const { from, to } = args
+    await args.workspace.change((d) => {
+      const index = d.channels.indexOf(from)
+      if (index === -1) return
+      // Set in place: two devices that do it at once do not add it twice
+      if (d.channels.includes(to)) d.channels.splice(index, 1)
+      else d.channels[index] = to
+      if (d.saved === from) d.saved = to
+      for (const map of [d.order, d.lastRead, d.drafts]) {
+        if (!map?.[from]) continue
+        map[to] ??= JSON.parse(JSON.stringify(map[from]))
+        delete map[from]
+      }
+    })
+  }
+
   async closeChannel(args: {
     workspace: DocHandle<ZernoWorkspace>
     channelId: AutomergeUrl

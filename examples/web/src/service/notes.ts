@@ -3,6 +3,7 @@ import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
+import type { ContentService } from "./contents.js"
 
 /** A text that the members of a channel write together */
 export interface ZernoNote {
@@ -19,9 +20,11 @@ export interface ZernoNoteInfo {
 
 export class NoteService {
   private readonly zerno: Zerno
+  private readonly contents: ContentService
 
-  constructor(zerno: Zerno) {
+  constructor(zerno: Zerno, contents: ContentService) {
     this.zerno = zerno
+    this.contents = contents
   }
 
   async create(args: {
@@ -49,8 +52,9 @@ export class NoteService {
     note: AutomergeUrl
     pinned: boolean
   }) {
-    await args.channel.change((d) => {
-      const info = d.notes?.[args.note]
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => {
+      const info = d.notes[args.note]
       if (!info) return
       if (args.pinned) info.pinned = true
       else delete info.pinned
@@ -59,8 +63,9 @@ export class NoteService {
 
   /** Takes the note out of the channel, `put` brings it back */
   async remove(args: { channel: DocHandle<ZernoChannel>; note: AutomergeUrl }) {
-    await args.channel.change((d) => {
-      delete d.notes?.[args.note]
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => {
+      delete d.notes[args.note]
     })
   }
 
@@ -69,8 +74,8 @@ export class NoteService {
     note: AutomergeUrl
     info: ZernoNoteInfo
   }) {
-    await args.channel.change((d) => {
-      d.notes ??= {} // TODO(old-channels)
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => {
       d.notes[args.note] = { ...args.info }
     })
   }

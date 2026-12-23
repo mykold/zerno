@@ -119,7 +119,7 @@ function LoadedChannel({
   const { workspace } = useAppContext()
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
-  const unread = useUnread(url, channel)
+  const unread = useUnread(url)
   const typers = useTypers(useDocHandle<ZernoChannel>(url))
   const hasDraft = useDocSelector(workspace, (d) =>
     Boolean(d.drafts[url]?.content.trim())

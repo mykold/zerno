@@ -1,8 +1,8 @@
 import { useEffect } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { usePower } from "zerno-react"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useChannelPower } from "@/hooks/channels"
 import { cn } from "cn"
 
 // Every power includes the ones before it
@@ -31,7 +31,7 @@ export function PowerSelect({
   onValueChange,
   forPerson,
 }: PowerSelectProps) {
-  const myPower = usePower(url)
+  const myPower = useChannelPower(url)
 
   const powers = forPerson ? POWERS.filter((p) => p.value !== "relay") : POWERS
   const allowed = powers.filter(

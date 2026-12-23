@@ -2,6 +2,7 @@ import type { AutomergeUrl, DocHandle } from "zerno-core"
 import { isSignalAddress, Power, toHex, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
+import type { ContentService } from "./contents.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
 export const MAX_NAME_LENGTH = 32
@@ -93,9 +94,11 @@ export function readProfile(profile: ZernoProfile): ZernoProfile {
 
 export class ProfileService {
   private readonly zerno: Zerno
+  private readonly contents: ContentService
 
-  constructor(zerno: Zerno) {
+  constructor(zerno: Zerno, contents: ContentService) {
     this.zerno = zerno
+    this.contents = contents
   }
 
   /** Every device of the account can edit it */
@@ -151,17 +154,15 @@ export class ProfileService {
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
     const { profile, account } = args.workspace.fullDoc()
-    const { group, profiles } = args.channel.fullDoc()
-    if (!profile || profiles?.[account] === profile) return
+    if (!profile) return
+    const index = await this.contents.index(args.channel, account)
+    if (index.fullDoc().profile === profile) return
     await this.zerno.groups.addDocument({
-      group,
+      group: args.channel.fullDoc().group,
       id: profile,
       power: Power.read(),
     })
-    await args.channel.change((d) => {
-      d.profiles ??= {}
-      d.profiles[account] = profile
-    })
+    await index.change((d) => (d.profile = profile))
   }
 
   /** Writes at most once an hour, every write stays in the history */

@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { Power, useDocHandle, usePower } from "zerno-react"
+import { useDocHandle } from "zerno-react"
 import { toast } from "sonner"
 import { useSearchParams } from "react-router"
 import {
@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog"
 
 import { useAppContext } from "@/app-context"
-import { useSavedUrl } from "@/hooks/channels"
+import { useCanWrite, useSavedUrl } from "@/hooks/channels"
 import {
   originalId,
   useMessagePages,
@@ -54,7 +54,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
 import { channelLink } from "@/lib/channel-link"
-import type { ZernoChannel, ZernoMessage } from "@/service"
+import type { ChannelContent, ZernoChannel, ZernoMessage } from "@/service"
 import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
 import { EmptyChannel } from "./empty-channel"
@@ -136,11 +136,13 @@ export function ChannelMessageListSkeleton() {
 export interface ChannelMessageListProps {
   selectedChannelUrl: AutomergeUrl
   selectedChannel: ZernoChannel
+  content: ChannelContent
 }
 
 export function ChannelMessageList({
   selectedChannelUrl,
   selectedChannel,
+  content,
 }: ChannelMessageListProps) {
   const { service, workspace, account: myId } = useAppContext()
 
@@ -150,8 +152,8 @@ export function ChannelMessageList({
   )
 
   const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =
-    useMessagePages(selectedChannel)
-  const reactions = useReactions(pages, selectedChannel.messages)
+    useMessagePages(content)
+  const reactions = useReactions(pages, content.messages)
   const messagesById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages]
@@ -161,7 +163,7 @@ export function ChannelMessageList({
   const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
     suspense: true,
   })
-  const canWrite = !!usePower(selectedChannelUrl)?.atLeast(Power.edit())
+  const canWrite = useCanWrite(selectedChannelUrl)
 
   const toggleReaction = useCallback(
     async (id: string, emoji: string) => {

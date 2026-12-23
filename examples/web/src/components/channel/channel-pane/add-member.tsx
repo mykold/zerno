@@ -13,6 +13,7 @@ import { AccountName } from "@/components/account-name"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
 import { useChannelAccounts } from "@/hooks/accounts"
+import { useChannelContent } from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 
@@ -51,10 +52,10 @@ function useAddMember({ url, setView }: ViewProps) {
 // MARK: AddView
 
 export function AddView({ url, setView }: ViewProps) {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
+  const content = useChannelContent(url)
 
   let waiting = 0
-  for (const invite of Object.values(channel.invites ?? {})) {
+  for (const invite of Object.values(content?.invites ?? {})) {
     if (!invite.joined) waiting++
   }
 

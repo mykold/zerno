@@ -26,9 +26,9 @@ import { Input } from "@/components/ui/input"
 import type { NotePresence } from "@/hooks/note-presence"
 import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
-import { useRelayOffline } from "@/hooks/relay"
 import {
   lastEdit,
+  type ChannelContent,
   type ZernoChannel,
   type ZernoNote,
   type ZernoNoteInfo,
@@ -69,7 +69,7 @@ function compare(a: Entry, b: Entry, sort: NotesSort): number {
 
 export interface NoteListProps {
   channel: DocHandle<ZernoChannel>
-  notes: ZernoChannel["notes"]
+  notes: ChannelContent["notes"]
   canWrite: boolean
   people: NotePresence[]
 }
@@ -80,20 +80,14 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const sort = useSyncExternalStore(onSettingsChange, () => settings.notesSort)
   const [query, setQuery] = useState("")
   const [isCreating, setIsCreating] = useState(false)
-  // TODO(old-channels): they have no list yet, and two started apart would not
-  // become one
-  const isOffline = useRelayOffline() && !notes
   useMinutes()
 
-  const urls = useMemo(
-    () => Object.keys(notes ?? {}) as AutomergeUrl[],
-    [notes]
-  )
+  const urls = useMemo(() => Object.keys(notes) as AutomergeUrl[], [notes])
   const [docs] = useDocuments<ZernoNote>(urls, { suspense: false })
   const entries = useMemo(() => {
     const entries: Entry[] = []
     for (const url of urls) {
-      const info = notes![url]
+      const info = notes[url]
       const note = docs.get(url)
       const edited = (note && lastEdit(note)) ?? {
         author: info.author,
@@ -153,17 +147,11 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
           <EmptyHeader>
             <EmptyTitle>No notes yet</EmptyTitle>
             <EmptyDescription>
-              {canWrite && isOffline
-                ? "Go online to write the first one."
-                : "Plans, lists and drafts that the channel writes together."}
+              Plans, lists and drafts that the channel writes together.
             </EmptyDescription>
           </EmptyHeader>
           {canWrite && (
-            <Button
-              size="sm"
-              disabled={isOffline || isCreating}
-              onClick={create}
-            >
+            <Button size="sm" disabled={isCreating} onClick={create}>
               New note
             </Button>
           )}

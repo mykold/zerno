@@ -9,6 +9,13 @@ import * as Automerge from "@automerge/automerge"
 import { fromHex, toHex, type DocHandle, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
+import {
+  contentOf,
+  type ChannelContent,
+  type ContentService,
+  type ZernoIndex,
+  type ZernoShared,
+} from "./contents.js"
 import type { ZernoFile } from "./files.js"
 import type { ZernoMessageList } from "./messages.js"
 import type { ZernoNote } from "./notes.js"
@@ -113,10 +120,16 @@ function toGroup(
 export class DatabaseService {
   private readonly zerno: Zerno
   private readonly storage: IndexedDBStorageAdapter
+  private readonly contents: ContentService
 
-  constructor(zerno: Zerno, storage: IndexedDBStorageAdapter) {
+  constructor(
+    zerno: Zerno,
+    storage: IndexedDBStorageAdapter,
+    contents: ContentService
+  ) {
     this.zerno = zerno
     this.storage = storage
+    this.contents = contents
   }
 
   /** Everything stored, by channel, largest first */
@@ -209,8 +222,9 @@ export class DatabaseService {
     if (profile) owners.set(profile, account)
     for (const url of channels) {
       if (!documents.has(documentKey(url))) continue
-      const channel = await this.find<ZernoChannel>(url)
-      for (const [id, url] of Object.entries(channel?.profiles ?? {})) {
+      const channel = await this.findChannel(url)
+      if (!channel) continue
+      for (const [id, url] of Object.entries(channel.profiles)) {
         owners.set(url, id)
       }
     }
@@ -238,11 +252,11 @@ export class DatabaseService {
   ): Promise<DatabaseGroup | undefined> {
     const channelSize = this.take(url, documents)
     if (!channelSize) return undefined
-    const channel = await this.find<ZernoChannel>(url)
+    const channel = await this.findChannel(url)
     const entries: DatabaseEntry[] = [
       {
         ...channelSize,
-        used: channel ? contentSize(channel) : 0,
+        used: channel ? contentSize(channel.doc) : 0,
         id: url,
         kind: "channel",
         url,
@@ -250,7 +264,15 @@ export class DatabaseService {
     ]
     if (!channel) return toGroup(url, "Channel without access", entries)
 
-    for (const url of Object.keys(channel.notes ?? {}) as AutomergeUrl[]) {
+    for (const url of channel.parts) {
+      const size = this.take(url, documents)
+      if (!size) continue
+      const part = await this.find(url)
+      const used = part ? contentSize(part) : 0
+      entries.push({ ...size, used, id: url, kind: "channel", url })
+    }
+
+    for (const url of Object.keys(channel.notes) as AutomergeUrl[]) {
       const size = this.take(url, documents)
       if (!size) continue
       const note = await this.find<ZernoNote>(url)
@@ -265,7 +287,7 @@ export class DatabaseService {
     }
 
     const filesOf = new Map<AutomergeUrl /* ZernoFileList */, ZernoFile[]>()
-    for (const list of Object.values(channel.files ?? {})) {
+    for (const list of Object.values(channel.files)) {
       filesOf.set(list, [])
     }
 
@@ -320,7 +342,34 @@ export class DatabaseService {
         files,
       })
     }
-    return toGroup(url, `#${channel.name}`, entries)
+    return toGroup(url, `#${channel.doc.name}`, entries)
+  }
+
+  private async findChannel(url: AutomergeUrl): Promise<
+    | (ChannelContent & {
+        doc: ZernoChannel
+        /** The documents that say what is in it */
+        parts: AutomergeUrl[]
+      })
+    | undefined
+  > {
+    const doc = await this.find<ZernoChannel>(url)
+    if (!doc) return undefined
+    const indexes = await this.contents.indexes(doc)
+    const found = new Map<AutomergeUrl, ZernoIndex | undefined>()
+    for (const { url } of indexes) {
+      found.set(url, await this.find<ZernoIndex>(url))
+    }
+    const parts = [...found.keys()]
+    if (doc.shared) parts.push(doc.shared)
+    if (doc.previous) parts.push(doc.previous)
+    const content = contentOf({
+      channel: doc,
+      shared: doc.shared && (await this.find<ZernoShared>(doc.shared)),
+      indexes,
+      find: (url) => found.get(url),
+    })
+    return { ...content, doc, parts }
   }
 
   private async measure(prefix: string): Promise<StoredSize> {

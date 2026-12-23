@@ -4,7 +4,8 @@ import type {
   LocalKeyhive,
 } from "@automerge/automerge-repo-keyhive";
 import { DocumentId, Identifier, Power } from "@keyhive/keyhive/slim";
-import { fromHex, toHex } from "./bytes.js";
+import { fromHex } from "./bytes.js";
+import { delegations, holdersOf } from "./delegations.js";
 
 type CreatePolicy = NonNullable<KeyhiveBackendOptions["policy"]>;
 type Policy = ReturnType<CreatePolicy>;
@@ -93,31 +94,12 @@ export class Writers implements Policy {
    * document does not open for whoever joins after they left.
    */
   private async couldEdit(author: string, document: string): Promise<boolean> {
-    const editors = await this.local!.queue.run(async () => {
-      const keyhive = this.local!.keyhive();
-      const id = new DocumentId(fromHex(document));
-      if (!(await keyhive.hasDocument(id))) return undefined;
-
-      const principal = await keyhive.getPrincipal(id.toIdentifier());
-      const editors = new Map<string, string[]>();
-      for (const event of (
-        await keyhive.membershipOpsForAgent(principal)
-      ).values()) {
-        const delegation = event.asSignedDelegation()?.delegation;
-        if (!delegation?.can.atLeast(Power.edit())) continue;
-        const subject = toHex(delegation.subject.toBytes());
-        const delegates = editors.get(subject) ?? [];
-        delegates.push(toHex(delegation.delegate.toBytes()));
-        editors.set(subject, delegates);
-      }
-      return editors;
-    });
-    if (!editors) return false;
-
-    const reached = new Set([document]);
-    for (const id of reached) {
-      for (const delegate of editors.get(id) ?? []) reached.add(delegate);
-    }
-    return reached.has(author);
+    const id = new DocumentId(fromHex(document));
+    const isKnown = await this.local!.queue.run(() =>
+      this.local!.keyhive().hasDocument(id),
+    );
+    if (!isKnown) return false;
+    const found = await delegations(this.local!, id.toIdentifier());
+    return holdersOf(document, Power.edit(), found).has(author);
   }
 }

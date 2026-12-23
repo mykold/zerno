@@ -1,4 +1,4 @@
-import { Power, toHex } from "zerno-core"
+import { Power, accountId, toHex } from "zerno-core"
 import type {
   Account,
   AutomergeUrl,
@@ -9,32 +9,47 @@ import type {
   Zerno,
 } from "zerno-core"
 
+import type { ContentService, ZernoShared } from "./contents.js"
 import type { ZernoNoteInfo } from "./notes.js"
 import { addChannel, type ZernoWorkspace } from "./workspaces.js"
 import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
+/**
+ * Only admins write it. What members write is in their own indexes and in
+ * `shared`
+ */
 export interface ZernoChannel extends Versioned {
   name: string
   icon?: string /* Name of a lucide icon */
   group: string /* GroupId */
   owner: string /* Account id */
+  // TODO(old-channels): required once every channel has version 2
+  directory?: string /* GroupId, its documents are the indexes */
+  shared?: AutomergeUrl /* ZernoShared */
+  // Replaced when someone is removed, so they stop hearing them
+  typing?: string /* Signal address */
+  live?: ZernoLive
+
+  previous?: AutomergeUrl /* ZernoChannel this one replaced */
+  // Nobody writes these since version 2: they keep what was in the channel
+  // before, also of those who left or have not opened the app since
   messages: Record<
     string /* Device Identifier */,
     AutomergeUrl /* ZernoMessageList */
   >
-  invites?: Record<string /* Invite identity */, ZernoInvite>
   files?: Record<
     string /* Device Identifier */,
     AutomergeUrl /* ZernoFileList */
   >
   profiles?: Record<string /* Account id */, AutomergeUrl /* ZernoProfile */>
-  // TODO(old-channels): `notes`, `typing` and `live` are required once every
-  // channel from before 2026-12-16 has them: someone who can write adds them by
-  // typing a message, opening the notes and making one
+  // TODO(old-channels): version 2 has them in `shared`
   notes?: Record<AutomergeUrl /* ZernoNote */, ZernoNoteInfo>
-  // Replaced when someone is removed, so they stop hearing them
-  typing?: string /* Signal address */
-  live?: ZernoLive
+  invites?: Record<string /* Invite identity */, ZernoInvite>
+}
+
+/** A copy that can be put into another document */
+function plain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
 }
 
 /** Where members tell each other what they are typing in the notes */
@@ -55,18 +70,95 @@ export interface ZernoInvite {
 
 export class ChannelService {
   private readonly zerno: Zerno
+  private readonly contents: ContentService
   readonly documents: VersionedDocuments<ZernoChannel>
   private creatingSaved?: Promise<DocHandle<ZernoChannel>>
 
-  constructor(zerno: Zerno) {
+  constructor(zerno: Zerno, contents: ContentService) {
     this.zerno = zerno
+    this.contents = contents
     this.documents = zerno.documents.versioned<ZernoChannel>({
-      version: 1,
-      migrations: {},
+      version: 2,
+      migrations: {
+        2: { replace: (channel) => this.split(channel) },
+      },
+      canReplace: (channel, next) => this.canReplace(channel, next),
     })
   }
 
-  /** Whether this build can show it and write in it */
+  // TODO(old-channels)
+  /** Everyone who can write could change all of a channel of version 1 */
+  private async split(
+    channel: DocHandle<ZernoChannel>
+  ): Promise<DocHandle<ZernoChannel>> {
+    const old = plain(channel.fullDoc())
+    const { name, icon, group, owner, messages, files, profiles } = old
+    const { notes = {}, invites = {} } = old
+    return await this.build(
+      {
+        name,
+        ...(icon && { icon }),
+        group,
+        owner,
+        previous: channel.url,
+        messages,
+        ...(files && { files }),
+        ...(profiles && { profiles }),
+      },
+      { notes, invites }
+    )
+  }
+
+  private async canReplace(
+    channel: DocHandle<ZernoChannel>,
+    next: DocHandle<ZernoChannel>
+  ): Promise<boolean> {
+    const { group } = channel.fullDoc()
+    if (next.fullDoc().group !== group) return false
+    const maker = await this.zerno.accounts.creator({
+      id: next.url,
+      accounts: [],
+    })
+    const admins = await this.zerno.groups.holders({
+      group,
+      power: Power.admin(),
+    })
+    return !!maker && admins.has(maker.device)
+  }
+
+  /** Whether this account administers the channel */
+  private async isAdmin(channel: ZernoChannel, account: string) {
+    for (const member of await this.zerno.groups.members(channel.group)) {
+      if (toHex(member.id.toBytes()) !== account) continue
+      return member.power.atLeast(Power.admin())
+    }
+    return false
+  }
+
+  /** The channel that is used now instead of this one, or this one */
+  async findCurrent(url: AutomergeUrl): Promise<DocHandle<ZernoChannel>> {
+    const channel = await this.find(url)
+    const { previous } = channel.fullDoc()
+    if (!previous) return channel
+    const chosen = await this.find(previous)
+    return this.isCurrent(chosen.fullDoc()) ? chosen : channel
+  }
+
+  /**
+   * Upgrades the channel if this account may, and returns the one in use now:
+   * someone else may have done it
+   */
+  async migrate(
+    url: AutomergeUrl,
+    account: string
+  ): Promise<DocHandle<ZernoChannel>> {
+    const channel = await this.find(url)
+    if (this.documents.status(channel.fullDoc()) !== "old") return channel
+    if (!(await this.isAdmin(channel.fullDoc(), account))) return channel
+    return await this.documents.migrate(channel)
+  }
+
+  /** Whether this build can write in it. It can read older ones too */
   isCurrent(channel: ZernoChannel): boolean {
     return this.documents.status(channel) === "current"
   }
@@ -93,23 +185,61 @@ export class ChannelService {
     // Every device of the account administers the group
     const group = await this.zerno.groups.create({ admin: account })
 
+    const channel = await this.build(
+      {
+        name: args.name,
+        ...(args.icon && { icon: args.icon }),
+        group,
+        owner,
+        messages: {},
+      },
+      { notes: {}, invites: {} }
+    )
+    await args.workspace.change((d) => addChannel(d, channel.url))
+    return channel
+  }
+
+  /** The documents of a channel, with the powers its members get */
+  private async build(
+    about: ZernoChannel,
+    content: ZernoShared
+  ): Promise<DocHandle<ZernoChannel>> {
+    const { group } = about
+    const { groups, documents, power } = this.zerno
+    const owner = await this.zerno.accounts.find(about.owner)
+
+    const directory = await groups.create({ admin: owner })
+    await groups.addGroup({
+      group: directory,
+      member: group,
+      power: Power.read(),
+    })
+    const shared = await documents.create<ZernoShared>(content)
+    await groups.addDocument({ group, id: shared.url, power: Power.edit() })
+    // Keyhive tells nobody about a group without documents, and a member could
+    // not add an index to it
+    await groups.addDocument({
+      group: directory,
+      id: shared.url,
+      power: Power.read(),
+    })
+
     const channel = await this.documents.create({
-      name: args.name,
-      ...(args.icon && { icon: args.icon }),
-      group,
-      owner,
-      messages: {},
-      notes: {},
+      ...about,
+      directory,
+      shared: shared.url,
       typing: this.zerno.signals.address(),
       live: this.newLive(),
     })
-    await this.zerno.groups.addDocument({
-      group,
-      id: channel.url,
-      power: Power.edit(),
-    })
-
-    await args.workspace.change((d) => addChannel(d, channel.url))
+    await groups.addDocument({ group, id: channel.url, power: Power.read() })
+    for (const member of await groups.members(group)) {
+      if (!member.power.atLeast(Power.admin())) continue
+      await power.grant({
+        id: channel.url,
+        member: await this.zerno.accounts.find(member.id),
+        power: Power.admin(),
+      })
+    }
     return channel
   }
 
@@ -120,7 +250,9 @@ export class ChannelService {
     const { saved, channels } = workspace.fullDoc()
     if (saved && channels.includes(saved)) {
       const channel = await this.find(saved)
-      if (!this.isCurrent(channel.fullDoc())) throw new Error("Update Zerno")
+      if (!this.isCurrent(channel.fullDoc())) {
+        throw new Error("This channel is not upgraded yet")
+      }
       return channel
     }
 
@@ -179,6 +311,18 @@ export class ChannelService {
       member: account,
       power: args.power,
     })
+    if (args.power.atLeast(Power.admin())) {
+      await this.addAdmin(args.channel, accountId(account))
+    }
+  }
+
+  /** The group only gives power to read the channel document */
+  private async addAdmin(channel: DocHandle<ZernoChannel>, account: string) {
+    await this.zerno.power.grant({
+      id: channel.url,
+      member: await this.zerno.accounts.find(account),
+      power: Power.admin(),
+    })
   }
 
   /** They stop getting new content; what they already synced stays with them */
@@ -186,10 +330,17 @@ export class ChannelService {
     channel: DocHandle<ZernoChannel>
     member: string /* Account id */
   }) {
+    const wasAdmin = await this.isAdmin(args.channel.fullDoc(), args.member)
     await this.zerno.groups.revoke({
       group: args.channel.fullDoc().group,
       member: args.member,
     })
+    if (wasAdmin) {
+      await this.zerno.power.revoke({
+        id: args.channel.url,
+        member: args.member,
+      })
+    }
     const typing = this.zerno.signals.address()
     const live = this.newLive()
     await args.channel.change((d) => {
@@ -243,8 +394,8 @@ export class ChannelService {
       d.invites ??= {}
       d.invites[invite.id] = link
     })
-    await args.channel.change((d) => {
-      d.invites ??= {}
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => {
       d.invites[invite.id] = {
         power: args.power,
         created: Date.now(),
@@ -262,8 +413,9 @@ export class ChannelService {
     note: string
   }): Promise<void> {
     const note = args.note.trim()
-    await args.channel.change((d) => {
-      const invite = d.invites![args.id]!
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => {
+      const invite = d.invites[args.id]!
       if (note) invite.note = note
       else delete invite.note
     })
@@ -281,7 +433,8 @@ export class ChannelService {
     if (members.some((member) => toHex(member.id.toBytes()) === args.id)) {
       await this.zerno.groups.revoke({ group, member: args.id })
     }
-    await args.channel.change((d) => delete d.invites?.[args.id])
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => delete d.invites[args.id])
     await args.workspace.change((d) => delete d.invites?.[args.id])
   }
 
@@ -294,16 +447,19 @@ export class ChannelService {
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
     if (!this.isCurrent(args.channel.fullDoc())) return
-    const { group, invites } = args.channel.fullDoc()
+    const { group } = args.channel.fullDoc()
+    const shared = await this.contents.shared(args.channel)
+    const { invites } = shared.fullDoc()
     const links = args.workspace.fullDoc().invites ?? {}
-    for (const [id, invite] of Object.entries(invites ?? {})) {
+    for (const [id, invite] of Object.entries(invites)) {
       // Only the creator has the link, and loses it once it is settled
       if (!links[id]) continue
       const joined = await this.zerno.invites.joinedBy({ group, id })
       if (!joined && (!invite.expires || invite.expires > Date.now())) continue
       await this.zerno.groups.revoke({ group, member: id })
       if (joined) {
-        await args.channel.change((d) => (d.invites![id]!.joined = joined))
+        if (invite.power === "admin") await this.addAdmin(args.channel, joined)
+        await shared.change((d) => (d.invites[id]!.joined = joined))
       }
       await args.workspace.change((d) => delete d.invites?.[id])
     }

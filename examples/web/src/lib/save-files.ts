@@ -14,6 +14,7 @@ const warnBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
 export async function saveFiles(
   service: Service,
   channel: DocHandle<ZernoChannel>,
+  author: string /* Account id */,
   files: ZernoUnsentFile[]
 ): Promise<ZernoFile[]> {
   if (files.length === 0) return []
@@ -39,6 +40,7 @@ export async function saveFiles(
       saved.push(
         await service.files.save({
           channel,
+          author,
           file,
           onProgress: (bytes) => {
             sent += bytes

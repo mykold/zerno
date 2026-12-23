@@ -14,16 +14,18 @@ import {
 import { useChannelPane, useNotesView } from "@/hooks/navigation"
 import { useOnline } from "@/hooks/presence"
 import { useRelayOffline } from "@/hooks/relay"
-import type { ZernoChannel } from "@/service"
+import type { ChannelContent, ZernoChannel } from "@/service"
 
 export interface ChannelHeaderProps {
   channel: ZernoChannel
+  content: ChannelContent
   isSaved: boolean
   isPaneOpen: boolean
 }
 
 export function ChannelHeader({
   channel,
+  content,
   isSaved,
   isPaneOpen,
 }: ChannelHeaderProps) {
@@ -116,7 +118,7 @@ export function ChannelHeader({
       >
         <NotebookPenIcon />
       </Button>
-      <ChannelSearch channel={channel} />
+      <ChannelSearch content={content} />
     </header>
   )
 }

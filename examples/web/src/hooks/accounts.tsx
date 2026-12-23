@@ -18,6 +18,7 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useChannelContents } from "@/hooks/channels"
 import {
   readProfile,
   type ZernoChannel,
@@ -38,20 +39,18 @@ export function ProfilesProvider({ children }: { children: React.ReactNode }) {
   const { workspace, account } = useAppContext()
   const mine = useDocSelector(workspace, (d) => d.profile)
   const channelUrls = useDocSelector(workspace, (d) => d.channels)
-  const [channels] = useDocuments<ZernoChannel>(channelUrls, {
-    suspense: false,
-  })
+  const contents = useChannelContents(channelUrls)
 
   const urls = useMemo(() => {
     const urls = new Map<string /* Account id */, AutomergeUrl>()
     if (mine) urls.set(account, mine)
-    for (const channel of channels.values()) {
-      for (const [id, url] of Object.entries(channel.profiles ?? {})) {
+    for (const { profiles } of contents.values()) {
+      for (const [id, url] of Object.entries(profiles)) {
         if (!urls.has(id)) urls.set(id, url)
       }
     }
     return urls
-  }, [mine, account, channels])
+  }, [mine, account, contents])
   const [docs] = useDocuments<ZernoProfile>([...urls.values()], {
     suspense: false,
   })
@@ -211,11 +210,10 @@ export function useShareProfile() {
       .then(async () => {
         for (const channel of channels) {
           const doc = channel.fullDoc()
-          if (doc.profiles?.[account] === profile) continue
-          if (!service.channels.isCurrent(doc)) continue
-          // Everyone else finds the profile through the channel document
+          if (!doc.shared || !service.channels.isCurrent(doc)) continue
+          // Only what writers have in the channel is shown
           const canEdit = await zerno.power.hasAtLeast({
-            id: channel.url,
+            id: doc.shared,
             member: account,
             power: Power.edit(),
           })

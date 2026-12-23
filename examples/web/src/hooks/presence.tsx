@@ -270,12 +270,7 @@ export function useTyping(
 
   useEffect(() => {
     if (!isTyping || !isShown) return
-    if (!isSignalAddress(address)) {
-      // TODO(old-channels): made before there was an address
-      const typing = zerno.signals.address()
-      handle.change((d) => (d.typing = typing)).catch(console.error)
-      return
-    }
+    if (!isSignalAddress(address)) return
     const channel = zerno.signals.open(address)
     const send = (bytes: Uint8Array) => channel.send(bytes).catch(console.warn)
     send(TYPING)
@@ -286,7 +281,7 @@ export function useTyping(
       setOwnTyping(false)
       send(IDLE).finally(() => channel.close())
     }
-  }, [zerno, handle, address, isTyping, isShown])
+  }, [zerno, address, isTyping, isShown])
 
   return useTypers(handle)
 }

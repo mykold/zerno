@@ -26,10 +26,10 @@ import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
 import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
-import { useSavedUrl } from "@/hooks/channels"
+import { useChannelContent, useFollowLink, useSavedUrl } from "@/hooks/channels"
 import { MessageEditingProvider } from "@/hooks/message-editing"
 import { MessageSelectionProvider } from "@/hooks/message-selection"
-import type { ZernoChannel } from "@/service"
+import type { ChannelContent, ZernoChannel } from "@/service"
 import {
   Empty,
   EmptyDescription,
@@ -172,10 +172,11 @@ function AddChannelBar({ url }: { url: AutomergeUrl }) {
 interface ChannelPageProps {
   url: AutomergeUrl
   channel: ZernoChannel
+  content: ChannelContent
 }
 
 /** The chat, and the notes or the channel itself next to it */
-function ChannelPage({ url, channel }: ChannelPageProps) {
+function ChannelPage({ url, channel, content }: ChannelPageProps) {
   const { ref, hasRoom } = useHasRoom<HTMLDivElement>()
   const { view: notesView } = useNotesView()
   const pane = useChannelPane()
@@ -201,6 +202,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
       >
         <ChannelHeader
           channel={channel}
+          content={content}
           isSaved={isSaved}
           isPaneOpen={!!channelView}
         />
@@ -211,6 +213,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
             <ChannelMessageList
               selectedChannelUrl={url}
               selectedChannel={channel}
+              content={content}
             />
             <SelectionBar url={url}>
               <Suspense fallback={<ChannelInputSkeleton />}>
@@ -224,7 +227,7 @@ function ChannelPage({ url, channel }: ChannelPageProps) {
         <NotesPane
           key={`notes-${url}`}
           channelUrl={url}
-          channel={channel}
+          notes={content.notes}
           view={notesView}
         />
       )}
@@ -243,6 +246,8 @@ export function App() {
   })
   const state = useDocumentProgress(selectedChannelUrl)
   const power = usePower(selectedChannelUrl)
+  const content = useChannelContent(selectedChannelUrl)
+  useFollowLink(selectedChannelUrl)
 
   return (
     <Layout sidebar={<AppSidebar />}>
@@ -254,10 +259,16 @@ export function App() {
         <ChannelUnavailable url={selectedChannelUrl} />
       ) : !selectedChannel ? (
         <ChannelSkeleton />
-      ) : !service.channels.isCurrent(selectedChannel) ? (
+      ) : service.channels.documents.status(selectedChannel) === "newer" ? (
         <UpdateToOpenChannel />
+      ) : !content ? (
+        <ChannelSkeleton />
       ) : (
-        <ChannelPage url={selectedChannelUrl} channel={selectedChannel} />
+        <ChannelPage
+          url={selectedChannelUrl}
+          channel={selectedChannel}
+          content={content}
+        />
       )}
     </Layout>
   )

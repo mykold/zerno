@@ -2,7 +2,7 @@ import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { PlusIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Power, useDocHandle, useGroupMembers, usePower } from "zerno-react"
+import { useDocHandle, useGroupMembers } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -17,7 +17,7 @@ import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { useChannelPane } from "@/hooks/navigation"
-import { useSavedUrl } from "@/hooks/channels"
+import { useCanWrite, useSavedUrl } from "@/hooks/channels"
 import { useChannelClock } from "@/hooks/messages"
 import type { ZernoChannel } from "@/service"
 
@@ -33,7 +33,7 @@ export interface EmptyChannelProps {
 export function EmptyChannel({ url, channel }: EmptyChannelProps) {
   const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
-  const canWrite = usePower(url)?.atLeast(Power.edit()) ?? false
+  const canWrite = useCanWrite(url)
   const pane = useChannelPane()
   const isSaved = useSavedUrl() === url
 
@@ -124,7 +124,7 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
 function Greetings({ url }: { url: AutomergeUrl }) {
   const { service, account } = useAppContext()
   const handle = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const clock = useChannelClock(handle)
+  const clock = useChannelClock(url)
   const [isSending, setIsSending] = useState(false)
 
   const send = async (content: string) => {

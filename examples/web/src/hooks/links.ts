@@ -9,13 +9,13 @@ import {
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "zerno-core"
-import { useDocSelector, useKeyhiveVersion, useZerno } from "zerno-react"
+import { useDocSelector, useKeyhiveVersion } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { linkedCode } from "@/lib/device-link"
 import { openedInvite, type InviteLink } from "@/lib/invite-link"
 import { onOpenFromOtherTab } from "@/lib/other-tab"
-import type { Service, ZernoChannel } from "@/service"
+import type { Service } from "@/service"
 
 function subscribe(onChange: () => void) {
   window.addEventListener("hashchange", onChange)
@@ -128,7 +128,6 @@ export function useInviteLink(): [InviteLink | undefined, () => void] {
  * the used and expired ones
  */
 export function useSettleInvites() {
-  const zerno = useZerno()
   const { workspace, service } = useAppContext()
   const links = useDocSelector(workspace, (d) => d.invites)
   const version = useKeyhiveVersion()
@@ -146,7 +145,7 @@ export function useSettleInvites() {
     queue.current = queue.current
       .then(async () => {
         for (const url of channels) {
-          const channel = await zerno.documents.find<ZernoChannel>(url)
+          const channel = await service.channels.find(url)
           await service.channels.settleInvites({ workspace, channel })
         }
       })
@@ -159,5 +158,5 @@ export function useSettleInvites() {
     if (next === Infinity) return
     const timer = setTimeout(() => setNow(Date.now()), next - Date.now())
     return () => clearTimeout(timer)
-  }, [zerno, service, workspace, links, version, now])
+  }, [service, workspace, links, version, now])
 }

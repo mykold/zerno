@@ -3,7 +3,6 @@ import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import {
   useDocSelector,
-  useDocument,
   useDocuments,
   useKeyhiveVersion,
   type DocHandle,
@@ -14,12 +13,13 @@ import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
 import { mentionsIn } from "@/components/mention"
 import { useDeviceOwners, useProfiles } from "@/hooks/accounts"
-import { useSavedUrl } from "@/hooks/channels"
+import { useChannelContent, useSavedUrl } from "@/hooks/channels"
 import { useOpenPath } from "@/hooks/links"
 import { saveFiles } from "@/lib/save-files"
 import {
   compareMessages,
   withAuthor,
+  type ChannelContent,
   type ZernoChannel,
   type ZernoMessage,
   type ZernoMessageList,
@@ -84,9 +84,8 @@ export function useMessages(messageLists: DocMap<ZernoMessageList>) {
   }, [messageLists])
 }
 
-export function useChannelClock(channel: DocHandle<ZernoChannel>): number {
-  const heads = useDocSelector(channel, (d) => d.messages)
-  const lists = useLatestLists(heads)
+export function useChannelClock(url: AutomergeUrl): number {
+  const lists = useLatestLists(useChannelContent(url)?.messages)
 
   return useMemo(() => {
     let clock = 0
@@ -100,13 +99,13 @@ export function useChannelClock(channel: DocHandle<ZernoChannel>): number {
 // MARK: useUnread
 
 /** Messages from others newer than what this workspace has read of them */
-export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
+export function useUnread(url: AutomergeUrl) {
   const { workspace, account: myId } = useAppContext()
   const readUntil = useDocSelector(workspace, (d) => d.lastRead[url])
 
   // ponytail: decrypts every channel's lists at startup; keep a count per
   // channel in the workspace if the sidebar gets slow
-  const messageLists = useLatestLists(channel.messages)
+  const messageLists = useLatestLists(useChannelContent(url)?.messages)
   const messages = useMessages(messageLists)
 
   return useMemo(() => {
@@ -133,8 +132,8 @@ export function useUnread(url: AutomergeUrl, channel: ZernoChannel) {
 
 const NO_MESSAGES: ZernoChannel["messages"] = {}
 
-export function useMessagePages(channel: ZernoChannel | undefined) {
-  const heads = channel?.messages ?? NO_MESSAGES
+export function useMessagePages(content: ChannelContent | undefined) {
+  const heads = content?.messages ?? NO_MESSAGES
   const [older, setOlder] = useState<Record<string, AutomergeUrl[]>>({})
 
   const urls = useMemo(() => {
@@ -211,7 +210,7 @@ export function useMessagePages(channel: ZernoChannel | undefined) {
     messages: view.messages,
     pages,
     pageOf: view.pageOf,
-    encryptedCount: view.encryptedCount,
+    encryptedCount: view.encryptedCount + (content?.missing ?? 0),
     hasOlder: view.hasOlder,
     loadOlder,
   }
@@ -242,7 +241,7 @@ function useSendCopies() {
           channel,
           author,
           content: message.content.val,
-          files: await saveFiles(service, channel, files),
+          files: await saveFiles(service, channel, author, files),
           forwarded: {
             author: message.author,
             ...(name && { name }),
@@ -308,10 +307,8 @@ export function originalId({ id, forwarded }: ZernoMessage): string {
 
 /** What you saved, by {@link originalId} */
 export function useSavedMessages(): Map<string, SavedMessage> {
-  const [channel] = useDocument<ZernoChannel>(useSavedUrl(), {
-    suspense: false,
-  })
-  const { messages, pageOf, hasOlder, loadOlder } = useMessagePages(channel)
+  const content = useChannelContent(useSavedUrl())
+  const { messages, pageOf, hasOlder, loadOlder } = useMessagePages(content)
 
   useEffect(() => {
     if (hasOlder) loadOlder()

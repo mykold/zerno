@@ -3,6 +3,7 @@ import { Power, toHex } from "zerno-core"
 import type { AutomergeUrl, Creator, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
+import type { ContentService } from "./contents.js"
 import { isPhoto, type FileService, type ZernoFile } from "./files.js"
 
 // Every page is a document with its own keys, and keyhive slows down with the
@@ -86,15 +87,17 @@ export function messageText(message: ZernoMessage): string {
 export class MessageService {
   private readonly zerno: Zerno
   private readonly files: FileService
+  private readonly contents: ContentService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
   private readonly creators = new Map<
     AutomergeUrl /* ZernoMessageList */,
     Creator
   >()
 
-  constructor(zerno: Zerno, files: FileService) {
+  constructor(zerno: Zerno, files: FileService, contents: ContentService) {
     this.zerno = zerno
     this.files = files
+    this.contents = contents
   }
 
   /**
@@ -140,11 +143,10 @@ export class MessageService {
     channel: DocHandle<ZernoChannel>,
     author: string
   ): Promise<DocHandle<ZernoMessageList>> {
-    const device = this.zerno.identity.id("string")
-
-    const messageListId = channel.fullDoc().messages[device]
-    if (messageListId) {
-      return await this.zerno.documents.find<ZernoMessageList>(messageListId)
+    const index = await this.contents.index(channel, author)
+    const { messages } = index.fullDoc()
+    if (messages) {
+      return await this.zerno.documents.find<ZernoMessageList>(messages)
     }
     return await this.startList(channel, {
       author,
@@ -156,16 +158,16 @@ export class MessageService {
   }
 
   /**
-   * The pages of `device` that can have a reaction to a message: a page
-   * started after it was seen has only messages with a later clock
+   * The pages that can have a reaction to a message, from the newest one of a
+   * device: a page started after it was seen has only messages with a later
+   * clock
    */
   private async pagesSince(
-    channel: DocHandle<ZernoChannel>,
-    device: string,
+    newest: AutomergeUrl | undefined,
     clock: number
   ): Promise<DocHandle<ZernoMessageList>[]> {
     const pages: DocHandle<ZernoMessageList>[] = []
-    let url: AutomergeUrl | undefined = channel.fullDoc().messages[device]
+    let url = newest
     while (url) {
       const page: DocHandle<ZernoMessageList> =
         await this.zerno.documents.find<ZernoMessageList>(url)
@@ -195,7 +197,8 @@ export class MessageService {
 
     const device = this.zerno.identity.id("string")
     this.creators.set(messageList.url, { account: initial.author, device })
-    await channel.change((d) => (d.messages[device] = messageList.url))
+    const index = await this.contents.index(channel, initial.author)
+    await index.change((d) => (d.messages = messageList.url))
     return messageList
   }
 
@@ -226,7 +229,7 @@ export class MessageService {
       })
     }
 
-    const after = args.after ?? this.newestClock(args.channel)
+    const after = args.after ?? (await this.newestClock(args.channel))
     const clock = Math.max(after, messageList.fullDoc().clock) + 1
     await messageList.change((d) => {
       d.clock = clock
@@ -243,9 +246,10 @@ export class MessageService {
     })
   }
 
-  private newestClock(channel: DocHandle<ZernoChannel>): number {
+  private async newestClock(channel: DocHandle<ZernoChannel>): Promise<number> {
     let newest = 0
-    for (const url of Object.values(channel.fullDoc().messages)) {
+    const { messages } = await this.contents.read(channel)
+    for (const url of Object.values(messages)) {
       const state = this.zerno.repo.query<ZernoMessageList>(url).state()
       if (state.status !== "ready") continue
       newest = Math.max(newest, state.handle.fullDoc().clock)
@@ -262,11 +266,11 @@ export class MessageService {
   }) {
     const { id, clock } = args.message
     const account = await this.zerno.accounts.find(args.author)
+    const { messages } = await this.contents.read(args.channel)
     const mine: DocHandle<ZernoMessageList>[] = []
     for (const device of await this.zerno.accounts.devices(account)) {
-      mine.push(
-        ...(await this.pagesSince(args.channel, toHex(device.toBytes()), clock))
-      )
+      const newest = messages[toHex(device.toBytes())]
+      mine.push(...(await this.pagesSince(newest, clock)))
     }
 
     const reacted = mine.filter((list) =>

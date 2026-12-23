@@ -11,10 +11,10 @@ import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
 import {
   Power,
-  usePower,
   useDocHandle,
   useDocSelector,
   useDocText,
+  useGroupMembers,
 } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/tooltip"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
-import { useSavedUrl } from "@/hooks/channels"
+import { useCanWrite, useChannelPower, useSavedUrl } from "@/hooks/channels"
 import { useChannelClock } from "@/hooks/messages"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useIsTouch } from "@/hooks/browser"
@@ -92,6 +92,23 @@ function NoAccessNotice({ url, name }: { url: AutomergeUrl; name: string }) {
   )
 }
 
+// MARK: UpgradeNotice
+
+// TODO(old-channels)
+/** For a channel of an older version: only an admin can upgrade it */
+function UpgradeNotice({ group }: { group: string }) {
+  const { account } = useAppContext()
+  const me = useGroupMembers(group).find((member) => member.id === account)
+  const isAdmin = me?.power.atLeast(Power.admin())
+  return (
+    <footer className="shrink-0 bg-background px-3 pt-1 pb-3 text-center text-sm text-muted-foreground md:px-6">
+      {isAdmin
+        ? "Upgrading this channel. You can write in it in a moment."
+        : "An admin has to open Zerno once to upgrade this channel. Until then you can only read it."}
+    </footer>
+  )
+}
+
 // MARK: ChannelInput
 
 export interface ChannelInputProps {
@@ -100,7 +117,7 @@ export interface ChannelInputProps {
 
 export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const { service, workspace, account } = useAppContext()
-  const myPower = usePower(selectedChannelUrl)
+  const myPower = useChannelPower(selectedChannelUrl)
   const {
     startEditing,
     replyToId,
@@ -122,7 +139,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const channel = useDocHandle<ZernoChannel>(selectedChannelUrl, {
     suspense: true,
   })
-  const clock = useChannelClock(channel)
+  const clock = useChannelClock(selectedChannelUrl)
   // Messages may arrive while files are being sent
   const clockRef = useRef(clock)
   useEffect(() => {
@@ -141,7 +158,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
 
   const emojiPicker = useEmojiCodePicker(content, setContent, composerRef)
 
-  const canWrite = !!myPower?.atLeast(Power.edit())
+  const canWrite = useCanWrite(selectedChannelUrl)
   const unsent = useUnsentFiles(selectedChannelUrl)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const addFiles = (files: File[]) => {
@@ -156,6 +173,9 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     return (
       <NoAccessNotice url={selectedChannelUrl} name={channel.fullDoc().name} />
     )
+  }
+  if (!canWrite && myPower.atLeast(Power.edit())) {
+    return <UpgradeNotice group={channel.fullDoc().group} />
   }
   if (!canWrite) {
     return (
@@ -186,7 +206,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
         author: account,
         content: message,
         replyTo: replyToId,
-        files: await saveFiles(service, channel, files),
+        files: await saveFiles(service, channel, account, files),
         after: clockRef.current,
       })
     } catch (e) {

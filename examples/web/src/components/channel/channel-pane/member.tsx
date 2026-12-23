@@ -1,14 +1,7 @@
 import { useState } from "react"
 import { UserMinusIcon } from "lucide-react"
 import { toast } from "sonner"
-import {
-  Power,
-  useDevices,
-  useDocHandle,
-  useDocument,
-  useGroupMembers,
-  usePower,
-} from "zerno-react"
+import { Power, useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -30,28 +23,22 @@ import {
 import { PowerBadge, type Member } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
+import { useCanWrite, useChannelPower } from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
 import { Detail, Details, PaneBody, PaneFooter } from "./layout"
 
-/**
- * An admin manages everyone but the owner. Anyone else only the members they
- * added, by code or through their invite link: keyhive refuses the rest.
- */
+/** An admin manages everyone but the owner */
 export function useCanManage(url: ViewProps["url"]) {
   const { account } = useAppContext()
   const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
-  const power = usePower(url)
-  const devices = useDevices(account)
+  const canWrite = useCanWrite(url)
+  const isAdmin = useChannelPower(url)?.atLeast(Power.admin()) ?? false
 
   return (member: Member) => {
     if (member.id === account || member.id === channel.owner) return false
-    if (!power?.atLeast(Power.edit())) return false
-    if (power.atLeast(Power.admin())) return true
-    if (!member.addedBy) return false
-    if (devices.includes(member.addedBy)) return true
-    return channel.invites?.[member.addedBy]?.creator === account
+    return canWrite && isAdmin
   }
 }
 

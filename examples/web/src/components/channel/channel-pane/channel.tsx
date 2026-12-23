@@ -1,13 +1,7 @@
 import { useEffect, useState } from "react"
 import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
-import {
-  Power,
-  useDocHandle,
-  useDocument,
-  useGroupMembers,
-  usePower,
-} from "zerno-react"
+import { Power, useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
 import { ItemTitle } from "@/components/ui/item"
 import {
@@ -19,6 +13,7 @@ import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
 import { useOnline, useTypers } from "@/hooks/presence"
 import { useRelayConnected } from "@/hooks/relay"
 import { channelLink } from "@/lib/channel-link"
+import { useCanWrite, useChannelPower } from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -50,7 +45,8 @@ export function ChannelView({ url, setView }: ViewProps) {
   )
   const groups = useOnlineGroups(members)
   const typers = useTypers(useDocHandle<ZernoChannel>(url))
-  const canEdit = usePower(url)?.atLeast(Power.edit()) ?? false
+  const canWrite = useCanWrite(url)
+  const isAdmin = useChannelPower(url)?.atLeast(Power.admin()) ?? false
   const canManage = useCanManage(url)
   const [copied, setCopied] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
@@ -80,7 +76,7 @@ export function ChannelView({ url, setView }: ViewProps) {
           className="-mx-2 flex min-w-0 flex-col gap-1"
           aria-label="Members"
         >
-          {canEdit && (
+          {canWrite && (
             <button
               type="button"
               className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
@@ -116,7 +112,7 @@ export function ChannelView({ url, setView }: ViewProps) {
       </PaneBody>
       <div className="shrink-0 border-t px-4">
         <List>
-          {canEdit && (
+          {canWrite && isAdmin && (
             <ListButton
               icon={<PencilIcon />}
               onClick={() => setView({ name: "edit" })}

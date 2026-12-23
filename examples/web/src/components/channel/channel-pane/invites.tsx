@@ -10,7 +10,7 @@ import {
   UserCheckIcon,
 } from "lucide-react"
 import { toast } from "sonner"
-import { useDocHandle, useDocSelector, useDocument } from "zerno-react"
+import { useDocHandle, useDocSelector } from "zerno-react"
 
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Button } from "@/components/ui/button"
@@ -27,6 +27,7 @@ import { Timestamp } from "@/components/timestamp"
 import { PowerBadge } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
+import { useChannelContent } from "@/hooks/channels"
 import type { ZernoChannel, ZernoInvite } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -82,8 +83,8 @@ function InviteStatus({ invite }: { invite: ZernoInvite }) {
 // MARK: InvitesView
 
 export function InvitesView({ url, setView }: ViewProps) {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
-  const invites = Object.entries(channel.invites ?? {}).sort(
+  const content = useChannelContent(url)
+  const invites = Object.entries(content?.invites ?? {}).sort(
     ([, a], [, b]) => b.created - a.created
   )
 
@@ -227,17 +228,17 @@ export function NewInviteView({ url, setView }: ViewProps) {
 export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
   const { account, workspace, service } = useAppContext()
   const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const [doc] = useDocument<ZernoChannel>(url, { suspense: true })
+  const content = useChannelContent(url)
   const link = useDocSelector(workspace, (d) => d.invites?.[id])
   const [revoking, setRevoking] = useState(false)
   const [copied, setCopied] = useState(false)
-  const invite = doc.invites?.[id]
+  const invite = content?.invites[id]
   const [note, setNote] = useState(invite?.note ?? "")
 
   // Revoked here or on another device
   useEffect(() => {
-    if (!invite) setView({ name: "invites" })
-  }, [invite, setView])
+    if (content && !invite) setView({ name: "invites" })
+  }, [content, invite, setView])
 
   useEffect(() => {
     if (!copied) return
@@ -247,7 +248,8 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
 
   if (!invite) return null
 
-  const canRevoke = invite.creator === account || doc.owner === account
+  const canRevoke =
+    invite.creator === account || channel.fullDoc().owner === account
   const isUsable = !invite.joined && !isExpired(invite)
 
   const saveNote = async () => {
@@ -276,7 +278,10 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
 
   const share = async (link: string) => {
     try {
-      await navigator.share({ title: `Join #${doc.name}`, url: link })
+      await navigator.share({
+        title: `Join #${channel.fullDoc().name}`,
+        url: link,
+      })
     } catch (e) {
       if ((e as Error).name === "AbortError") return
       toast.error("Could not share the link", {

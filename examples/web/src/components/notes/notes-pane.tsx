@@ -1,23 +1,24 @@
 import { useMemo } from "react"
-import { Power, type AutomergeUrl } from "zerno-core"
-import { useDocHandle, usePower, type DocHandle } from "zerno-react"
+import type { AutomergeUrl } from "zerno-core"
+import { useDocHandle, type DocHandle } from "zerno-react"
 
 import { NoteList } from "@/components/notes/note-list"
 import { NoteView } from "@/components/notes/note-view"
 import { SidePane } from "@/components/side-pane"
+import { useCanWrite } from "@/hooks/channels"
 import { useNotePresence } from "@/hooks/note-presence"
 import type { NotesView } from "@/hooks/navigation"
-import type { ZernoChannel } from "@/service"
+import type { ChannelContent, ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
 
 export interface NotesPaneProps {
   channelUrl: AutomergeUrl
-  channel: ZernoChannel
+  notes: ChannelContent["notes"]
   view: NotesView
 }
 
 /** The notes of the channel next to its chat, or over it on a small screen */
-export function NotesPane({ channelUrl, channel, view }: NotesPaneProps) {
+export function NotesPane({ channelUrl, notes, view }: NotesPaneProps) {
   const handle = useDocHandle<ZernoChannel>(channelUrl, { suspense: false })
 
   return (
@@ -26,23 +27,23 @@ export function NotesPane({ channelUrl, channel, view }: NotesPaneProps) {
       width={settings.notesWidth}
       onResize={(notesWidth) => changeSettings({ notesWidth })}
     >
-      {handle && <Notes handle={handle} channel={channel} view={view} />}
+      {handle && <Notes handle={handle} notes={notes} view={view} />}
     </SidePane>
   )
 }
 
 function Notes({
   handle,
-  channel,
+  notes,
   view,
 }: {
   handle: DocHandle<ZernoChannel>
-  channel: ZernoChannel
+  notes: ChannelContent["notes"]
   view: NotesView
 }) {
-  const canWrite = !!usePower(handle.url)?.atLeast(Power.edit())
+  const canWrite = useCanWrite(handle.url)
   const note = view === "list" ? undefined : view
-  const [people, share] = useNotePresence(handle, note, canWrite)
+  const [people, share] = useNotePresence(handle, note)
   const here = useMemo(
     () => people.filter((person) => person.note === note),
     [people, note]
@@ -52,7 +53,7 @@ function Notes({
     return (
       <NoteList
         channel={handle}
-        notes={channel.notes}
+        notes={notes}
         canWrite={canWrite}
         people={people}
       />
@@ -63,7 +64,7 @@ function Notes({
       key={note}
       channel={handle}
       url={note}
-      info={channel.notes?.[note]}
+      info={notes[note]}
       canWrite={canWrite}
       people={here}
       onShare={share}
