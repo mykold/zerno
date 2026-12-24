@@ -71,31 +71,12 @@ export function useLinkedWorkspace(service: Service): AutomergeUrl | undefined {
   const [url, setUrl] = useState<AutomergeUrl>()
 
   useEffect(() => {
-    const checked = new Set<AutomergeUrl>()
-    let isMounted = true
-    let isRunning = false
-    let isQueued = false
-
-    const check = async () => {
-      if (isRunning) {
-        isQueued = true
-        return
-      }
-      isRunning = true
-      do {
-        isQueued = false
-        const found = await service.workspaces.findLinked(checked)
-        if (found && isMounted) setUrl(found)
-      } while (isQueued && isMounted)
-      isRunning = false
-    }
-
-    check()
-    const unsubscribe = service.zerno.onKeyhiveChange(check)
-    return () => {
-      isMounted = false
-      unsubscribe()
-    }
+    const abort = new AbortController()
+    service.workspaces.findLinked(abort.signal).then(setUrl, (e: Error) => {
+      if (abort.signal.aborted) return
+      toast.error("Could not link this device", { description: e.message })
+    })
+    return () => abort.abort()
   }, [service])
 
   return url

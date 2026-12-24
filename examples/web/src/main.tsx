@@ -117,12 +117,15 @@ export interface AppProviderProps {
   children: React.ReactNode
   service: Service
   storageKey: string
+  /** The browser lost what was stored here */
+  isLost: boolean
 }
 
 export function AppProvider({
   children,
   service,
   storageKey,
+  isLost,
 }: AppProviderProps) {
   useInstallToast()
   const isNotified = useSyncExternalStore(
@@ -131,7 +134,7 @@ export function AppProvider({
   )
 
   const [workspaceUrl, setWorkspaceUrl] = useState(
-    () => localStorage.getItem(storageKey) as AutomergeUrl | null
+    isLost ? null : (localStorage.getItem(storageKey) as AutomergeUrl | null)
   )
 
   const openWorkspace = useCallback(
@@ -153,6 +156,7 @@ export function AppProvider({
     return (
       <Onboarding
         service={service}
+        isLost={isLost}
         onCreate={createAccount}
         onLinked={openWorkspace}
       />
@@ -302,6 +306,10 @@ async function main() {
 
   const zerno = new Zerno({ repo, backend })
   const service = new Service({ zerno, relays, storage })
+  const workspaceUrl = localStorage.getItem(WORKSPACE_STORAGE_KEY)
+  const isLost =
+    workspaceUrl !== null &&
+    (await service.hasLost(workspaceUrl as AutomergeUrl))
 
   root.render(
     <StrictMode>
@@ -331,6 +339,7 @@ async function main() {
                 <AppProvider
                   service={service}
                   storageKey={WORKSPACE_STORAGE_KEY}
+                  isLost={isLost}
                 >
                   <AppRouter />
                 </AppProvider>

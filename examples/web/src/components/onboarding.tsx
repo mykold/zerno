@@ -2,6 +2,7 @@ import { use, useEffect, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
 import { toast } from "sonner"
+import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,11 +33,18 @@ export interface AccountSetup extends ProfileDraft {
 
 export interface OnboardingProps {
   service: Service
+  /** There was an account here, and the browser lost it */
+  isLost: boolean
   onCreate: (setup: AccountSetup) => Promise<void>
   onLinked: (url: AutomergeUrl) => void
 }
 
-export function Onboarding({ service, onCreate, onLinked }: OnboardingProps) {
+export function Onboarding({
+  service,
+  isLost,
+  onCreate,
+  onLinked,
+}: OnboardingProps) {
   const [isSettingUp, setIsSettingUp] = useState(false)
   const [isLinking, setIsLinking] = useState(false)
   const [linkedCode] = useLinkedCode()
@@ -67,8 +75,24 @@ export function Onboarding({ service, onCreate, onLinked }: OnboardingProps) {
           Settings, then Devices
         </p>
       )}
-      <Button onClick={() => setIsSettingUp(true)}>Create account</Button>
-      <Button variant="outline" onClick={() => setIsLinking(true)}>
+      {isLost && (
+        <p className="pb-2 text-center text-sm text-muted-foreground">
+          This browser lost the data of your account, most often after the
+          computer turned off suddenly. Link it again from another device where
+          your account is.
+        </p>
+      )}
+      <Button
+        variant={isLost ? "outline" : "default"}
+        className={cn(isLost && "order-last")}
+        onClick={() => setIsSettingUp(true)}
+      >
+        Create account
+      </Button>
+      <Button
+        variant={isLost ? "default" : "outline"}
+        onClick={() => setIsLinking(true)}
+      >
         Link to an account
       </Button>
     </OnboardingFrame>

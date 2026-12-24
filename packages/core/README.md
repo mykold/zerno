@@ -332,10 +332,10 @@ receive(code: string): Promise<string>
 Takes someone's `code` and returns the id of their account
 
 ```ts
-reachable(): Promise<AutomergeUrl[]>
+mine(): Promise<string[]>
 ```
 
-Every document that this device can reach, directly or through groups
+The accounts this device is or was in. None before it is linked to one
 
 ### `zerno.invites`
 

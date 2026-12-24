@@ -1,5 +1,6 @@
 import { Power } from "zerno-core"
 import type {
+  GroupDocument,
   AutomergeUrl,
   DocHandle,
   Versioned,
@@ -125,23 +126,48 @@ export class WorkspaceService {
     return workspace
   }
 
-  async findLinked(
-    checked: Set<AutomergeUrl>
-  ): Promise<AutomergeUrl | undefined> {
-    for (const url of await this.zerno.accounts.reachable()) {
-      if (checked.has(url)) continue
-      const handle = await this.zerno.documents
-        .find<Partial<ZernoWorkspace>>(url, {
-          signal: AbortSignal.timeout(10_000),
-        })
-        .catch(() => undefined)
-      if (!handle) continue
+  /** Waits until another device links this one, and finds its workspace */
+  async findLinked(signal: AbortSignal): Promise<AutomergeUrl> {
+    const { accounts, groups, documents } = this.zerno
+    const asked = new Set<AutomergeUrl>()
 
-      checked.add(url)
+    const isWorkspace = async (
+      account: string,
+      { url, device }: GroupDocument
+    ) => {
+      const handle = await documents.find<Partial<ZernoWorkspace>>(url, {
+        signal,
+      })
       const doc = handle.fullDoc()
-      if (doc.account && doc.channels) return url
+      if (doc.account !== account || !doc.channels) return false
+      // Anyone can share a document that looks like one
+      return (await accounts.owner({ device, accounts: [account] })) === account
     }
-    return undefined
+
+    return await new Promise((resolve, reject) => {
+      // All at once: some may never come, their only device can be gone
+      const look = async () => {
+        for (const account of await accounts.mine()) {
+          for (const document of await groups.documents(account)) {
+            const { url } = document
+            if (asked.has(url)) continue
+            asked.add(url)
+            isWorkspace(account, document).then(
+              (isFound) => isFound && resolve(url),
+              () => asked.delete(url)
+            )
+          }
+        }
+      }
+      const unsubscribe = this.zerno.onKeyhiveChange(() => {
+        look().catch(reject)
+      })
+      signal.addEventListener("abort", () => {
+        unsubscribe()
+        reject(signal.reason)
+      })
+      look().catch(reject)
+    })
   }
 
   async accountCode(id: string /* Account id */): Promise<string> {

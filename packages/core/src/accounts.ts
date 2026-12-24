@@ -1,5 +1,3 @@
-import type { AutomergeUrl, BinaryDocumentId } from "@automerge/automerge-repo";
-import { stringifyAutomergeUrl } from "@automerge/automerge-repo";
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
 import { type Group, MemberedId, Power } from "@keyhive/keyhive/slim";
 import { fromBase64, toBase64, toHex } from "./bytes.js";
@@ -200,13 +198,19 @@ export class AccountService {
     return account;
   }
 
-  /** Every document that this device can reach, directly or through groups */
-  async reachable(): Promise<AutomergeUrl[]> {
-    const urls: AutomergeUrl[] = [];
-    for (const { doc } of await this.local.reachableDocs()) {
-      const documentId = doc.docId.toBytes() as BinaryDocumentId;
-      urls.push(stringifyAutomergeUrl({ documentId }));
+  /** The accounts this device is or was in. None before it is linked to one */
+  async mine(): Promise<string[]> {
+    const device = this.identity.id;
+    const found = await delegations(this.local, toIdentifier(device));
+    const mine = new Set<string>();
+    for (const { subject, delegate } of found) {
+      if (delegate !== device || mine.has(subject)) continue;
+      // The others are documents that it made
+      const group = await this.local.queue.run(() =>
+        this.local.keyhive().getGroup(toGroupId(subject)),
+      );
+      if (group) mine.add(subject);
     }
-    return urls;
+    return [...mine];
   }
 }

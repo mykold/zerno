@@ -1,4 +1,4 @@
-import type { DocHandle, Zerno } from "zerno-core"
+import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 
@@ -34,21 +34,32 @@ export class Service {
   public readonly messages: MessageService
   public readonly notes: NoteService
   public readonly database: DatabaseService
+  private readonly stored: StorageService
 
   constructor({ zerno, relays, storage }: ServiceOptions) {
     this.zerno = zerno
     this.relays = relays
-    const stored = new StorageService(storage)
+    this.stored = new StorageService(storage)
     this.contents = new ContentService(zerno)
     this.profiles = new ProfileService(zerno, this.contents)
     this.workspaces = new WorkspaceService(zerno, this.profiles)
     this.channelList = new ChannelListService()
     this.drafts = new DraftService()
     this.channels = new ChannelService(zerno, this.contents)
-    this.files = new FileService(zerno, relays, stored, this.contents)
+    this.files = new FileService(zerno, relays, this.stored, this.contents)
     this.messages = new MessageService(zerno, this.files, this.contents)
     this.notes = new NoteService(zerno, this.contents)
-    this.database = new DatabaseService(zerno, stored, this.contents)
+    this.database = new DatabaseService(zerno, this.stored, this.contents)
+  }
+
+  /**
+   * Whether the browser threw away what was stored here, as it does with a
+   * database that a crash of the computer broke. The account cannot open then
+   */
+  async hasLost(workspace: AutomergeUrl): Promise<boolean> {
+    const accounts = await this.zerno.accounts.mine()
+    if (accounts.length > 0) return false
+    return (await this.stored.measureDocument(workspace)).pieces === 0
   }
 
   /** Brings the data of this account to the version of this build */
