@@ -73,7 +73,7 @@ function DeletedNote({ channel, url, removed, canWrite }: DeletedNoteProps) {
     try {
       await service.notes.bringBack({ channel, note: url })
     } catch (e) {
-      toast.error("Could not bring the note back", {
+      toast.error("Could not bring it back", {
         description: (e as Error).message,
       })
     }

@@ -5,6 +5,7 @@ import { useDocHandle, useDocument, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
+import { BoardView } from "@/components/boards/board-view"
 import { NoteHistory } from "@/components/notes/note-history"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
@@ -21,7 +22,9 @@ import type { NotePresence } from "@/hooks/note-presence"
 import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
 import {
+  isBoard,
   lastEdit,
+  type ZernoBoard,
   type ZernoChannel,
   type ZernoNote,
   type ZernoNoteInfo,
@@ -53,6 +56,7 @@ export function NoteView({
   const note = useDocHandle<ZernoNote>(url, { suspense: false })
   const [doc] = useDocument<ZernoNote>(url, { suspense: false })
   const [isHistory, setIsHistory] = useState(false)
+  const what = info?.kind ?? "note"
 
   return (
     <>
@@ -71,14 +75,16 @@ export function NoteView({
         </div>
         {info && !info.removed && doc && (
           <>
-            <Toggle
-              size="sm"
-              aria-label="History"
-              pressed={isHistory}
-              onPressedChange={setIsHistory}
-            >
-              <HistoryIcon />
-            </Toggle>
+            {what === "note" && (
+              <Toggle
+                size="sm"
+                aria-label="History"
+                pressed={isHistory}
+                onPressedChange={setIsHistory}
+              >
+                <HistoryIcon />
+              </Toggle>
+            )}
             <NoteMenu
               channel={channel}
               url={url}
@@ -100,7 +106,7 @@ export function NoteView({
       {!info || info.removed ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>This note was deleted</EmptyTitle>
+            <EmptyTitle>This {what} was deleted</EmptyTitle>
             <EmptyDescription>It is no longer in the channel.</EmptyDescription>
           </EmptyHeader>
           {canWrite && info?.removed && (
@@ -114,6 +120,14 @@ export function NoteView({
         </Empty>
       ) : !note || !doc ? (
         <Loading />
+      ) : isBoard(doc) ? (
+        <BoardView
+          key={url}
+          channel={channel}
+          board={note as DocHandle<ZernoNote> as DocHandle<ZernoBoard>}
+          doc={doc}
+          canWrite={canWrite}
+        />
       ) : isHistory ? (
         <NoteHistory
           note={note}

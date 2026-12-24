@@ -1,4 +1,5 @@
 import { Suspense, useState } from "react"
+import { cn } from "cn"
 
 const MIN_WIDTH = 320
 const MIN_CHAT_WIDTH = 352
@@ -9,25 +10,39 @@ export interface SidePaneProps {
   /** In pixels, when the pane is next to the chat */
   width: number
   onResize: (width: number) => void
+  /** Over the chat on any screen */
+  isWide?: boolean
   children: React.ReactNode
 }
 
 /** Something about the channel next to its chat, or over it on a small screen */
-export function SidePane({ label, width, onResize, children }: SidePaneProps) {
+export function SidePane({
+  label,
+  width,
+  onResize,
+  isWide,
+  children,
+}: SidePaneProps) {
   const [current, setCurrent] = useState(width)
 
   return (
     <aside
       aria-label={label}
       style={{ "--pane-width": `${current}px` } as React.CSSProperties}
-      className="absolute inset-0 z-20 flex min-w-0 flex-col bg-background @3xl/channel:relative @3xl/channel:inset-auto @3xl/channel:w-(--pane-width) @3xl/channel:max-w-[calc(100%-352px)] @3xl/channel:shrink-0 @3xl/channel:border-l"
+      className={cn(
+        "absolute inset-0 z-20 flex min-w-0 flex-col bg-background",
+        !isWide &&
+          "@3xl/channel:relative @3xl/channel:inset-auto @3xl/channel:w-(--pane-width) @3xl/channel:max-w-[calc(100%-352px)] @3xl/channel:shrink-0 @3xl/channel:border-l"
+      )}
     >
-      <ResizeHandle
-        label={`Width of the ${label.toLowerCase()}`}
-        width={current}
-        setWidth={setCurrent}
-        onResize={onResize}
-      />
+      {!isWide && (
+        <ResizeHandle
+          label={`Width of the ${label.toLowerCase()}`}
+          width={current}
+          setWidth={setCurrent}
+          onResize={onResize}
+        />
+      )}
       <Suspense fallback={null}>{children}</Suspense>
     </aside>
   )

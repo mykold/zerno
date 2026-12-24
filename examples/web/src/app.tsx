@@ -10,6 +10,7 @@ import { useNavigate } from "react-router"
 
 import Layout from "@/components/layout"
 import {
+  isBoardView,
   useChannelPane,
   useHasRoom,
   useNotesView,
@@ -197,7 +198,8 @@ function ChannelPage({ url, channel, content }: ChannelPageProps) {
         className={cn(
           "relative flex min-w-0 flex-1 flex-col",
           // Without room for both the pane covers the chat
-          (notesView || channelView) && "@max-3xl/channel:invisible"
+          (notesView || channelView) && "@max-3xl/channel:invisible",
+          isBoardView(notesView, content.notes) && "invisible"
         )}
       >
         <ChannelHeader

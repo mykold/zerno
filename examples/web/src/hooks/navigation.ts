@@ -5,6 +5,7 @@ import {
 } from "@automerge/automerge-repo"
 import { useParams, useSearchParams } from "react-router"
 
+import type { ChannelContent } from "@/service"
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 
 export function useSelectedChannelUrl(): AutomergeUrl {
@@ -98,6 +99,16 @@ export function useNotesView() {
       return params
     })
   return { view, open, close }
+}
+
+/** A board takes the place of the chat, its columns need the room */
+export function isBoardView(
+  view: NotesView | undefined,
+  notes: ChannelContent["notes"]
+): boolean {
+  if (!view || view === "list" || view === "deleted") return false
+  const info = notes[view]
+  return info?.kind === "board" && !info.removed
 }
 
 // `@3xl` in the container queries

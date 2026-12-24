@@ -42,7 +42,13 @@ import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
 import { channelLink } from "@/lib/channel-link"
 import { saveFiles } from "@/lib/save-files"
-import { messageText, type ZernoChannel, type ZernoPoll } from "@/service"
+import {
+  messageText,
+  newBoard,
+  type ZernoBoard,
+  type ZernoChannel,
+  type ZernoPoll,
+} from "@/service"
 
 const FOOTER =
   "shrink-0 bg-background px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
@@ -219,9 +225,13 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     }
   }
 
-  const createNote = async () => {
+  const createNote = async (board?: ZernoBoard) => {
     try {
-      const note = await service.notes.create({ channel, author: account })
+      const note = await service.notes.create({
+        channel,
+        author: account,
+        note: board,
+      })
       await service.messages.send({
         channel,
         author: account,
@@ -230,7 +240,7 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
       })
       notesView.open(note)
     } catch (e) {
-      toast.error("Could not create a note", {
+      toast.error(`Could not create a ${board ? "board" : "note"}`, {
         description: (e as Error).message,
       })
     }
@@ -426,7 +436,8 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
             />
             <AddMenu
               onFiles={() => fileInputRef.current!.click()}
-              onNote={createNote}
+              onNote={() => createNote()}
+              onBoard={() => createNote(newBoard())}
               onPoll={isSaved ? undefined : () => setIsNewPollOpen(true)}
             />
             <Textarea

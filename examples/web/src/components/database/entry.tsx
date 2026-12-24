@@ -6,6 +6,7 @@ import {
   ImageIcon,
   KeyRoundIcon,
   MessageSquareIcon,
+  Columns3Icon,
   NotebookPenIcon,
   UserIcon,
   type LucideIcon,
@@ -21,6 +22,7 @@ const ICONS: Record<DatabaseEntry["kind"], LucideIcon> = {
   files: FileIcon,
   channel: HashIcon,
   note: NotebookPenIcon,
+  board: Columns3Icon,
   workspace: UserIcon,
   profile: CircleUserRoundIcon,
   access: KeyRoundIcon,
@@ -51,6 +53,8 @@ export function EntryName({ entry }: { entry: DatabaseEntry }) {
       return "Channel details"
     case "note":
       return <EmojiText text={`Note ${entry.title}`.trim()} />
+    case "board":
+      return <EmojiText text={`Board ${entry.title}`.trim()} />
     case "profile":
       return (
         <>

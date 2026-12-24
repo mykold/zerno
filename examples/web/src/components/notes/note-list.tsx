@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import {
   ArrowDownUpIcon,
+  Columns3Icon,
+  NotebookPenIcon,
   PinIcon,
   PlusIcon,
   Trash2Icon,
@@ -18,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -34,6 +37,9 @@ import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
 import {
   lastEdit,
+  newBoard,
+  noteSummary,
+  noteText,
   removedNotes,
   type ChannelContent,
   type ZernoChannel,
@@ -113,16 +119,16 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const found = entries.filter(({ note }) => {
     if (!wanted) return true
     if (!note) return false
-    return `${note.title}\n${note.text}`.toLowerCase().includes(wanted)
+    return noteText(note).toLowerCase().includes(wanted)
   })
 
-  const create = async () => {
+  const create = async (note?: ZernoNote) => {
     setIsCreating(true)
     try {
-      open(await service.notes.create({ channel, author: account }))
+      open(await service.notes.create({ channel, author: account, note }))
     } catch (e) {
       setIsCreating(false)
-      toast.error("Could not create a note", {
+      toast.error(`Could not create a ${note ? "board" : "note"}`, {
         description: (e as Error).message,
       })
     }
@@ -134,15 +140,28 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
         <h2 className="flex-1 text-base font-semibold">Notes</h2>
         {entries.length > 1 && <SortMenu sort={sort} />}
         {canWrite && entries.length > 0 && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="New note"
-            disabled={isCreating}
-            onClick={create}
-          >
-            <PlusIcon />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="New"
+                disabled={isCreating}
+              >
+                <PlusIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuItem onSelect={() => create()}>
+                <NotebookPenIcon />
+                Note
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => create(newBoard())}>
+                <Columns3Icon />
+                Board
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         <Button
           variant="ghost"
@@ -158,13 +177,24 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
           <EmptyHeader>
             <EmptyTitle>No notes yet</EmptyTitle>
             <EmptyDescription>
-              Plans, lists and drafts that the channel writes together.
+              Plans, lists, drafts and task boards that the channel writes
+              together.
             </EmptyDescription>
           </EmptyHeader>
           {canWrite && (
-            <Button size="sm" disabled={isCreating} onClick={create}>
-              New note
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={isCreating} onClick={() => create()}>
+                New note
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isCreating}
+                onClick={() => create(newBoard())}
+              >
+                New board
+              </Button>
+            </div>
           )}
         </Empty>
       ) : (
@@ -276,7 +306,11 @@ function NoteRow({
   const nameOf = useNames()
   const who = (id: string) => (id === account ? "you" : nameOf(id))
   const here = new Set(people.map((person) => person.id))
-  const preview = note?.text.trim().slice(0, 200)
+  let preview = note?.text.trim().slice(0, 200)
+  if (note && info.kind === "board") {
+    const { done, tasks } = noteSummary(note)
+    preview = tasks > 0 ? `${done} of ${tasks} done` : "No cards yet"
+  }
 
   let latest = `Edited ${formatAgo(edited.time)} by ${who(edited.author ?? info.author)}`
   if (sort === "created" || edited.time === info.created) {
@@ -294,6 +328,12 @@ function NoteRow({
         className="w-full cursor-pointer rounded-lg py-2 pr-11 pl-2 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <span className="flex items-center gap-1.5">
+          {info.kind === "board" && (
+            <Columns3Icon
+              aria-label="Board"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+          )}
           <span className="truncate text-sm font-medium">
             <EmojiText text={title} />
           </span>

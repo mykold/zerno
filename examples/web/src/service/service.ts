@@ -2,6 +2,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 
+import { BoardService } from "./boards.js"
 import { ChannelListService } from "./channel-list.js"
 import { ChannelService, type ZernoChannel } from "./channels.js"
 import { ContentService } from "./contents.js"
@@ -40,6 +41,7 @@ export class Service {
   public readonly files: FileService
   public readonly messages: MessageService
   public readonly notes: NoteService
+  public readonly boards: BoardService
   public readonly database: DatabaseService
   private readonly stored: StorageService
 
@@ -56,6 +58,7 @@ export class Service {
     this.files = new FileService(zerno, relays, this.stored, this.contents)
     this.messages = new MessageService(zerno, this.files, this.contents)
     this.notes = new NoteService(zerno, this.contents, this.stored)
+    this.boards = new BoardService()
     this.database = new DatabaseService(zerno, this.stored, this.contents)
   }
 

@@ -3,6 +3,7 @@ import { updateText } from "@automerge/automerge-repo"
 import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
+import { boardProgress, boardText, isBoard } from "./boards.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
 import type { StorageService } from "./storage.js"
@@ -15,6 +16,7 @@ export interface ZernoNote {
 
 /** What the channel keeps about a note, the rest is in the note's history */
 export interface ZernoNoteInfo {
+  kind?: "board" /* ZernoBoard */
   author: string /* Account id */
   created: number /* ms */
   pinned?: boolean
@@ -63,7 +65,11 @@ export class NoteService {
     await this.put({
       channel: args.channel,
       note: note.url,
-      info: { author: args.author, created: Date.now() },
+      info: {
+        ...(args.note && isBoard(args.note) && { kind: "board" }),
+        author: args.author,
+        created: Date.now(),
+      },
     })
     return note.url
   }
@@ -159,15 +165,16 @@ export class NoteService {
 const TASK = /^\s*[-*+]\s+\[([ xX]*)\]\s/
 
 /** What a note shows in a small place: how much is done, or how it begins */
-export function noteSummary({ text }: ZernoNote): {
+export function noteSummary(note: ZernoNote): {
   done: number
   tasks: number
   start: string
 } {
+  if (isBoard(note)) return { ...boardProgress(note), start: "" }
   let done = 0
   let tasks = 0
   let start = ""
-  for (const line of text.split("\n")) {
+  for (const line of note.text.split("\n")) {
     const task = TASK.exec(line)
     if (task) {
       tasks++
@@ -177,6 +184,12 @@ export function noteSummary({ text }: ZernoNote): {
     start ||= line.replace(/^\s*(#+|[-*+]|>|\d+\.)\s+/, "").trim()
   }
   return { done, tasks, start: start.slice(0, 200) }
+}
+
+/** All of it as plain text */
+export function noteText(note: ZernoNote): string {
+  const text = isBoard(note) ? boardText(note) : note.text
+  return [note.title, text].filter((part) => part !== "").join("\n\n")
 }
 
 // MARK: History

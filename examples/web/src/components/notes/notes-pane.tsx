@@ -8,7 +8,7 @@ import { NoteView } from "@/components/notes/note-view"
 import { SidePane } from "@/components/side-pane"
 import { useCanWrite } from "@/hooks/channels"
 import { useNotePresence } from "@/hooks/note-presence"
-import type { NotesView } from "@/hooks/navigation"
+import { isBoardView, type NotesView } from "@/hooks/navigation"
 import type { ChannelContent, ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
 
@@ -21,10 +21,12 @@ export interface NotesPaneProps {
 /** The notes of the channel next to its chat, or over it on a small screen */
 export function NotesPane({ channelUrl, notes, view }: NotesPaneProps) {
   const handle = useDocHandle<ZernoChannel>(channelUrl, { suspense: false })
+  const isBoard = isBoardView(view, notes)
 
   return (
     <SidePane
       label="Notes"
+      isWide={isBoard}
       width={settings.notesWidth}
       onResize={(notesWidth) => changeSettings({ notesWidth })}
     >

@@ -23,7 +23,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useNotesView } from "@/hooks/navigation"
 import { channelLink } from "@/lib/channel-link"
-import type { ZernoChannel, ZernoNote, ZernoNoteInfo } from "@/service"
+import {
+  noteText,
+  type ZernoChannel,
+  type ZernoNote,
+  type ZernoNoteInfo,
+} from "@/service"
 
 export interface NoteMenuProps {
   channel: DocHandle<ZernoChannel>
@@ -46,6 +51,7 @@ export function NoteMenu({
   const { notes } = service
   const { view, open } = useNotesView()
   const title = note.title || "Untitled"
+  const what = info.kind ?? "note"
 
   const run = async (what: string, action: () => Promise<void>) => {
     try {
@@ -56,10 +62,9 @@ export function NoteMenu({
   }
 
   const copy = () =>
-    run("copy the note", async () => {
-      const parts = [note.title, note.text].filter((part) => part !== "")
-      await navigator.clipboard.writeText(parts.join("\n\n"))
-      toast.success("Note copied")
+    run(`copy the ${what}`, async () => {
+      await navigator.clipboard.writeText(noteText(note))
+      toast.success("Text copied")
     })
 
   const link = channelLink({ channel: channel.url, note: url })
@@ -71,32 +76,32 @@ export function NoteMenu({
     })
 
   const share = () =>
-    run("share the note", async () => {
+    run(`share the ${what}`, async () => {
       await service.messages.send({ channel, author: account, content: link })
       toast.success("Shared in the chat")
     })
 
   const duplicate = () =>
-    run("duplicate the note", async () => {
+    run(`duplicate the ${what}`, async () => {
       const copy = await notes.create({
         channel,
         author: account,
-        note: { title: `${title} (copy)`, text: note.text },
+        note: { ...note, title: `${title} (copy)` },
       })
       open(copy)
     })
 
   const pin = () =>
-    run("pin the note", () =>
+    run(`pin the ${what}`, () =>
       notes.pin({ channel, note: url, pinned: !info.pinned })
     )
 
   const remove = () =>
-    run("delete the note", async () => {
+    run(`delete the ${what}`, async () => {
       if (view !== "list") open("list")
       await notes.remove({ channel, note: url })
       const undo = () =>
-        run("bring the note back", () =>
+        run(`bring the ${what} back`, () =>
           notes.bringBack({ channel, note: url })
         )
       toast(`Deleted "${title}"`, { action: { label: "Undo", onClick: undo } })

@@ -1,4 +1,4 @@
-import { ListTodoIcon, NotebookPenIcon } from "lucide-react"
+import { Columns3Icon, ListTodoIcon, NotebookPenIcon } from "lucide-react"
 import { useDocSelector, useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
@@ -39,11 +39,13 @@ function OpenCard({ link, href }: NoteCardProps & { href: string }) {
     info && !isGone ? link.note : undefined,
     { suspense: false }
   )
-
-  let title = "Loading"
-  if (isGone) title = "Deleted note"
-  else if (note) title = note.title || "Untitled"
   const { done, tasks, start } = noteSummary(note ?? { title: "", text: "" })
+  const what = info?.kind ?? "note"
+  let Icon = tasks > 0 ? ListTodoIcon : NotebookPenIcon
+  if (what === "board") Icon = Columns3Icon
+  let title = "Loading"
+  if (isGone) title = `Deleted ${what}`
+  else if (note) title = note.title || "Untitled"
 
   return (
     <MessageLink
@@ -51,11 +53,7 @@ function OpenCard({ link, href }: NoteCardProps & { href: string }) {
       className="flex h-13 w-64 max-w-full items-center gap-2.5 no-underline"
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/8 text-muted-foreground">
-        {tasks > 0 ? (
-          <ListTodoIcon className="size-5" />
-        ) : (
-          <NotebookPenIcon className="size-5" />
-        )}
+        <Icon className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">
@@ -73,7 +71,9 @@ function OpenCard({ link, href }: NoteCardProps & { href: string }) {
           </span>
         ) : (
           <span className="block truncate text-xs text-muted-foreground">
-            {isGone ? "It is no longer in the channel" : start || "Note"}
+            {isGone
+              ? "It is no longer in the channel"
+              : start || (what === "board" ? "No cards yet" : "Note")}
           </span>
         )}
       </span>

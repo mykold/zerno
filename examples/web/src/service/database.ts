@@ -43,7 +43,7 @@ export type DatabaseEntry = EntryBase &
     | { kind: "messages"; url: AutomergeUrl; author: string; count: number }
     | { kind: "files"; url: AutomergeUrl; files: ZernoFile[] }
     | { kind: "channel"; url: AutomergeUrl }
-    | { kind: "note"; url: AutomergeUrl; title: string }
+    | { kind: "note" | "board"; url: AutomergeUrl; title: string }
     | { kind: "workspace"; url: AutomergeUrl }
     | { kind: "profile"; url: AutomergeUrl; account: string }
     | { kind: "unknown"; url: AutomergeUrl }
@@ -244,7 +244,8 @@ export class DatabaseService {
       entries.push({ ...size, used, id: url, kind: "channel", url })
     }
 
-    for (const url of Object.keys(channel.notes) as AutomergeUrl[]) {
+    for (const [key, info] of Object.entries(channel.notes)) {
+      const url = key as AutomergeUrl
       const size = this.take(url, documents)
       if (!size) continue
       const note = await this.find<ZernoNote>(url)
@@ -252,7 +253,7 @@ export class DatabaseService {
         ...size,
         used: note ? contentSize(note) : 0,
         id: url,
-        kind: "note",
+        kind: info.kind ?? "note",
         url,
         title: note?.title ?? "",
       })
