@@ -116,10 +116,10 @@ export function SettingsDialog() {
                   key={value}
                   value={value}
                   data-tour={`tab-${value}`}
-                  className="after:hidden max-md:min-w-0 max-md:flex-col max-md:px-0 max-md:py-1.5 max-md:text-[0.6875rem] md:h-8 md:flex-none md:gap-2 md:px-2 data-active:bg-muted!"
+                  className="after:hidden max-md:h-10 max-md:min-w-0 max-md:px-0 md:h-8 md:flex-none md:gap-2 md:px-2 data-active:bg-muted! max-md:[&_svg]:size-5!"
                 >
                   <Icon />
-                  {title}
+                  <span className="max-md:sr-only">{title}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -131,9 +131,7 @@ export function SettingsDialog() {
               forceMount
               className="min-h-0 min-w-0 overflow-y-auto p-4 data-[state=inactive]:hidden"
             >
-              <h3 className="mb-3 text-base font-semibold max-md:sr-only">
-                {title}
-              </h3>
+              <h3 className="mb-3 text-base font-semibold">{title}</h3>
               {content}
             </TabsContent>
           ))}

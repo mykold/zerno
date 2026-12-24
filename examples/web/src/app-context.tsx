@@ -1,9 +1,8 @@
-import { createContext, useContext, useEffect } from "react"
+import { createContext, useContext } from "react"
 import type { AutomergeUrl, DocHandle } from "zerno-react"
 
 import type { Service, ZernoWorkspace } from "@/service"
 import { useDocHandle, useDocSelector } from "zerno-react"
-import { detectDevice } from "@/lib/device"
 import { UpdateApp } from "@/components/update-app"
 
 interface AppContextValue {
@@ -34,12 +33,6 @@ export function AppContextProvider({
     workspace,
     (d) => service.workspaces.documents.status(d) === "newer"
   )
-
-  useEffect(() => {
-    if (isNewer) return
-    const { kind, name } = detectDevice()
-    service.workspaces.rememberDevice({ workspace, kind, name })
-  }, [service, workspace, isNewer])
 
   if (isNewer) return <UpdateApp />
   return (

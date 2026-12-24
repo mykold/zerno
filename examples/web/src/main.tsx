@@ -60,7 +60,11 @@ import { useChannelUrls, useReplacedChannels } from "@/hooks/channels"
 import { useCompact, useEraseRemoved, useMigrate } from "@/hooks/database"
 import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import { OnlineProvider } from "@/hooks/presence"
-import { ProfilesProvider, useShareProfile } from "@/hooks/accounts"
+import {
+  ProfilesProvider,
+  useMarkDevice,
+  useShareProfile,
+} from "@/hooks/accounts"
 import {
   useJoinNotifications,
   useMessageNotifications,
@@ -186,6 +190,7 @@ function Background() {
   useReplacedChannels()
   useSettleInvites()
   useShareProfile()
+  useMarkDevice()
   useJoinNotifications()
   useOpenedPaths()
   return null

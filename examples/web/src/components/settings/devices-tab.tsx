@@ -11,7 +11,6 @@ import {
 import { toast } from "sonner"
 import { useDevices, useDocSelector } from "zerno-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -39,7 +38,7 @@ import { useAppContext } from "@/app-context"
 import { useOnlineDevices } from "@/hooks/presence"
 import { deviceCode } from "@/lib/device-link"
 import type { ZernoDevice } from "@/service"
-import { formatDate, shortId } from "@/utilities"
+import { formatDate, formatDaysAgo } from "@/utilities"
 
 const DEVICE_KINDS: [ZernoDevice["kind"], string, LucideIcon][] = [
   ["phone", "Phone", SmartphoneIcon],
@@ -51,6 +50,53 @@ const DEVICE_ICONS: Record<ZernoDevice["kind"], LucideIcon> = {
   phone: SmartphoneIcon,
   tablet: TabletIcon,
   desktop: MonitorIcon,
+}
+
+// Builds before this day did not note when a device was online
+const SEEN_SINCE = new Date(2026, 11, 24).getTime()
+
+interface DeviceRow {
+  id: string
+  name: string
+  record?: ZernoDevice
+  isOnline: boolean
+}
+
+/** The ones in use first */
+function compareDevices(a: DeviceRow, b: DeviceRow): number {
+  return (
+    Number(b.isOnline) - Number(a.isOnline) ||
+    (b.record?.seen ?? 0) - (a.record?.seen ?? 0) ||
+    (b.record?.added ?? 0) - (a.record?.added ?? 0)
+  )
+}
+
+function DeviceTimes({ row: { record, isOnline } }: { row: DeviceRow }) {
+  const seen = record?.seen
+  return (
+    <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+      {isOnline && (
+        <span className="flex items-center gap-1.5 text-foreground">
+          <span aria-hidden className="size-2 rounded-full bg-online" />
+          Online
+        </span>
+      )}
+      {!isOnline && (
+        <span title={seen ? formatDate(seen) : undefined}>
+          Last online{" "}
+          <span className="text-foreground">
+            {seen ? formatDaysAgo(seen) : `${formatDate(SEEN_SINCE)} or before`}
+          </span>
+        </span>
+      )}
+      {record?.added && (
+        <span title={formatDate(record.added)}>
+          Added{" "}
+          <span className="text-foreground">{formatDaysAgo(record.added)}</span>
+        </span>
+      )}
+    </span>
+  )
 }
 
 export function DevicesTab() {
@@ -124,89 +170,95 @@ export function DevicesTab() {
     stopEditing(id)
   }
 
+  let own: DeviceRow | undefined
+  const others: DeviceRow[] = []
+  for (const id of devices) {
+    const record = records[id]
+    const name = record?.name ?? `Unnamed device ${id.slice(0, 6)}`
+    const row = { id, name, record, isOnline: id === me || online.has(id) }
+    if (id === me) own = row
+    else others.push(row)
+  }
+  others.sort(compareDevices)
+
+  const renderRow = (row: DeviceRow) => {
+    const { id, name, record } = row
+    if (editing === id) {
+      return (
+        <div key={id} className="px-4 py-1.5">
+          <DeviceEditor
+            kind={record?.kind ?? "desktop"}
+            name={record?.name ?? ""}
+            onCancel={() => stopEditing(id)}
+            onSave={(kind, name) => save(id, kind, name)}
+          />
+        </div>
+      )
+    }
+
+    const Icon = DEVICE_ICONS[record?.kind ?? "desktop"]
+    return (
+      <div key={id} className="flex min-w-0 items-center gap-2 pr-4">
+        <button
+          type="button"
+          ref={(button) => {
+            if (button) rows.current.set(id, button)
+            else rows.current.delete(id)
+          }}
+          aria-label={`Rename ${name}`}
+          onClick={() => setEditing(id)}
+          className="group/row flex min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
+        >
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+              <span className="truncate">{name}</span>
+              <PencilIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 pointer-coarse:opacity-100" />
+            </span>
+            <DeviceTimes row={row} />
+          </span>
+        </button>
+        {id !== me && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground"
+                aria-label={`Remove ${name}`}
+                onClick={() => askToRemove(id, name)}
+              >
+                <Trash2Icon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              Remove device
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    )
+  }
+
   return (
     <>
-      <p className="mb-2 text-sm text-muted-foreground">
-        Each device reads and writes as you.
+      <p className="mb-4 text-sm text-muted-foreground">
+        Each device reads and writes as you. Name them to tell them apart.
       </p>
-      <div className="-mx-4 flex flex-col divide-y">
-        {[...devices]
-          .sort((a, b) => Number(b === me) - Number(a === me))
-          .map((id) => {
-            const record = records[id]
-            if (record && editing === id) {
-              return (
-                <div key={id} className="px-4 py-1.5">
-                  <DeviceEditor
-                    device={record}
-                    onCancel={() => stopEditing(id)}
-                    onSave={(kind, name) => save(id, kind, name)}
-                  />
-                </div>
-              )
-            }
-
-            let Icon = MonitorIcon
-            let name = shortId(id)
-            if (record) {
-              Icon = DEVICE_ICONS[record.kind]
-              name = record.name
-            }
-
-            return (
-              <div key={id} className="flex min-w-0 items-center gap-2 pr-4">
-                <button
-                  type="button"
-                  ref={(button) => {
-                    if (button) rows.current.set(id, button)
-                    else rows.current.delete(id)
-                  }}
-                  disabled={!record}
-                  aria-label={`Rename ${name}`}
-                  onClick={() => setEditing(id)}
-                  className="group/row flex min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50 disabled:pointer-events-none"
-                >
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="flex min-w-0 items-center gap-1.5 text-sm">
-                      <span className="truncate">{name}</span>
-                      {record && (
-                        <PencilIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 pointer-coarse:opacity-100" />
-                      )}
-                    </span>
-                    {record && (
-                      <span className="truncate text-xs text-muted-foreground">
-                        {online.has(id) && "Online, added "}
-                        {!online.has(id) && "Added "}
-                        {formatDate(record.added)}
-                      </span>
-                    )}
-                  </span>
-                </button>
-                {id === me ? (
-                  <Badge variant="secondary">this device</Badge>
-                ) : (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        className="text-muted-foreground"
-                        aria-label={`Remove ${name}`}
-                        onClick={() => askToRemove(id, name)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs">
-                      Remove device
-                    </TooltipContent>
-                  </Tooltip>
-                )}
-              </div>
-            )
-          })}
-      </div>
+      {own && (
+        <section aria-label="This device">
+          <h4 className="text-xs text-muted-foreground">This device</h4>
+          <div className="-mx-4">{renderRow(own)}</div>
+        </section>
+      )}
+      {others.length > 0 && (
+        <section className="mt-3" aria-label="Other devices">
+          <h4 className="text-xs text-muted-foreground">Other devices</h4>
+          <div className="-mx-4 flex flex-col divide-y">
+            {others.map(renderRow)}
+          </div>
+        </section>
+      )}
 
       <section
         className="mt-4 grid gap-1.5"
@@ -288,14 +340,20 @@ export function DevicesTab() {
 }
 
 interface DeviceEditorProps {
-  device: ZernoDevice
+  kind: ZernoDevice["kind"]
+  name: string
   onCancel: () => void
   onSave: (kind: ZernoDevice["kind"], name: string) => void
 }
 
-function DeviceEditor({ device, onCancel, onSave }: DeviceEditorProps) {
-  const [kind, setKind] = useState(device.kind)
-  const [name, setName] = useState(device.name)
+function DeviceEditor({
+  kind: oldKind,
+  name: oldName,
+  onCancel,
+  onSave,
+}: DeviceEditorProps) {
+  const [kind, setKind] = useState(oldKind)
+  const [name, setName] = useState(oldName)
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {

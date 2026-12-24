@@ -34,10 +34,22 @@ function systemOf(ua: string): string {
   return "unknown system"
 }
 
-export function detectDevice(): Pick<ZernoDevice, "kind" | "name"> {
+export function isInstalled(): boolean {
+  if (matchMedia("(display-mode: standalone)").matches) return true
+  return (navigator as { standalone?: boolean }).standalone === true
+}
+
+export interface DetectedDevice {
+  kind: ZernoDevice["kind"]
+  name: string
+  /** What builds before 2026-12-25 called it, the app like its browser */
+  oldName: string
+}
+
+export function detectDevice(): DetectedDevice {
   const ua = navigator.userAgent
-  return {
-    kind: kindOf(ua),
-    name: `${browserOf(ua)} on ${systemOf(ua)}`,
-  }
+  const oldName = `${browserOf(ua)} on ${systemOf(ua)}`
+  let name = oldName
+  if (isInstalled()) name = `Zerno app on ${systemOf(ua)}`
+  return { kind: kindOf(ua), name, oldName }
 }

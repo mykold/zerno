@@ -18,6 +18,7 @@ import {
 
 import { useAppContext } from "@/app-context"
 import { useChannelContents } from "@/hooks/channels"
+import { detectDevice } from "@/lib/device"
 import {
   readProfile,
   type ZernoChannel,
@@ -216,4 +217,28 @@ export function useShareProfile() {
       })
       .catch((e) => console.error("Could not share your profile", e))
   }, [service, workspace, profile, channels, version])
+}
+
+// MARK: useMarkDevice
+
+const MARK_MS = 10 * 60_000
+
+/** Other devices show when this one was last online */
+export function useMarkDevice() {
+  const { workspace, service } = useAppContext()
+  useEffect(() => {
+    const mark = () => {
+      if (document.hidden) return
+      service.workspaces
+        .markDevice({ workspace, ...detectDevice() })
+        .catch(console.error)
+    }
+    mark()
+    const timer = setInterval(mark, MARK_MS)
+    document.addEventListener("visibilitychange", mark)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", mark)
+    }
+  }, [service, workspace])
 }

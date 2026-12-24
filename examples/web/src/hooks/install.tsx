@@ -3,7 +3,7 @@ import { toast } from "sonner"
 
 import { showAppToast } from "@/components/app-toast"
 import { InstallSteps } from "@/components/install-item"
-import { detectDevice } from "@/lib/device"
+import { detectDevice, isInstalled } from "@/lib/device"
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>
@@ -40,11 +40,6 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener)
   }
-}
-
-function isInstalled() {
-  if (matchMedia("(display-mode: standalone)").matches) return true
-  return (navigator as { standalone?: boolean }).standalone === true
 }
 
 // Browsers without an install prompt still install from their own menus

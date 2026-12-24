@@ -65,6 +65,17 @@ export function formatAgo(timestamp: number): string {
   return formatDay(timestamp)
 }
 
+/** For a line of text: "today", "5 days ago", after a month the date */
+export function formatDaysAgo(timestamp: number): string {
+  const days = dayDiff(timestamp)
+  if (days <= 0) return "today"
+  if (days === 1) return "yesterday"
+  if (days < 30) return `${days} days ago`
+  if (new Date(timestamp).getFullYear() === new Date().getFullYear())
+    return formats.day.format(timestamp)
+  return formats.dayYear.format(timestamp)
+}
+
 export function formatDate(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }

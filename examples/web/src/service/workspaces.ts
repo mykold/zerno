@@ -41,7 +41,10 @@ export interface ZernoWorkspace
 export interface ZernoDevice {
   kind: "phone" | "tablet" | "desktop"
   name: string
-  added: number /* ms */
+  /** Missing if another device named it before it opened Zerno */
+  added?: number /* ms */
+  /** Last online, exact to a day: more often only makes the document grow */
+  seen?: number /* ms */
 }
 
 // What you know about someone, only you see it
@@ -201,15 +204,31 @@ export class WorkspaceService {
     await this.profiles.moveOnline(args.workspace)
   }
 
-  rememberDevice(args: {
+  /** Notes that this device is in use, and describes it the first time */
+  async markDevice(args: {
     workspace: DocHandle<ZernoWorkspace>
     kind: ZernoDevice["kind"]
     name: string
-  }): void {
+    /** Replaced by `name`, any other name was given by a person */
+    oldName: string
+  }): Promise<void> {
     const id = this.zerno.identity.id
-    if (args.workspace.fullDoc().devices[id]) return
-    args.workspace.change((d) => {
-      d.devices[id] = { kind: args.kind, name: args.name, added: Date.now() }
+    const { kind, name, oldName } = args
+    const now = Date.now()
+    const known = args.workspace.fullDoc().devices[id]
+    if (!known) {
+      await args.workspace.change((d) => {
+        d.devices[id] = { kind, name, added: now, seen: now }
+      })
+      return
+    }
+    const isRenamed = known.name === oldName && name !== oldName
+    const isSeenToday =
+      new Date(known.seen ?? 0).toDateString() === new Date(now).toDateString()
+    if (isSeenToday && !isRenamed) return
+    await args.workspace.change((d) => {
+      if (isRenamed) d.devices[id].name = name
+      d.devices[id].seen = now
     })
   }
 
@@ -223,6 +242,10 @@ export class WorkspaceService {
     if (!name) throw new Error("Device name cannot be empty")
     args.workspace.change((d) => {
       const device = d.devices[args.id]
+      if (!device) {
+        d.devices[args.id] = { kind: args.kind, name }
+        return
+      }
       device.kind = args.kind
       device.name = name
     })
