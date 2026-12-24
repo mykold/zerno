@@ -1,8 +1,8 @@
-import { createContext, useContext } from "react"
+import { createContext, useContext, useEffect } from "react"
 import type { AutomergeUrl, DocHandle } from "zerno-react"
 
 import type { Service, ZernoWorkspace } from "@/service"
-import { useDocHandle, useDocSelector } from "zerno-react"
+import { useDevices, useDocHandle, useDocSelector } from "zerno-react"
 import { UpdateApp } from "@/components/update-app"
 
 interface AppContextValue {
@@ -16,12 +16,15 @@ const AppContext = createContext<AppContextValue | null>(null)
 export interface AppContextProviderProps {
   workspaceUrl: AutomergeUrl
   service: Service
+  /** Another device removed this one from the account */
+  onRemoved: () => void
   children: React.ReactNode
 }
 
 export function AppContextProvider({
   workspaceUrl,
   service,
+  onRemoved,
   children,
 }: AppContextProviderProps) {
   const workspace = useDocHandle<ZernoWorkspace>(workspaceUrl, {
@@ -33,6 +36,14 @@ export function AppContextProvider({
     workspace,
     (d) => service.workspaces.documents.status(d) === "newer"
   )
+
+  // None until they are loaded
+  const devices = useDevices(account)
+  const isRemoved =
+    devices.length > 0 && !devices.includes(service.zerno.identity.id)
+  useEffect(() => {
+    if (isRemoved) onRemoved()
+  }, [isRemoved, onRemoved])
 
   if (isNewer) return <UpdateApp />
   return (

@@ -33,7 +33,7 @@ import { deletePendingStorage } from "./delete-data.ts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { AppContextProvider } from "@/app-context.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
-import { Service } from "./service"
+import { Service, type AccountProblem } from "./service"
 import { ZernoProvider } from "zerno-react"
 import {
   AppWindowIcon,
@@ -121,15 +121,15 @@ export interface AppProviderProps {
   children: React.ReactNode
   service: Service
   storageKey: string
-  /** The browser lost what was stored here */
-  isLost: boolean
+  /** Why the account that was here does not open */
+  problem?: AccountProblem
 }
 
 export function AppProvider({
   children,
   service,
   storageKey,
-  isLost,
+  problem: initialProblem,
 }: AppProviderProps) {
   useInstallToast()
   const isNotified = useSyncExternalStore(
@@ -138,13 +138,22 @@ export function AppProvider({
   )
 
   const [workspaceUrl, setWorkspaceUrl] = useState(
-    isLost ? null : (localStorage.getItem(storageKey) as AutomergeUrl | null)
+    initialProblem
+      ? null
+      : (localStorage.getItem(storageKey) as AutomergeUrl | null)
   )
+
+  const [problem, setProblem] = useState(initialProblem)
+  const closeRemoved = useCallback(() => {
+    setWorkspaceUrl(null)
+    setProblem("removed")
+  }, [])
 
   const openWorkspace = useCallback(
     (url: AutomergeUrl) => {
       localStorage.setItem(storageKey, url)
       setWorkspaceUrl(url)
+      setProblem(undefined)
     },
     [storageKey]
   )
@@ -160,14 +169,18 @@ export function AppProvider({
     return (
       <Onboarding
         service={service}
-        isLost={isLost}
+        problem={problem}
         onCreate={createAccount}
         onLinked={openWorkspace}
       />
     )
   }
   return (
-    <AppContextProvider workspaceUrl={workspaceUrl} service={service}>
+    <AppContextProvider
+      workspaceUrl={workspaceUrl}
+      service={service}
+      onRemoved={closeRemoved}
+    >
       <ProfilesProvider>
         <OnlineProvider>
           {children}
@@ -313,9 +326,10 @@ async function main() {
   const zerno = new Zerno({ repo, backend })
   const service = new Service({ zerno, relays, storage })
   const workspaceUrl = localStorage.getItem(WORKSPACE_STORAGE_KEY)
-  const isLost =
-    workspaceUrl !== null &&
-    (await service.hasLost(workspaceUrl as AutomergeUrl))
+  let problem: AccountProblem | undefined
+  if (workspaceUrl) {
+    problem = await service.accountProblem(workspaceUrl as AutomergeUrl)
+  }
 
   root.render(
     <StrictMode>
@@ -345,7 +359,7 @@ async function main() {
                 <AppProvider
                   service={service}
                   storageKey={WORKSPACE_STORAGE_KEY}
-                  isLost={isLost}
+                  problem={problem}
                 >
                   <AppRouter />
                 </AppProvider>

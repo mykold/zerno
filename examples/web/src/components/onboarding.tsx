@@ -15,6 +15,7 @@ import { PhotoField } from "@/components/photo-field"
 import {
   DEFAULT_PRIVACY,
   MAX_NAME_LENGTH,
+  type AccountProblem,
   type Service,
   type ZernoAvatar,
   type ZernoPrivacy,
@@ -31,17 +32,23 @@ export interface AccountSetup extends ProfileDraft {
   hasSkipped?: boolean
 }
 
+const PROBLEMS: Record<AccountProblem, string> = {
+  lost: "This browser lost the data of your account, most often after the computer turned off suddenly. Link it again from another device where your account is.",
+  removed:
+    "This device was removed from your account. To use it here again, link it from another device where your account is.",
+}
+
 export interface OnboardingProps {
   service: Service
-  /** There was an account here, and the browser lost it */
-  isLost: boolean
+  /** Why the account that was here does not open */
+  problem?: AccountProblem
   onCreate: (setup: AccountSetup) => Promise<void>
   onLinked: (url: AutomergeUrl) => void
 }
 
 export function Onboarding({
   service,
-  isLost,
+  problem,
   onCreate,
   onLinked,
 }: OnboardingProps) {
@@ -75,22 +82,20 @@ export function Onboarding({
           Settings, then Devices
         </p>
       )}
-      {isLost && (
+      {problem && (
         <p className="pb-2 text-center text-sm text-muted-foreground">
-          This browser lost the data of your account, most often after the
-          computer turned off suddenly. Link it again from another device where
-          your account is.
+          {PROBLEMS[problem]}
         </p>
       )}
       <Button
-        variant={isLost ? "outline" : "default"}
-        className={cn(isLost && "order-last")}
+        variant={problem ? "outline" : "default"}
+        className={cn(problem && "order-last")}
         onClick={() => setIsSettingUp(true)}
       >
         Create account
       </Button>
       <Button
-        variant={isLost ? "default" : "outline"}
+        variant={problem ? "default" : "outline"}
         onClick={() => setIsLinking(true)}
       >
         Link to an account

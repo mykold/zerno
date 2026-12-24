@@ -14,6 +14,13 @@ import { ProfileService } from "./profiles.js"
 import { StorageService } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
 
+/**
+ * - `lost`: the browser threw away what was stored here, as it does with a
+ *   database that a crash of the computer broke
+ * - `removed`: another device removed this one
+ */
+export type AccountProblem = "lost" | "removed"
+
 export interface ServiceOptions {
   zerno: Zerno
   relays: WebSocketNetworkAdapter[]
@@ -62,14 +69,18 @@ export class Service {
     await this.notes.eraseRemoved(channels)
   }
 
-  /**
-   * Whether the browser threw away what was stored here, as it does with a
-   * database that a crash of the computer broke. The account cannot open then
-   */
-  async hasLost(workspace: AutomergeUrl): Promise<boolean> {
-    const accounts = await this.zerno.accounts.mine()
-    if (accounts.length > 0) return false
-    return (await this.stored.measureDocument(workspace)).pieces === 0
+  /** Why the account cannot open on this device, if it cannot */
+  async accountProblem(
+    workspace: AutomergeUrl
+  ): Promise<AccountProblem | undefined> {
+    const { accounts, identity } = this.zerno
+    const mine = await accounts.mine()
+    for (const account of mine) {
+      if ((await accounts.devices(account)).includes(identity.id)) return
+    }
+    if (mine.length > 0) return "removed"
+    const { pieces } = await this.stored.measureDocument(workspace)
+    return pieces === 0 ? "lost" : undefined
   }
 
   /** Brings the data of this account to the version of this build */
