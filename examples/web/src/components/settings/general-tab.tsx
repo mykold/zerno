@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -19,6 +20,11 @@ import {
 } from "@/settings"
 
 const THEMES = ["light", "dark", "system"] as const
+const THEME_ICONS = {
+  light: <SunIcon />,
+  dark: <MoonIcon />,
+  system: <MonitorIcon />,
+}
 const SCALES = [80, 90, 100, 110, 120]
 
 export function GeneralTab() {
@@ -48,7 +54,8 @@ export function GeneralTab() {
           value={theme}
           options={THEMES}
           onChange={setTheme}
-          show={(theme) => theme[0].toUpperCase() + theme.slice(1)}
+          show={(theme) => THEME_ICONS[theme]}
+          describe={(theme) => theme[0].toUpperCase() + theme.slice(1)}
         />
       </Setting>
 
@@ -126,7 +133,9 @@ interface ChoiceProps<T> {
   value: T
   options: readonly T[]
   onChange: (value: T) => void
-  show: (option: T) => string
+  show: (option: T) => React.ReactNode
+  /** The words for what is shown as an icon */
+  describe?: (option: T) => string
 }
 
 /** One of a few options, all of them in sight */
@@ -136,6 +145,7 @@ function Choice<T extends string | number>({
   options,
   onChange,
   show,
+  describe,
 }: ChoiceProps<T>) {
   return (
     <ToggleGroup
@@ -151,7 +161,12 @@ function Choice<T extends string | number>({
       }}
     >
       {options.map((option) => (
-        <ToggleGroupItem key={option} value={String(option)}>
+        <ToggleGroupItem
+          key={option}
+          value={String(option)}
+          aria-label={describe?.(option)}
+          title={describe?.(option)}
+        >
           {show(option)}
         </ToggleGroupItem>
       ))}
