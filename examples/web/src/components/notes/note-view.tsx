@@ -1,11 +1,10 @@
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { ChevronLeftIcon, HistoryIcon, XIcon } from "lucide-react"
 import type { AutomergeUrl } from "zerno-core"
 import { useDocHandle, useDocument, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
-import { NoteEditor } from "@/components/notes/note-editor"
 import { NoteHistory } from "@/components/notes/note-history"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
@@ -28,6 +27,8 @@ import {
   type ZernoNoteInfo,
 } from "@/service"
 import { formatAgo, formatDateTime, accountColor } from "@/utilities"
+
+const NoteEditor = lazy(() => import("@/components/notes/note-editor"))
 
 export interface NoteViewProps {
   channel: DocHandle<ZernoChannel>
@@ -103,10 +104,7 @@ export function NoteView({
           </EmptyHeader>
         </Empty>
       ) : !note || !doc ? (
-        <div className="flex flex-col gap-4 p-6">
-          <Skeleton className="h-7 w-1/2" />
-          <Skeleton className="h-24" />
-        </div>
+        <Loading />
       ) : isHistory ? (
         <NoteHistory
           note={note}
@@ -116,17 +114,29 @@ export function NoteView({
         />
       ) : (
         <>
-          <NoteEditor
-            note={note}
-            doc={doc}
-            canWrite={canWrite}
-            people={people}
-            onShare={onShare}
-          />
+          <Suspense fallback={<Loading />}>
+            <NoteEditor
+              key={url}
+              note={note}
+              doc={doc}
+              canWrite={canWrite}
+              people={people}
+              onShare={onShare}
+            />
+          </Suspense>
           <Details info={info} note={doc} />
         </>
       )}
     </>
+  )
+}
+
+function Loading() {
+  return (
+    <div className="flex flex-1 flex-col gap-4 p-6">
+      <Skeleton className="h-7 w-1/2" />
+      <Skeleton className="h-24" />
+    </div>
   )
 }
 

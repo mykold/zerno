@@ -164,31 +164,33 @@ function written<T>(view: LiveView<T>, position: number): number {
   return view.parts.at(-1)!.to
 }
 
+/** Puts `text` in place of a part of the shown text */
+export interface TextChange {
+  from: number
+  to: number
+  text: string
+}
+
+/** The one change that makes `before` into `after` */
+export function findChange(before: string, after: string): TextChange {
+  const [from, end] = findAdded(before, after)
+  return {
+    from,
+    to: end + before.length - after.length,
+    text: after.slice(from, end),
+  }
+}
+
 /**
- * The edit of `device` after the shown text became `next` with the caret at
- * `caret`. `undefined` when it is away from the current one, which has to be
- * written first.
+ * The edit of `device` after it changed the shown text. `undefined` when that is
+ * away from the current one, which has to be written first.
  */
 export function typeInto<T>(
   view: LiveView<T>,
-  next: string,
-  caret: number,
+  { from: start, to: end, text: typed }: TextChange,
   device: string,
   current: LiveEdit | undefined
 ): LiveEdit | undefined {
-  // Typed text ends at the caret, which tells repeated letters apart
-  let tail = next.length - caret
-  if (!view.text.endsWith(next.slice(caret))) {
-    tail = 0
-    const most = Math.min(next.length, view.text.length)
-    while (tail < most && next.at(-1 - tail) === view.text.at(-1 - tail)) tail++
-  }
-  const most = Math.min(next.length, view.text.length) - tail
-  let start = 0
-  while (start < most && next[start] === view.text[start]) start++
-  const end = view.text.length - tail
-  const typed = next.slice(start, next.length - tail)
-
   const hold = (position: number) =>
     holdCaret(view.doc, [view.field], written(view, position))
   const mine = partOf(view, device)

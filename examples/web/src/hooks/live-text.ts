@@ -7,9 +7,18 @@ import {
   useState,
 } from "react"
 import * as Automerge from "@automerge/automerge"
+import {
+  Annotation,
+  EditorSelection,
+  EditorState,
+  Transaction,
+  type Extension,
+} from "@codemirror/state"
+import { EditorView, type ViewUpdate } from "@codemirror/view"
 import { findCaret, type DocHandle } from "zerno-react"
 
 import {
+  findChange,
   findPlace,
   freshWords,
   placeAt,
@@ -21,12 +30,14 @@ import {
   type LiveEdit,
   type LiveEdits,
   type LivePlace,
-  type LiveView,
 } from "@/lib/live-text"
 
 // A change is stored forever, so typing is written once it pauses
 const PAUSE_MS = 1000
 const LONGEST_MS = 5000
+
+/** What came from the document or from the others, not typed here */
+const isReceived = Annotation.define<true>()
 
 export interface LiveSelection {
   start: LivePlace
@@ -52,8 +63,8 @@ function toEdits(device: string, edit: LiveEdit | undefined): LiveEdits {
 }
 
 /**
- * Binds a `<textarea>` to the text in `field`, together with what the others
- * are typing. Spread `props` on it, and show `view` behind it, where `fresh` are
+ * An editor of the text in `field`, together with what the others are typing.
+ * It lives in the element that gets `ref` and shows `view`, where `fresh` are
  * the words of others that have just come.
  */
 export function useLiveText<T>({
@@ -62,6 +73,8 @@ export function useLiveText<T>({
   device,
   others,
   message,
+  canWrite,
+  extensions,
   onShare,
 }: {
   handle: DocHandle<T>
@@ -69,6 +82,8 @@ export function useLiveText<T>({
   device: string /* This one */
   others: LiveEdits[]
   message: string /* Stored with every change */
+  canWrite: boolean
+  extensions: Extension /* Another one makes the editor again */
   onShare: (state: LiveState) => void
 }) {
   const [typing, setTyping] = useState<Typing<T>>(() => ({
@@ -152,90 +167,131 @@ export function useLiveText<T>({
     }
   }, [handle, update, write])
 
-  // MARK: The textarea
+  // MARK: The editor
 
-  const textarea = useRef<HTMLTextAreaElement>(null)
-  // What is in the textarea
-  const shown = useRef<{ view: LiveView<T>; theirs: LiveEdits[] }>(undefined)
+  const editor = useRef<EditorView>(null)
+  // What is in the editor
+  const shown = useRef({ view, theirs })
+  const share = useRef<() => void>(undefined)
+
+  const onUpdate = useCallback(
+    (changed: ViewUpdate) => {
+      const { docChanged, transactions, changes, state } = changed
+      const isTyped =
+        docChanged && !transactions.some((tr) => tr.annotation(isReceived))
+      if (isTyped) {
+        let [from, to, end] = [Infinity, 0, 0]
+        changes.iterChangedRanges((fromA, toA, _, toB) => {
+          from = Math.min(from, fromA)
+          to = toA
+          end = toB
+        })
+        const change = { from, to, text: state.sliceDoc(from, end) }
+
+        const { view, theirs } = shown.current
+        let edit = typeInto(view, change, device, now.current.edit)
+        if (!edit) {
+          // Somewhere else in the text: it looks the same once this is written
+          write()
+          const view = viewLiveText(now.current.doc, field, theirs)
+          edit = typeInto(view, change, device, undefined)!
+        }
+        // Their words may come before the next render
+        shown.current = {
+          view: viewLiveText(now.current.doc, field, [
+            ...theirs,
+            toEdits(device, edit),
+          ]),
+          theirs,
+        }
+        update({ edit })
+        writeLater()
+      }
+      if (changed.selectionSet || changed.focusChanged) share.current?.()
+    },
+    [device, field, update, write, writeLater]
+  )
+
+  const ref = useCallback(
+    (parent: HTMLElement | null) => {
+      if (!parent) return
+      const composing = EditorView.domEventHandlers({
+        compositionstart: () => {
+          update({ composing: shown.current.theirs })
+        },
+        compositionend: () => {
+          // The editor reads the last letters after this
+          setTimeout(() => {
+            if (editor.current !== view || view.composing) return
+            update({
+              composing: undefined,
+              doc: handle.fullDoc() as Automerge.Doc<T>,
+            })
+            if (now.current.edit) writeLater()
+          })
+        },
+      })
+      const view = new EditorView({
+        parent,
+        doc: shown.current.view.text,
+        extensions: [
+          EditorState.readOnly.of(!canWrite),
+          EditorView.editable.of(canWrite),
+          EditorView.updateListener.of(onUpdate),
+          composing,
+          extensions,
+        ],
+      })
+      editor.current = view
+      return () => {
+        view.destroy()
+        editor.current = null
+      }
+    },
+    [handle, canWrite, extensions, onUpdate, update, writeLater]
+  )
+
   useLayoutEffect(() => {
-    const before = shown.current?.view
+    const before = shown.current.view
     shown.current = { view, theirs }
-    const element = textarea.current
-    if (!element || element.value === view.text) return
+    const { state } = editor.current!
+    const text = state.doc.toString()
+    if (text === view.text) return
 
-    const { value, selectionStart, selectionEnd } = element
     const move = (position: number) => {
-      if (!before) return position
       const place = placeAt(before, position, device)
       const found = place !== undefined && findPlace(view, place, device)
       if (typeof found === "number") return found
-      return shiftPosition(position, value, view.text)
+      return shiftPosition(position, text, view.text)
     }
-    const start = move(selectionStart)
-    const end = move(selectionEnd)
-    element.value = view.text
-    if (document.activeElement === element)
-      element.setSelectionRange(start, end)
+    const { anchor, head } = state.selection.main
+    const { from, to, text: insert } = findChange(text, view.text)
+    editor.current!.dispatch({
+      changes: { from, to, insert },
+      selection: EditorSelection.range(move(anchor), move(head)),
+      annotations: [isReceived.of(true), Transaction.addToHistory.of(false)],
+    })
   }, [view, theirs, device])
-
-  const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const { value, selectionStart } = e.target
-    const { view, theirs } = shown.current!
-    let edit = typeInto(view, value, selectionStart, device, now.current.edit)
-    if (!edit) {
-      // Somewhere else in the text: it looks the same once this is written
-      write()
-      const view = viewLiveText(now.current.doc, field, theirs)
-      edit = typeInto(view, value, selectionStart, device, undefined)!
-    }
-    // Their words may come before the next render
-    shown.current = {
-      view: viewLiveText(now.current.doc, field, [
-        ...theirs,
-        toEdits(device, edit),
-      ]),
-      theirs,
-    }
-    update({ edit })
-    writeLater()
-  }
 
   // MARK: Telling the others
 
   useEffect(() => {
-    const share = () => {
-      const element = textarea.current
-      const view = shown.current?.view
-      if (!element || !view) return
+    share.current = () => {
+      const { view } = shown.current
       const state: LiveState = { edits: toShare(doc, field, written, edit) }
-      if (document.activeElement === element && element.value === view.text) {
-        const start = placeAt(view, element.selectionStart, device)
-        const end = placeAt(view, element.selectionEnd, device)
+      const { hasFocus, state: shownState } = editor.current!
+      if (hasFocus && shownState.doc.length === view.text.length) {
+        const { from, to } = shownState.selection.main
+        const start = placeAt(view, from, device)
+        const end = placeAt(view, to, device)
         if (start !== undefined && end !== undefined) {
           state.selection = { start, end }
         }
       }
       onShare(state)
     }
-    share()
-    document.addEventListener("selectionchange", share)
-    return () => document.removeEventListener("selectionchange", share)
+    share.current()
   }, [doc, field, device, written, edit, onShare])
 
-  return {
-    view,
-    fresh: shownFresh.fresh,
-    textarea,
-    props: {
-      onChange,
-      onCompositionStart: () => update({ composing: others }),
-      onCompositionEnd: () => {
-        update({
-          composing: undefined,
-          doc: handle.fullDoc() as Automerge.Doc<T>,
-        })
-        if (now.current.edit) writeLater()
-      },
-    },
-  }
+  return { ref, editor, view, fresh: shownFresh.fresh }
 }
