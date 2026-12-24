@@ -242,6 +242,7 @@ function useSendCopies() {
           author,
           content: message.content.val,
           files: await saveFiles(service, channel, author, files),
+          poll: message.poll,
           forwarded: {
             author: message.author,
             ...(name && { name }),

@@ -1,11 +1,5 @@
-import React, { useEffect, useId, useRef } from "react"
-import {
-  PaperclipIcon,
-  ReplyIcon,
-  SendHorizontalIcon,
-  SmileIcon,
-  XIcon,
-} from "lucide-react"
+import React, { useEffect, useId, useRef, useState } from "react"
+import { ReplyIcon, SendHorizontalIcon, SmileIcon, XIcon } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
@@ -31,11 +25,14 @@ import { useCanWrite, useChannelPower, useSavedUrl } from "@/hooks/channels"
 import { useChannelClock } from "@/hooks/messages"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useIsTouch } from "@/hooks/browser"
+import { useNotesView } from "@/hooks/navigation"
 import { useTyping } from "@/hooks/presence"
 import { TypingDots } from "@/components/typing-dots"
 import { useDroppedFiles, useUnsentFiles } from "@/hooks/files"
 import { useNames } from "@/hooks/accounts"
 import { AccountName } from "@/components/account-name"
+import { AddMenu } from "@/components/channel/add-menu"
+import { NewPollDialog } from "@/components/channel/new-poll-dialog"
 import { UnsentFiles } from "@/components/channel/unsent-files"
 import { useEmojiCodePicker } from "@/components/channel/emoji-code-picker"
 import { useMentionPicker } from "@/components/channel/mention-picker"
@@ -43,8 +40,9 @@ import { setText } from "@/components/channel/suggestion-picker"
 import { MentionLabels } from "@/components/mention"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
+import { channelLink } from "@/lib/channel-link"
 import { saveFiles } from "@/lib/save-files"
-import { messageText, type ZernoChannel } from "@/service"
+import { messageText, type ZernoChannel, type ZernoPoll } from "@/service"
 
 const FOOTER =
   "shrink-0 bg-background px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
@@ -167,6 +165,8 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
     unsent.add(files)
   }
   const isDragging = useDroppedFiles(addFiles)
+  const notesView = useNotesView()
+  const [isNewPollOpen, setIsNewPollOpen] = useState(false)
 
   if (myPower === undefined) return null
   if (myPower === null) {
@@ -217,6 +217,41 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
         description: (e as Error).message,
       })
     }
+  }
+
+  const createNote = async () => {
+    try {
+      const note = await service.notes.create({ channel, author: account })
+      await service.messages.send({
+        channel,
+        author: account,
+        content: channelLink({ channel: channel.url, note }),
+        after: clockRef.current,
+      })
+      notesView.open(note)
+    } catch (e) {
+      toast.error("Could not create a note", {
+        description: (e as Error).message,
+      })
+    }
+  }
+
+  const sendPoll = async (question: string, poll: ZernoPoll) => {
+    try {
+      await service.messages.send({
+        channel,
+        author: account,
+        content: question,
+        poll,
+        after: clockRef.current,
+      })
+    } catch (e) {
+      toast.error("Could not send the poll", {
+        description: (e as Error).message,
+      })
+      return false
+    }
+    return true
   }
 
   // Goes in at the caret, which then moves past it for the next one
@@ -389,23 +424,11 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
                 e.target.value = ""
               }}
             />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Add files"
-                  onClick={() => fileInputRef.current!.click()}
-                  className="rounded-xl text-muted-foreground hover:text-foreground"
-                >
-                  <PaperclipIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">
-                Add files
-              </TooltipContent>
-            </Tooltip>
+            <AddMenu
+              onFiles={() => fileInputRef.current!.click()}
+              onNote={createNote}
+              onPoll={isSaved ? undefined : () => setIsNewPollOpen(true)}
+            />
             <Textarea
               ref={composerRef}
               value={content}
@@ -462,6 +485,11 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
           </div>
         </div>
       </form>
+      <NewPollDialog
+        open={isNewPollOpen}
+        setOpen={setIsNewPollOpen}
+        onSend={sendPoll}
+      />
     </footer>
   )
 }

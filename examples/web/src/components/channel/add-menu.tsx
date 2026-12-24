@@ -1,0 +1,83 @@
+import { useRef } from "react"
+import {
+  ChartBarIcon,
+  FileIcon,
+  NotebookPenIcon,
+  PaperclipIcon,
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+
+export interface AddMenuProps {
+  onFiles: () => void
+  onNote: () => void
+  onPoll?: () => void
+}
+
+/** What a message can have besides text */
+export function AddMenu({ onFiles, onNote, onPoll }: AddMenuProps) {
+  // What was picked takes the focus, without a pick it goes back to the button
+  const isPickedRef = useRef(false)
+  const pick = (action: () => void) => () => {
+    isPickedRef.current = true
+    action()
+  }
+
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Add"
+              className="rounded-xl text-muted-foreground hover:text-foreground"
+            >
+              <PaperclipIcon />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">
+          Add
+        </TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="w-36"
+        onCloseAutoFocus={(e) => {
+          if (isPickedRef.current) e.preventDefault()
+          isPickedRef.current = false
+        }}
+      >
+        <DropdownMenuItem onSelect={pick(onFiles)}>
+          <FileIcon />
+          Files
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={pick(onNote)}>
+          <NotebookPenIcon />
+          Note
+        </DropdownMenuItem>
+        {onPoll && (
+          <DropdownMenuItem onSelect={pick(onPoll)}>
+            <ChartBarIcon />
+            Poll
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

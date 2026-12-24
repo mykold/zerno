@@ -9,6 +9,27 @@ export interface Reaction {
   authors: string[] /* Account id */
 }
 
+/** The loaded pages whose reactions and votes count */
+export function pagesWithReactions(
+  messageLists: DocMap<ZernoMessageList>,
+  heads: Record<
+    string /* Device Identifier */,
+    AutomergeUrl /* ZernoMessageList */
+  >
+): ZernoMessageList[] {
+  const lists: ZernoMessageList[] = []
+  for (const head of Object.values(heads)) {
+    let list = messageLists.get(head)
+    while (list) {
+      lists.push(list)
+      if (!list.keepsReactions) break // TODO(old-pages)
+      if (!list.previous) break
+      list = messageLists.get(list.previous)
+    }
+  }
+  return lists
+}
+
 /** Reactions from every loaded page, by message id */
 export function useReactions(
   messageLists: DocMap<ZernoMessageList>,
@@ -20,18 +41,7 @@ export function useReactions(
   return useMemo(() => {
     const reactions = new Map<string, Reaction[]>()
 
-    const lists: ZernoMessageList[] = []
-    for (const head of Object.values(heads)) {
-      let list = messageLists.get(head)
-      while (list) {
-        lists.push(list)
-        if (!list.keepsReactions) break // TODO(old-pages)
-        if (!list.previous) break
-        list = messageLists.get(list.previous)
-      }
-    }
-
-    for (const list of lists) {
+    for (const list of pagesWithReactions(messageLists, heads)) {
       for (const [id, emojis] of Object.entries(list.reactions)) {
         const forMessage = reactions.get(id) ?? []
         reactions.set(id, forMessage)

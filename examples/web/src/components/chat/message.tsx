@@ -36,7 +36,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
-import { messageText, type ZernoMessage } from "@/service"
+import { canEditMessage, messageText, type ZernoMessage } from "@/service"
 import type { ChatTimelineEntry } from "./timeline"
 import {
   getMessageActions,
@@ -48,7 +48,9 @@ import { sharedNote } from "@/lib/channel-link"
 import { Files } from "./files"
 import { ForwardedAuthor, ForwardedSource } from "./forwarded-from"
 import { MessageSheet } from "./message-sheet"
+import { Poll } from "./poll"
 import { QuickReactionItems, ReactionPicker, Reactions } from "./reactions"
+import type { Votes } from "@/hooks/polls"
 import type { Reaction } from "@/hooks/reactions"
 
 // TODO: Make this configurable
@@ -266,6 +268,8 @@ function ReplyQuote({ message, onJumpTo }: ReplyQuoteProps) {
 
 interface MessageBubbleProps {
   message: ZernoMessage
+  votes: Votes | undefined
+  myId: string
   canDelete: boolean
   canWrite: boolean
   isOwn: boolean
@@ -282,10 +286,13 @@ interface MessageBubbleProps {
   onDelete: () => void
   onReply: () => void
   onReact: (emoji: string) => void
+  onVote: (option: number) => void
 }
 
 function MessageBubble({
   message,
+  votes,
+  myId,
   canDelete,
   canWrite,
   isOwn,
@@ -302,11 +309,11 @@ function MessageBubble({
   onDelete,
   onReply,
   onReact,
+  onVote,
 }: MessageBubbleProps) {
   const actions = getMessageActions({
     isOwn,
-    // Someone else's words
-    canEdit: canWrite && !message.forwarded,
+    canEdit: canWrite && canEditMessage(message),
     canDelete,
     canReply: canWrite,
     canCopy: !!message.content.val,
@@ -375,6 +382,16 @@ function MessageBubble({
                   <NoteCard link={note} />
                 ) : (
                   <MessageExpandableContent content={message.content.val} />
+                )}
+                {message.poll && (
+                  <Poll
+                    question={message.content.val}
+                    poll={message.poll}
+                    votes={votes}
+                    myId={myId}
+                    canWrite={canWrite}
+                    onVote={onVote}
+                  />
                 )}
                 {message.editedAt && (
                   <span className="text-xs text-muted-foreground">
@@ -469,10 +486,12 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
   /** The replied message, `null` when it is unavailable */
   replyTo: ZernoMessage | null | undefined
   reactions: Reaction[] | undefined
+  votes: Votes | undefined
   myId: string
   canWrite: boolean
   onReply: (message: ZernoMessage) => void
   onReact: (id: string, emoji: string) => void
+  onVote: (message: ZernoMessage, option: number) => void
   onJumpTo: (id: string) => void
   isFresh: boolean
   isEditing: boolean
@@ -496,10 +515,12 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   messageList,
   replyTo,
   reactions,
+  votes,
   myId,
   canWrite,
   onReply,
   onReact,
+  onVote,
   onJumpTo,
   isOwn,
   isAuthorLead,
@@ -565,6 +586,8 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
           ) : (
             <MessageBubble
               message={message}
+              votes={votes}
+              myId={myId}
               canDelete={!!messageList}
               isOwn={isOwn}
               isAuthorLead={isAuthorLead}
@@ -581,6 +604,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
               onDelete={() => startDeleting(message.id)}
               onReply={() => onReply(message)}
               onReact={(emoji) => onReact(message.id, emoji)}
+              onVote={(option) => onVote(message, option)}
             />
           )}
           {reactions && reactions.length > 0 && (

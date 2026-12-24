@@ -40,6 +40,7 @@ import {
   useSavedMessages,
   useSaveMessages,
 } from "@/hooks/messages"
+import { useVotes } from "@/hooks/polls"
 import { useReactions } from "@/hooks/reactions"
 import { useNewMessageTitle } from "@/hooks/notifications"
 import {
@@ -54,7 +55,12 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
 import { channelLink } from "@/lib/channel-link"
-import type { ChannelContent, ZernoChannel, ZernoMessage } from "@/service"
+import {
+  canEditMessage,
+  type ChannelContent,
+  type ZernoChannel,
+  type ZernoMessage,
+} from "@/service"
 import { buildTimelineEntries, isUnread } from "./timeline"
 import { ChatMessageEntry } from "./message"
 import { EmptyChannel } from "./empty-channel"
@@ -154,6 +160,7 @@ export function ChannelMessageList({
   const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =
     useMessagePages(content)
   const reactions = useReactions(pages, content.messages)
+  const votes = useVotes(pages, content.messages)
   const messagesById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages]
@@ -180,6 +187,23 @@ export function ChannelMessageList({
       }
     },
     [service, channel, myId, messagesByIdRef]
+  )
+
+  const vote = useCallback(
+    async (message: ZernoMessage, option: number) => {
+      try {
+        await service.messages.toggleVote({
+          channel,
+          message,
+          option,
+          author: myId,
+        })
+      } catch (e) {
+        const description = (e as Error).message
+        toast.error("Could not vote", { description })
+      }
+    },
+    [service, channel, myId]
   )
 
   useNewMessageTitle(messages, myId)
@@ -302,7 +326,7 @@ export function ChannelMessageList({
     }
   }
   const lastOwnMessageId =
-    entries.findLast(({ isOwn, message }) => isOwn && !message.forwarded)
+    entries.findLast(({ isOwn, message }) => isOwn && canEditMessage(message))
       ?.message.id ?? null
   useEffect(() => {
     lastOwnMessageIdRef.current = lastOwnMessageId
@@ -599,10 +623,12 @@ export function ChannelMessageList({
                 : undefined
             }
             reactions={reactions.get(entry.message.id)}
+            votes={votes.get(entry.message.id)}
             myId={myId}
             canWrite={canWrite}
             onReply={startReplying}
             onReact={toggleReaction}
+            onVote={vote}
             onJumpTo={jumpTo}
             isFresh={Date.now() - entry.message.createdAt < 1000}
             isEditing={canWrite && editingId === entry.message.id}

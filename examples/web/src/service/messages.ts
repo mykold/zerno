@@ -5,6 +5,12 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
 import { isPhoto, type FileService, type ZernoFile } from "./files.js"
+import {
+  lastVote,
+  toggleOption,
+  type ZernoPoll,
+  type ZernoVote,
+} from "./polls.js"
 
 // Every page is a document with its own keys, and keyhive slows down with the
 // square of their number; a page of 300 opens about as fast as one of 100
@@ -23,6 +29,7 @@ export interface ZernoMessage {
   editedAt?: number
   replyTo?: string /* ZernoMessage.id, from any message list */
   files?: ZernoFile[]
+  poll?: ZernoPoll
   forwarded?: ZernoForwarded
 }
 
@@ -39,14 +46,15 @@ export interface ZernoForwarded {
 }
 
 // Only the author writes their message list, so reactions to everyone's
-// messages live in the list of whoever reacted
+// messages live in the list of whoever reacted, and votes in that of the voter
 export interface ZernoMessageList {
   author: string /* Account id */
   messages: ZernoMessage[]
   reactions: Record<string /* ZernoMessage.id */, string[] /* emoji */>
+  votes?: Record<string /* ZernoMessage.id */, ZernoVote>
   clock: number /* ZernoMessage.clock */
   previous?: AutomergeUrl /* ZernoMessageList */
-  // Reactions stay in the page that was the newest when they were made.
+  // Reactions and votes stay in the page that was the newest when they were made.
   // TODO(old-pages): a page from before 2026-12-16 has a copy of all the older
   // ones instead. Nothing rewrites it, so its author's device would have to
   keepsReactions?: boolean
@@ -75,6 +83,7 @@ export function withAuthor(
 
 /** The message as one line of text, also when it has only files */
 export function messageText(message: ZernoMessage): string {
+  if (message.poll) return `Poll: ${message.content.val}`
   if (message.content.val) return message.content.val
   const files = message.files ?? []
   if (files.length === 0) return ""
@@ -82,6 +91,11 @@ export function messageText(message: ZernoMessage): string {
     return files.length === 1 ? "Photo" : `${files.length} photos`
   }
   return files.length === 1 ? files[0].name : `${files.length} files`
+}
+
+/** Not someone else's words, nor a question that people voted on */
+export function canEditMessage(message: ZernoMessage): boolean {
+  return !message.forwarded && !message.poll
 }
 
 export class MessageService {
@@ -162,8 +176,8 @@ export class MessageService {
   }
 
   /**
-   * The pages that can have a reaction to a message, from the newest one of a
-   * device: a page started after it was seen has only messages with a later
+   * The pages that can have a reaction to a message or a vote in it, from the
+   * newest one of a device: a page started after it was seen has only messages with a later
    * clock
    */
   private async pagesSince(
@@ -180,6 +194,20 @@ export class MessageService {
       if (!keepsReactions) break // TODO(old-pages)
       if (messages.some((message) => message.clock <= clock)) break
       url = previous
+    }
+    return pages
+  }
+
+  /** The same for all devices of an account */
+  private async pagesOfAccount(args: {
+    channel: DocHandle<ZernoChannel>
+    account: string
+    clock: number
+  }): Promise<DocHandle<ZernoMessageList>[]> {
+    const { messages } = await this.contents.read(args.channel)
+    const pages: DocHandle<ZernoMessageList>[] = []
+    for (const device of await this.zerno.accounts.devices(args.account)) {
+      pages.push(...(await this.pagesSince(messages[device], args.clock)))
     }
     return pages
   }
@@ -205,6 +233,7 @@ export class MessageService {
     content: string
     replyTo?: string
     files?: ZernoFile[]
+    poll?: ZernoPoll
     forwarded?: ZernoForwarded
     /** The newest message it follows, by default of those on this device */
     after?: number
@@ -238,6 +267,10 @@ export class MessageService {
         createdAt: Date.now(),
         ...(args.replyTo && { replyTo: args.replyTo }),
         ...(args.files?.length && { files: args.files }),
+        ...(args.poll && {
+          // Copied: a forwarded one is already in a document
+          poll: { ...args.poll, options: [...args.poll.options] },
+        }),
         ...(args.forwarded && { forwarded: args.forwarded }),
       })
     })
@@ -261,11 +294,11 @@ export class MessageService {
     author: string
   }) {
     const { id, clock } = args.message
-    const { messages } = await this.contents.read(args.channel)
-    const mine: DocHandle<ZernoMessageList>[] = []
-    for (const device of await this.zerno.accounts.devices(args.author)) {
-      mine.push(...(await this.pagesSince(messages[device], clock)))
-    }
+    const mine = await this.pagesOfAccount({
+      channel: args.channel,
+      account: args.author,
+      clock,
+    })
 
     const reacted = mine.filter((list) =>
       list.fullDoc().reactions[id]?.includes(args.emoji)
@@ -288,6 +321,36 @@ export class MessageService {
         })
       })
     }
+  }
+
+  /** Votes for `option` of the poll in the message, or takes it back */
+  toggleVote(args: {
+    channel: DocHandle<ZernoChannel>
+    message: ZernoMessage
+    option: number
+    author: string
+  }): Promise<void> {
+    const { id, clock, poll } = args.message
+    if (!poll) throw new Error("The message has no poll")
+    return this.inTurn(args.channel, async () => {
+      const mine = await this.pagesOfAccount({
+        channel: args.channel,
+        account: args.author,
+        clock,
+      })
+      let vote: ZernoVote | undefined
+      for (const list of mine) {
+        vote = lastVote(vote, list.fullDoc().votes?.[id])
+      }
+      const options = toggleOption(poll, vote, args.option)
+      // Later than the last one even if the clock of that device is ahead
+      const at = Math.max(Date.now(), (vote?.at ?? 0) + 1)
+      const list = await this.myList(args.channel, args.author)
+      await list.change((d) => {
+        d.votes ??= {}
+        d.votes[id] = { options, at }
+      })
+    })
   }
 
   async edit(args: { messageList: AutomergeUrl; id: string; content: string }) {

@@ -23,6 +23,7 @@ export function messagesToText(
       lines.push(`${nameOf(author)}, ${time}`)
     }
     lines.push(labelMentions(messageText(message), nameOf))
+    for (const option of message.poll?.options ?? []) lines.push(`- ${option}`)
   }
   return lines.join("\n")
 }
