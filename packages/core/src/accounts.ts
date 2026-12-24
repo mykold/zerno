@@ -108,8 +108,9 @@ export class AccountService {
   }
 
   /**
-   * Removes a device, see {@link canUnlink}. What it has already received stays
-   * on it, and so does its power over the groups that it created.
+   * Removes a device, see {@link canUnlink}, also from the groups that it
+   * created. What it has already received stays on it, and so does its power
+   * over the documents that it created.
    */
   async unlink(args: { account: string; device: string }): Promise<void> {
     if (!(await this.canUnlink(args))) {
@@ -117,6 +118,8 @@ export class AccountService {
     }
     const found = await delegations(this.local, toIdentifier(args.account));
     await this.takeOverMembers(args, found);
+    // First, so a device that is still in the list can be removed once more
+    await this.leaveCreatedGroups(args, found);
     await this.local.revokeMember(
       toIdentifier(args.device),
       true,
@@ -155,11 +158,33 @@ export class AccountService {
     }
   }
 
-  private async membered(id: string): Promise<MemberedId> {
-    const isGroup = await this.local.queue.run(() =>
+  /** The device that creates a group is in it itself, next to its account */
+  private async leaveCreatedGroups(
+    args: { account: string; device: string },
+    found: Delegation[],
+  ): Promise<void> {
+    const { account, device } = args;
+    for (const { subject, issuer, delegate, isRevoked } of found) {
+      if (issuer !== subject || delegate !== device || isRevoked) continue;
+      if (subject === account || !(await this.isGroup(subject))) continue;
+      const without = { id: subject, member: account, without: device };
+      if (!isMemberWithout(without, found)) continue;
+      await this.local.revokeMember(
+        toIdentifier(device),
+        true,
+        MemberedId.group(toGroupId(subject)),
+      );
+    }
+  }
+
+  private async isGroup(id: string): Promise<boolean> {
+    return await this.local.queue.run(() =>
       this.local.keyhive().hasGroup(toGroupId(id)),
     );
-    if (isGroup) return MemberedId.group(toGroupId(id));
+  }
+
+  private async membered(id: string): Promise<MemberedId> {
+    if (await this.isGroup(id)) return MemberedId.group(toGroupId(id));
     return MemberedId.document(new DocumentId(fromHex(id)));
   }
 

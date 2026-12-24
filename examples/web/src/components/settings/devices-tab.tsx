@@ -316,8 +316,8 @@ export function DevicesTab() {
             <DialogHeader>
               <DialogTitle>Remove {removing.name}?</DialogTitle>
               <DialogDescription>
-                It stops getting new messages, except in channels created on it.
-                What it already has stays on it.
+                It stops getting new messages. What it already has stays on it,
+                and notes created on it stay open there.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>

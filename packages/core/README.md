@@ -306,8 +306,9 @@ through others: it would remove itself, and everyone linked the same way.
 unlink(args: { account: string; device: string }): Promise<void>
 ```
 
-Removes a device, see `canUnlink`. What it has already received stays
-on it, and so does its power over the groups that it created.
+Removes a device, see `canUnlink`, also from the groups that it
+created. What it has already received stays on it, and so does its power
+over the documents that it created.
 
 ```ts
 devices(account: string): Promise<string[]>
