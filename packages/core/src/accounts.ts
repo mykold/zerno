@@ -1,7 +1,16 @@
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
-import { type Group, MemberedId, Power } from "@keyhive/keyhive/slim";
-import { fromBase64, toBase64, toHex } from "./bytes.js";
-import { delegations } from "./delegations.js";
+import {
+  DocumentId,
+  type Group,
+  MemberedId,
+  Power,
+} from "@keyhive/keyhive/slim";
+import { fromBase64, fromHex, toBase64, toHex } from "./bytes.js";
+import {
+  delegations,
+  isMemberWithout,
+  type Delegation,
+} from "./delegations.js";
 import type { IdentityService } from "./identity.js";
 import { idOf, toGroupId, toIdentifier } from "./ids.js";
 
@@ -87,13 +96,71 @@ export class AccountService {
     );
   }
 
-  /** Removes a device. What it has already received stays on it */
+  /**
+   * Whether this device can remove `device`. Not if it was linked by it, also
+   * through others: it would remove itself, and everyone linked the same way.
+   */
+  async canUnlink(args: { account: string; device: string }): Promise<boolean> {
+    const { account, device } = args;
+    const found = await delegations(this.local, toIdentifier(account));
+    const member = this.identity.id;
+    return isMemberWithout({ id: account, member, without: device }, found);
+  }
+
+  /**
+   * Removes a device, see {@link canUnlink}. What it has already received stays
+   * on it, and so does its power over the groups that it created.
+   */
   async unlink(args: { account: string; device: string }): Promise<void> {
+    if (!(await this.canUnlink(args))) {
+      throw new Error("This device was linked by the one you are removing");
+    }
+    const found = await delegations(this.local, toIdentifier(args.account));
+    await this.takeOverMembers(args, found);
     await this.local.revokeMember(
       toIdentifier(args.device),
       true,
       MemberedId.group(toGroupId(args.account)),
     );
+  }
+
+  /**
+   * Whoever the device added to a group or a document would leave with it, and
+   * so would those they added. So this device adds them all once more.
+   */
+  private async takeOverMembers(
+    args: { account: string; device: string },
+    found: Delegation[],
+  ): Promise<void> {
+    const subjects = new Set<string>();
+    const made = new Set<string>();
+    for (const { subject, issuer, delegate, isRevoked } of found) {
+      if (issuer === args.device && !isRevoked) subjects.add(subject);
+      if (issuer === subject && delegate === args.device) made.add(subject);
+    }
+    subjects.delete(args.account);
+
+    for (const subject of subjects) {
+      // Its power there does not come from the account
+      if (made.has(subject)) continue;
+      const membered = await this.membered(subject);
+      const members = (await this.local.members(membered)) ?? [];
+      const own = members.find(({ who }) => idOf(who) === args.account);
+      for (const { who, can } of members) {
+        const id = idOf(who);
+        if (id === args.account || id === args.device) continue;
+        if (!own?.can.atLeast(can)) continue;
+        await this.local.addMember(toIdentifier(id), membered, can);
+      }
+    }
+  }
+
+  private async membered(id: string): Promise<MemberedId> {
+    const isGroup = await this.local.queue.run(() =>
+      this.local.keyhive().hasGroup(toGroupId(id)),
+    );
+    if (isGroup) return MemberedId.group(toGroupId(id));
+    return MemberedId.document(new DocumentId(fromHex(id)));
   }
 
   /** The devices of the account */

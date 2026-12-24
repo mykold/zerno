@@ -182,6 +182,15 @@ export class WorkspaceService {
     await this.zerno.accounts.link({ account, contactCard: args.code })
   }
 
+  /** Not if this device was linked by it, see `accounts.canUnlink` */
+  async canUnlinkDevice(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    device: string
+  }): Promise<boolean> {
+    const { account } = args.workspace.fullDoc()
+    return await this.zerno.accounts.canUnlink({ account, device: args.device })
+  }
+
   async unlinkDevice(args: {
     workspace: DocHandle<ZernoWorkspace>
     device: string

@@ -296,10 +296,18 @@ link(args: { account: string; contactCard: string }): Promise<void>
 Adds another device by its contact card
 
 ```ts
+canUnlink(args: { account: string; device: string }): Promise<boolean>
+```
+
+Whether this device can remove `device`. Not if it was linked by it, also
+through others: it would remove itself, and everyone linked the same way.
+
+```ts
 unlink(args: { account: string; device: string }): Promise<void>
 ```
 
-Removes a device. What it has already received stays on it
+Removes a device, see `canUnlink`. What it has already received stays
+on it, and so does its power over the groups that it created.
 
 ```ts
 devices(account: string): Promise<string[]>

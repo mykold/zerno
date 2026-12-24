@@ -62,7 +62,11 @@ export function DevicesTab() {
   const [code, setCode] = useState("")
   const [isLinking, setIsLinking] = useState(false)
   const [editing, setEditing] = useState<string>()
-  const [removing, setRemoving] = useState<{ id: string; name: string }>()
+  const [removing, setRemoving] = useState<{
+    id: string
+    name: string
+    isPossible: boolean
+  }>()
   const rows = useRef(new Map<string, HTMLButtonElement>())
 
   const link = async () => {
@@ -81,6 +85,14 @@ export function DevicesTab() {
       })
     }
     setIsLinking(false)
+  }
+
+  const askToRemove = async (id: string, name: string) => {
+    const isPossible = await service.workspaces.canUnlinkDevice({
+      workspace,
+      device: id,
+    })
+    setRemoving({ id, name, isPossible })
   }
 
   const unlink = async (device: string) => {
@@ -181,7 +193,7 @@ export function DevicesTab() {
                         size="icon-xs"
                         className="text-muted-foreground"
                         aria-label={`Remove ${name}`}
-                        onClick={() => setRemoving({ id, name })}
+                        onClick={() => askToRemove(id, name)}
                       >
                         <Trash2Icon />
                       </Button>
@@ -231,26 +243,45 @@ export function DevicesTab() {
         open={removing !== undefined}
         onOpenChange={(open) => !open && setRemoving(undefined)}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remove {removing?.name}?</DialogTitle>
-            <DialogDescription>
-              It stops getting new messages. What it already has stays on it.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => removing && unlink(removing.id)}
-              autoFocus
-            >
-              Remove
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+        {removing?.isPossible === false && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{removing.name} cannot be removed here</DialogTitle>
+              <DialogDescription>
+                This device got into your account through it, so both would lose
+                the account. Remove a device from the one that linked it.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Close</Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        )}
+        {removing?.isPossible && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Remove {removing.name}?</DialogTitle>
+              <DialogDescription>
+                It stops getting new messages, except in channels created on it.
+                What it already has stays on it.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button
+                variant="destructive"
+                onClick={() => unlink(removing.id)}
+                autoFocus
+              >
+                Remove
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
       </Dialog>
     </>
   )

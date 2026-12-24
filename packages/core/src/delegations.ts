@@ -1,5 +1,6 @@
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
 import type { Identifier, Power } from "@keyhive/keyhive/slim";
+import { toHex } from "./bytes.js";
 import { idOf } from "./ids.js";
 
 /** `issuer` gave `delegate` power over `subject`. All ids are hex */
@@ -8,6 +9,7 @@ export interface Delegation {
   delegate: string;
   issuer: string;
   power: Power;
+  isRevoked: boolean;
 }
 
 /** Every delegation behind what `id` is or reaches, the revoked ones included */
@@ -19,19 +21,46 @@ export async function delegations(
     const keyhive = local.keyhive();
     const principal = await keyhive.getPrincipal(id);
     const events = await keyhive.membershipOpsForAgent(principal);
+    const revoked = new Set<string>();
+    for (const event of events.values()) {
+      const revocation = event.asSignedRevocation()?.revocation;
+      if (revocation) revoked.add(toHex(revocation.revoked));
+    }
+
     const found: Delegation[] = [];
     for (const event of events.values()) {
-      const delegation = event.asSignedDelegation()?.delegation;
-      if (!delegation) continue;
+      const signed = event.asSignedDelegation();
+      const delegation = signed?.delegation;
+      if (!signed || !delegation) continue;
       found.push({
         subject: idOf(delegation.subject),
         delegate: idOf(delegation.delegate),
         issuer: idOf(delegation.issuer),
         power: delegation.can,
+        isRevoked: revoked.has(toHex(signed.id)),
       });
     }
     return found;
   });
+}
+
+/**
+ * Whether `member` keeps its power over `id` once `without` is revoked. Power
+ * is a chain: whoever got theirs from the one revoked loses it as well.
+ */
+export function isMemberWithout(
+  args: { id: string; member: string; without: string },
+  delegations: Delegation[],
+): boolean {
+  const reached = new Set([args.id]);
+  // A set also goes through what is added on the way
+  for (const giver of reached) {
+    for (const { subject, issuer, delegate, isRevoked } of delegations) {
+      if (subject !== args.id || issuer !== giver || isRevoked) continue;
+      if (delegate !== args.without) reached.add(delegate);
+    }
+  }
+  return reached.has(args.member);
 }
 
 /**
