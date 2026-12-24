@@ -6,11 +6,15 @@ export interface EmojiProps {
   className?: string
 }
 
+/**
+ * The color is one that no text has. Safari on iOS draws whatever comes next
+ * in the last color of the emoji, unless it has to set another color for it.
+ */
 export function Emoji({ emoji, className }: EmojiProps) {
   return (
     <span
       className={cn(
-        "mx-[0.04em] inline-block size-[1em] align-[-0.12em] font-emoji text-[1.25em] leading-none font-normal not-italic",
+        "mx-[0.04em] inline-block size-[1em] align-[-0.12em] font-emoji text-[1.25em] leading-none font-normal text-[#010101] not-italic",
         className
       )}
     >
