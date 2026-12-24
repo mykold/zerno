@@ -1,4 +1,4 @@
-import { labelMentions } from "@/components/mention"
+import { labelMentions } from "@/lib/mentions"
 import { messageText, type ZernoMessage } from "@/service"
 import { formatDateTime, formatTimestamp } from "@/utilities"
 

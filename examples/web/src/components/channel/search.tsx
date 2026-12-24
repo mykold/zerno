@@ -16,7 +16,7 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { ForwardedName } from "@/components/chat/forwarded-from"
 import { useMessagePages } from "@/hooks/messages"
 import { EmojiText } from "@/components/emoji"
-import { labelMentions } from "@/components/mention"
+import { labelMentions } from "@/lib/mentions"
 import { useNames } from "@/hooks/accounts"
 import {
   isPhoto,

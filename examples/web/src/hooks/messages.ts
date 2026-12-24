@@ -11,7 +11,7 @@ import {
 
 import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
-import { mentionsIn } from "@/components/mention"
+import { mentionsIn } from "@/lib/mentions"
 import { useDeviceOwners, useProfiles } from "@/hooks/accounts"
 import { useChannelContent, useSavedUrl } from "@/hooks/channels"
 import { useOpenPath } from "@/hooks/links"

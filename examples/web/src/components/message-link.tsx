@@ -14,10 +14,11 @@ import type { ZernoChannel } from "@/service"
 export interface MessageLinkProps {
   href: string
   children: ReactNode
+  className?: string
 }
 
 /** Links to this app open in place, since it runs in one tab */
-export function MessageLink({ href, children }: MessageLinkProps) {
+export function MessageLink({ href, children, className }: MessageLinkProps) {
   const openPath = useOpenPath()
   const path = pathInApp(href)
 
@@ -32,7 +33,13 @@ export function MessageLink({ href, children }: MessageLinkProps) {
   const isBare = children === href
 
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onClick}
+      className={className}
+    >
       {link && isBare ? (
         <LinkLabel link={link}>{children}</LinkLabel>
       ) : (
@@ -63,7 +70,8 @@ function ChannelLabel({ link, children }: LinkLabelProps) {
   if (!channel) return children
   return (
     <>
-      {link.message && "Message in "}#<EmojiText text={channel.name} />
+      {link.message && "Message in "}
+      {link.note && "Note in "}#<EmojiText text={channel.name} />
     </>
   )
 }

@@ -57,7 +57,7 @@ import { LinkDeviceDialog } from "@/components/link-device-dialog.tsx"
 import { JoinChannelDialog } from "@/components/join-channel-dialog.tsx"
 import { Tour } from "@/components/tour.tsx"
 import { useChannelUrls, useReplacedChannels } from "@/hooks/channels"
-import { useCompact, useMigrate } from "@/hooks/database"
+import { useCompact, useEraseRemoved, useMigrate } from "@/hooks/database"
 import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import { OnlineProvider } from "@/hooks/presence"
 import { ProfilesProvider, useShareProfile } from "@/hooks/accounts"
@@ -182,6 +182,7 @@ export function AppProvider({
 function Background() {
   useCompact()
   useMigrate()
+  useEraseRemoved()
   useReplacedChannels()
   useSettleInvites()
   useShareProfile()

@@ -1,6 +1,6 @@
 import { formatDay } from "@/utilities"
 import type { ZernoMessage } from "@/service"
-import { mentionsIn } from "@/components/mention"
+import { mentionsIn } from "@/lib/mentions"
 
 const RUN_PAUSE_MS = 2 * 60_000
 

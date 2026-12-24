@@ -33,7 +33,7 @@ const NoteEditor = lazy(() => import("@/components/notes/note-editor"))
 export interface NoteViewProps {
   channel: DocHandle<ZernoChannel>
   url: AutomergeUrl
-  /** `undefined` once someone deletes the note */
+  /** `undefined` for a note that is not in the channel */
   info: ZernoNoteInfo | undefined
   canWrite: boolean
   people: NotePresence[]
@@ -48,6 +48,7 @@ export function NoteView({
   people,
   onShare,
 }: NoteViewProps) {
+  const { service } = useAppContext()
   const { open, close } = useNotesView()
   const note = useDocHandle<ZernoNote>(url, { suspense: false })
   const [doc] = useDocument<ZernoNote>(url, { suspense: false })
@@ -68,7 +69,7 @@ export function NoteView({
         <div className="flex min-w-0 flex-1 justify-end px-1">
           <People people={people} />
         </div>
-        {info && doc && (
+        {info && !info.removed && doc && (
           <>
             <Toggle
               size="sm"
@@ -96,12 +97,20 @@ export function NoteView({
           <XIcon />
         </Button>
       </header>
-      {!info ? (
+      {!info || info.removed ? (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>This note was deleted</EmptyTitle>
             <EmptyDescription>It is no longer in the channel.</EmptyDescription>
           </EmptyHeader>
+          {canWrite && info?.removed && (
+            <Button
+              size="sm"
+              onClick={() => service.notes.bringBack({ channel, note: url })}
+            >
+              Bring back
+            </Button>
+          )}
         </Empty>
       ) : !note || !doc ? (
         <Loading />

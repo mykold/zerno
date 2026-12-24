@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
-import { ArrowDownUpIcon, PinIcon, PlusIcon, XIcon } from "lucide-react"
+import {
+  ArrowDownUpIcon,
+  PinIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "zerno-core"
 import { useDocuments, type DocHandle } from "zerno-react"
@@ -28,6 +34,7 @@ import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
 import {
   lastEdit,
+  removedNotes,
   type ChannelContent,
   type ZernoChannel,
   type ZernoNote,
@@ -82,7 +89,11 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const [isCreating, setIsCreating] = useState(false)
   useMinutes()
 
-  const urls = useMemo(() => Object.keys(notes) as AutomergeUrl[], [notes])
+  const urls = useMemo(() => {
+    const urls = Object.keys(notes) as AutomergeUrl[]
+    return urls.filter((url) => !notes[url].removed)
+  }, [notes])
+  const deletedCount = removedNotes(notes).length
   const [docs] = useDocuments<ZernoNote>(urls, { suspense: false })
   const entries = useMemo(() => {
     const entries: Entry[] = []
@@ -185,6 +196,18 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
             </p>
           )}
         </div>
+      )}
+      {deletedCount > 0 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="m-2 shrink-0 justify-start text-muted-foreground"
+          onClick={() => open("deleted")}
+        >
+          <Trash2Icon />
+          Recently deleted
+          <span className="ml-auto tabular-nums">{deletedCount}</span>
+        </Button>
       )}
     </>
   )

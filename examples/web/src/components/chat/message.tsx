@@ -21,11 +21,8 @@ import {
   AccountLink,
   AccountAvatarLink,
 } from "@/components/account-name"
-import {
-  MentionLabels,
-  linkMentions,
-  mentionComponents,
-} from "@/components/mention"
+import { MentionLabels, mentionComponents } from "@/components/mention"
+import { linkMentions } from "@/lib/mentions"
 import { AccountAvatar } from "@/components/account-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
@@ -46,6 +43,8 @@ import {
   MessageActionButtons,
   MessageActionMenuItems,
 } from "./actions"
+import { NoteCard } from "@/components/notes/note-card"
+import { sharedNote } from "@/lib/channel-link"
 import { Files } from "./files"
 import { ForwardedAuthor, ForwardedSource } from "./forwarded-from"
 import { MessageSheet } from "./message-sheet"
@@ -322,6 +321,8 @@ function MessageBubble({
     onDelete,
   })
 
+  const note = sharedNote(message.content.val)
+
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const longPress = useLongPress(() => setIsSheetOpen(true))
 
@@ -370,7 +371,11 @@ function MessageBubble({
                   message.files && "w-0 min-w-full"
                 )}
               >
-                <MessageExpandableContent content={message.content.val} />
+                {note ? (
+                  <NoteCard link={note} />
+                ) : (
+                  <MessageExpandableContent content={message.content.val} />
+                )}
                 {message.editedAt && (
                   <span className="text-xs text-muted-foreground">
                     {" "}

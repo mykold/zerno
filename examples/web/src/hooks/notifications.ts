@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { useDocSelector, useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { labelMentions } from "@/components/mention"
+import { previewOf } from "@/lib/mentions"
 import { useNames } from "@/hooks/accounts"
 import { useChannelContent } from "@/hooks/channels"
 import { useLatestLists, useMessages } from "@/hooks/messages"
@@ -109,7 +109,7 @@ export function useMessageNotifications(url: AutomergeUrl, play: () => void) {
       if (!settings.notifications || !canNotify) return
       if (Notification.permission !== "granted") return
       notify(`#${channel?.name}`, {
-        body: `${nameOf(message.author)}: ${labelMentions(messageText(message), nameOf)}`,
+        body: `${nameOf(message.author)}: ${previewOf(messageText(message), nameOf)}`,
         tag: url,
         data: { path: `/channels/${url}` },
       }).catch(console.error)

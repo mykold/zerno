@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import type { AutomergeUrl } from "zerno-core"
 import { useDocHandle, type DocHandle } from "zerno-react"
 
+import { DeletedNotes } from "@/components/notes/deleted-notes"
 import { NoteList } from "@/components/notes/note-list"
 import { NoteView } from "@/components/notes/note-view"
 import { SidePane } from "@/components/side-pane"
@@ -42,13 +43,16 @@ function Notes({
   view: NotesView
 }) {
   const canWrite = useCanWrite(handle.url)
-  const note = view === "list" ? undefined : view
+  const note = view === "list" || view === "deleted" ? undefined : view
   const [people, share] = useNotePresence(handle, note)
   const here = useMemo(
     () => people.filter((person) => person.note === note),
     [people, note]
   )
 
+  if (view === "deleted") {
+    return <DeletedNotes channel={handle} notes={notes} canWrite={canWrite} />
+  }
   if (!note) {
     return (
       <NoteList

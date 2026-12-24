@@ -75,7 +75,7 @@ export function useChannelPane() {
 }
 
 /** What is open next to the chat */
-export type NotesView = "list" | AutomergeUrl
+export type NotesView = "list" | "deleted" | AutomergeUrl
 
 /** Kept in the URL, so going back and reloading work */
 export function useNotesView() {
@@ -83,7 +83,8 @@ export function useNotesView() {
   const param = params.get("notes")
 
   let view: NotesView | undefined
-  if (param) view = isValidAutomergeUrl(param) ? param : "list"
+  if (param === "deleted") view = param
+  else if (param) view = isValidAutomergeUrl(param) ? param : "list"
 
   const open = (view: NotesView) =>
     setParams((params) => {

@@ -5,6 +5,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
+import type { StorageService } from "./storage.js"
 
 /** A text that the members of a channel write together */
 export interface ZernoNote {
@@ -17,15 +18,36 @@ export interface ZernoNoteInfo {
   author: string /* Account id */
   created: number /* ms */
   pinned?: boolean
+  removed?: number /* ms */
+}
+
+/** A deleted note can be brought back for this long */
+export const KEEP_REMOVED_MS = 30 * 24 * 60 * 60 * 1000
+
+// When this device first saw a note deleted. The time in the channel is not
+// enough: anyone who can write there could make every device erase at once
+const SEEN_KEY = "zerno-web.deleted-notes"
+
+/** Those that can still be brought back, the last deleted first */
+export function removedNotes(
+  notes: Record<AutomergeUrl, ZernoNoteInfo>
+): AutomergeUrl[] {
+  const removedAt = (url: AutomergeUrl) => notes[url].removed ?? 0
+  const since = Date.now() - KEEP_REMOVED_MS
+  return (Object.keys(notes) as AutomergeUrl[])
+    .filter((url) => removedAt(url) > since)
+    .sort((a, b) => removedAt(b) - removedAt(a))
 }
 
 export class NoteService {
   private readonly zerno: Zerno
   private readonly contents: ContentService
+  private readonly stored: StorageService
 
-  constructor(zerno: Zerno, contents: ContentService) {
+  constructor(zerno: Zerno, contents: ContentService, stored: StorageService) {
     this.zerno = zerno
     this.contents = contents
+    this.stored = stored
   }
 
   async create(args: {
@@ -60,22 +82,58 @@ export class NoteService {
     })
   }
 
-  /** Takes the note out of the channel, `put` brings it back */
+  /** Deletes the note for everyone, {@link bringBack} undoes it */
   async remove(args: { channel: DocHandle<ZernoChannel>; note: AutomergeUrl }) {
     const shared = await this.contents.shared(args.channel)
     await shared.change((d) => {
-      delete d.notes[args.note]
+      const info = d.notes[args.note]
+      if (info) info.removed = Date.now()
     })
   }
 
-  async put(args: {
+  async bringBack(args: {
+    channel: DocHandle<ZernoChannel>
+    note: AutomergeUrl
+  }) {
+    const shared = await this.contents.shared(args.channel)
+    await shared.change((d) => {
+      delete d.notes[args.note]?.removed
+    })
+  }
+
+  /**
+   * Erases from this device the notes that it has seen deleted for longer than
+   * {@link KEEP_REMOVED_MS}. The channel remembers that they were deleted.
+   */
+  async eraseRemoved(channels: DocHandle<ZernoChannel>[]): Promise<void> {
+    const seen: Record<string, number> = JSON.parse(
+      localStorage.getItem(SEEN_KEY) ?? "{}"
+    )
+    for (const channel of channels) {
+      const { notes } = await this.contents.read(channel)
+      for (const [key, { removed }] of Object.entries(notes)) {
+        const url = key as AutomergeUrl
+        if (!removed) {
+          delete seen[url]
+          continue
+        }
+        seen[url] ??= Date.now()
+        if (Date.now() - seen[url] < KEEP_REMOVED_MS) continue
+        const { pieces } = await this.stored.measureDocument(url)
+        if (pieces > 0) await this.zerno.documents.delete(url)
+      }
+    }
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seen))
+  }
+
+  private async put(args: {
     channel: DocHandle<ZernoChannel>
     note: AutomergeUrl
     info: ZernoNoteInfo
   }) {
     const shared = await this.contents.shared(args.channel)
     await shared.change((d) => {
-      d.notes[args.note] = { ...args.info }
+      d.notes[args.note] = args.info
     })
   }
 
@@ -94,6 +152,31 @@ export class NoteService {
       { message: args.author }
     )
   }
+}
+
+// MARK: What is in it
+
+const TASK = /^\s*[-*+]\s+\[([ xX]*)\]\s/
+
+/** What a note shows in a small place: how much is done, or how it begins */
+export function noteSummary({ text }: ZernoNote): {
+  done: number
+  tasks: number
+  start: string
+} {
+  let done = 0
+  let tasks = 0
+  let start = ""
+  for (const line of text.split("\n")) {
+    const task = TASK.exec(line)
+    if (task) {
+      tasks++
+      if (/x/i.test(task[1])) done++
+    }
+    // Without the marks of a heading, a list or a quote
+    start ||= line.replace(/^\s*(#+|[-*+]|>|\d+\.)\s+/, "").trim()
+  }
+  return { done, tasks, start: start.slice(0, 200) }
 }
 
 // MARK: History

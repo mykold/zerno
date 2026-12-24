@@ -3,7 +3,7 @@ import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subducti
 import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 
 import { ChannelListService } from "./channel-list.js"
-import { ChannelService } from "./channels.js"
+import { ChannelService, type ZernoChannel } from "./channels.js"
 import { ContentService } from "./contents.js"
 import { DatabaseService } from "./database.js"
 import { DraftService } from "./drafts.js"
@@ -48,8 +48,18 @@ export class Service {
     this.channels = new ChannelService(zerno, this.contents)
     this.files = new FileService(zerno, relays, this.stored, this.contents)
     this.messages = new MessageService(zerno, this.files, this.contents)
-    this.notes = new NoteService(zerno, this.contents)
+    this.notes = new NoteService(zerno, this.contents, this.stored)
     this.database = new DatabaseService(zerno, this.stored, this.contents)
+  }
+
+  /** Frees the place of what was deleted long ago */
+  async eraseRemoved(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    const channels: DocHandle<ZernoChannel>[] = []
+    for (const url of workspace.fullDoc().channels) {
+      const channel = this.zerno.documents.get<ZernoChannel>(url)
+      if (channel) channels.push(channel)
+    }
+    await this.notes.eraseRemoved(channels)
   }
 
   /**

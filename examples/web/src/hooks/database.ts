@@ -74,6 +74,17 @@ export function useMigrate() {
   }, [service, workspace, isConnected])
 }
 
+/** Once a start, when it is no longer busy */
+export function useEraseRemoved() {
+  const { workspace, service } = useAppContext()
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      service.eraseRemoved(workspace).catch(console.error)
+    }, 2 * SYNC_MS)
+    return () => clearTimeout(timer)
+  }, [service, workspace])
+}
+
 /** Makes the next start faster, while nobody looks at this one */
 export function useCompact() {
   const zerno = useZerno()

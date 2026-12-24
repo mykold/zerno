@@ -2,6 +2,8 @@ import {
   CopyIcon,
   CopyPlusIcon,
   EllipsisIcon,
+  LinkIcon,
+  MessageSquareShareIcon,
   PinIcon,
   PinOffIcon,
   Trash2Icon,
@@ -20,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useNotesView } from "@/hooks/navigation"
+import { channelLink } from "@/lib/channel-link"
 import type { ZernoChannel, ZernoNote, ZernoNoteInfo } from "@/service"
 
 export interface NoteMenuProps {
@@ -59,6 +62,20 @@ export function NoteMenu({
       toast.success("Note copied")
     })
 
+  const link = channelLink({ channel: channel.url, note: url })
+
+  const copyLink = () =>
+    run("copy the link", async () => {
+      await navigator.clipboard.writeText(link)
+      toast.success("Link copied")
+    })
+
+  const share = () =>
+    run("share the note", async () => {
+      await service.messages.send({ channel, author: account, content: link })
+      toast.success("Shared in the chat")
+    })
+
   const duplicate = () =>
     run("duplicate the note", async () => {
       const copy = await notes.create({
@@ -76,12 +93,11 @@ export function NoteMenu({
 
   const remove = () =>
     run("delete the note", async () => {
-      const deleted = { ...info }
       if (view !== "list") open("list")
       await notes.remove({ channel, note: url })
       const undo = () =>
         run("bring the note back", () =>
-          notes.put({ channel, note: url, info: deleted })
+          notes.bringBack({ channel, note: url })
         )
       toast(`Deleted "${title}"`, { action: { label: "Undo", onClick: undo } })
     })
@@ -105,6 +121,16 @@ export function NoteMenu({
             {info.pinned ? "Unpin" : "Pin"}
           </DropdownMenuItem>
         )}
+        {canWrite && (
+          <DropdownMenuItem onSelect={share}>
+            <MessageSquareShareIcon />
+            Share in chat
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={copyLink}>
+          <LinkIcon />
+          Copy link
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={copy}>
           <CopyIcon />
           Copy text
