@@ -1,6 +1,7 @@
 use tauri::image::Image;
 
 const RED: [u8; 4] = [239, 68, 68, 255];
+#[cfg(windows)]
 const SIZE: u32 = 32;
 
 /// Draws a round dot of `radius` with its centre at `x` and `y`
@@ -15,6 +16,7 @@ fn draw(rgba: &mut [u8], width: u32, x: u32, y: u32, radius: u32) {
 }
 
 /// For the corner of the icon in the taskbar
+#[cfg(windows)]
 pub fn dot() -> Image<'static> {
     let mut rgba = vec![0; (SIZE * SIZE * 4) as usize];
     draw(&mut rgba, SIZE, SIZE / 2, SIZE / 2, SIZE / 3);

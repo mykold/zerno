@@ -1,14 +1,20 @@
 # `zerno-desktop`
 
-[`zerno-web`](../web) as an app for Windows, built with [Tauri](https://tauri.app).
+[`zerno-web`](../web) as an app for Windows and Linux, built with [Tauri](https://tauri.app).
 
 The window shows [zerno.mykold.xyz](https://zerno.mykold.xyz), so it gets every new build of the site by itself and starts offline like in a browser. The app adds what a browser cannot do:
 
-- closed, it stays next to the clock and goes on telling about messages
-- starts with Windows, without a window
+- closed, it stays in the tray and still shows notifications
+- opens at login, without a window
+- keeps everything in one SQLite file, `zerno.db`, instead of the database of the browser
 - updates itself while its window is closed
 
-Its data is separate from the browser, so an account has to be linked to it like to any new device.
+It is a new device for an account, so it has to be linked like any other.
+
+| System  | Where `zerno.db` is                 |
+| ------- | ----------------------------------- |
+| Windows | `%LOCALAPPDATA%\xyz.mykold.zerno`   |
+| Linux   | `~/.local/share/xyz.mykold.zerno`   |
 
 ## Development
 
@@ -22,10 +28,8 @@ pnpm dev
 
 ## Release
 
-Raise `version` in `package.json`, then:
-
 ```bash
 pnpm bundle
 ```
 
-It signs the installer with `~/.tauri/zerno.key` and writes everything that goes to `/desktop/` on the site into `release/`. The running apps look there every four hours.
+Runs on Windows and needs Docker for the Linux build. Everything that goes to `/desktop/` on the site ends up in `release/`, signed with `%APPDATA%\zerno\update.key`. The version comes from the commit and the time. The running apps look for a new one every four hours.

@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod icon;
+mod store;
+mod toast;
 mod update;
 
 use std::{fs, path::PathBuf};
@@ -13,7 +15,8 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_window_state::StateFlags;
-use tauri_winrt_notification::Toast;
+
+use crate::store::Store;
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -27,6 +30,14 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,IntensiveWake
     --disable-background-timer-throttling \
     --disable-backgrounding-occluded-windows \
     --disable-renderer-backgrounding";
+
+/// For the site: which build this is, and that it has a store
+fn build_info() -> serde_json::Value {
+    serde_json::json!({
+        "commit": option_env!("ZERNO_COMMIT").unwrap_or("dev"),
+        "date": option_env!("ZERNO_DATE").and_then(|date| date.parse::<u64>().ok()),
+    })
+}
 
 /// Another address only while developing: the site can call the commands
 fn site() -> Url {
@@ -95,6 +106,7 @@ fn create_window(app: &AppHandle) -> Result {
         .min_inner_size(360.0, 480.0)
         .center()
         .visible(false)
+        .initialization_script(format!("window.__ZERNO__ = {}", build_info()))
         .background_color(Color(20, 20, 20, 255))
         .additional_browser_args(&browser_args)
         // Or files could not be dropped on the page
@@ -126,7 +138,7 @@ fn create_window(app: &AppHandle) -> Result {
             match_page_to(&window);
             if is_first(&handle, "closed") {
                 let text = "Close it with a right click on its icon next to the clock";
-                let _ = show_toast(&handle, "Zerno still receives messages", text, None);
+                let _ = toast::show(&handle, "Zerno still receives messages", text, None);
             }
         }
         WindowEvent::Resized(_) => match_page_to(&window),
@@ -150,40 +162,19 @@ fn is_first(app: &AppHandle, name: &str) -> bool {
     !mark.exists() && fs::write(mark, "").is_ok()
 }
 
-// MARK: Notifications
-
-fn show_toast(app: &AppHandle, title: &str, body: &str, path: Option<String>) -> Result {
-    // Windows shows them only for an app with a shortcut, which an installed
-    // one has
-    let mut id = app.config().identifier.as_str();
-    if cfg!(debug_assertions) {
-        id = Toast::POWERSHELL_APP_ID;
-    }
-    let app = app.clone();
-    // The page plays the sound
-    let toast = Toast::new(id).title(title).text1(body).sound(None);
-    let toast = toast.on_activated(move |_| {
-        show(&app);
-        if let Some(path) = &path {
-            open_path(&app, path);
-        }
-        Ok(())
-    });
-    Ok(toast.show()?)
-}
+// MARK: Unread messages
 
 /// A dot on the icons in the tray and in the taskbar
 fn set_unread(app: &AppHandle, is_unread: bool) {
     let Some(icon) = app.default_window_icon() else {
         return;
     };
-    let mut overlay = None;
+    #[cfg(windows)]
+    let _ = window(app).set_overlay_icon(is_unread.then(icon::dot));
     let mut tray_icon = icon.clone().to_owned();
     if is_unread {
-        overlay = Some(icon::dot());
         tray_icon = icon::with_dot(icon);
     }
-    let _ = window(app).set_overlay_icon(overlay);
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_icon(Some(tray_icon));
     }
@@ -198,7 +189,7 @@ fn notify(
     body: String,
     path: Option<String>,
 ) -> std::result::Result<(), String> {
-    show_toast(&app, &title, &body, path).map_err(|e| e.to_string())
+    toast::show(&app, &title, &body, path).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -229,7 +220,7 @@ fn create_tray(app: &AppHandle) -> Result {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().ok_or("there is no icon")?.clone())
-        .tooltip(format!("Zerno {}", app.package_info().version))
+        .tooltip("Zerno")
         .menu(&Menu::with_items(app, &[&open, &quit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -257,7 +248,9 @@ fn start(app: &AppHandle) -> Result {
         let site = site.replace(SITE, self::site().as_str().trim_end_matches('/'));
         app.add_capability(site.replace("\"site\"", "\"developed-site\""))?;
     }
-    fs::create_dir_all(app.path().app_local_data_dir()?)?;
+    let data = app.path().app_local_data_dir()?;
+    fs::create_dir_all(&data)?;
+    app.manage(Store::open(&data.join("zerno.db"))?);
 
     create_window(app)?;
     create_tray(app)?;
@@ -268,7 +261,9 @@ fn start(app: &AppHandle) -> Result {
     if !update::was_installed(app) && !is_hidden {
         show(app);
     }
-    update::keep_updated(app.clone());
+    if !cfg!(debug_assertions) {
+        update::keep_updated(app.clone());
+    }
     Ok(())
 }
 
@@ -297,7 +292,13 @@ fn main() {
             notify,
             mark_unread,
             autostart,
-            set_autostart
+            set_autostart,
+            store::store_list,
+            store::store_load_prefix,
+            store::store_load,
+            store::store_save,
+            store::store_swap,
+            store::store_remove_prefix
         ])
         .setup(|app| start(app.handle()))
         .run(context)

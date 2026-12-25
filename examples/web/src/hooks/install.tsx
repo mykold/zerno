@@ -15,10 +15,6 @@ export type Install =
   | { kind: "share" }
   // Firefox on Android: the browser menu, then Install
   | { kind: "menu" }
-  // The app from `examples/desktop`
-  | { kind: "windows"; install: () => void }
-
-const WINDOWS_APP = "/desktop/ZernoSetup.exe"
 
 // Fired once, before anything renders, so it is caught on import
 let deferred: BeforeInstallPromptEvent | undefined
@@ -61,9 +57,6 @@ export function useInstall(): Install | undefined {
   const event = useSyncExternalStore(subscribe, () => deferred)
 
   if (isInstalled()) return undefined
-  if (/Windows/.test(navigator.userAgent)) {
-    return { kind: "windows", install: () => location.assign(WINDOWS_APP) }
-  }
   if (event) {
     const install = async () => {
       // A prompt can be shown only once

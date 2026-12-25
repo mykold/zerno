@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Zerno",
-  "version": "../package.json",
   "identifier": "xyz.mykold.zerno",
   "build": {
     "frontendDist": "https://zerno.mykold.xyz"
@@ -13,7 +12,8 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis"
+      "nsis",
+      "appimage"
     ],
     "publisher": "Zerno",
     "icon": [

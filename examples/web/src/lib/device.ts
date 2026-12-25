@@ -26,7 +26,7 @@ function browserOf(ua: string): string {
   return "Browser"
 }
 
-function systemOf(ua: string): string {
+export function systemOf(ua: string): string {
   if (/Windows/.test(ua)) return "Windows"
   if (/Android/.test(ua)) return "Android"
   if (/iPhone|iPad|iPod/.test(ua)) return "iOS"

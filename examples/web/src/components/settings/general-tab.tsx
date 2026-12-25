@@ -4,15 +4,17 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { BuildVersion } from "@/components/build-version"
 import { InstallItem } from "@/components/install-item"
+import { Choice } from "@/components/settings/choice"
+import { DownloadItem } from "@/components/settings/download-item"
 import { Setting } from "@/components/settings/setting"
 import { useTheme } from "@/components/theme-provider"
 import { useInstall } from "@/hooks/install"
 import { askToNotify, canNotify, notifyPermission } from "@/hooks/notifications"
 import { startTour } from "@/hooks/navigation"
 import { desktop, isDesktopApp } from "@/lib/desktop"
+import { detectDevice } from "@/lib/device"
 import {
   changeSettings,
   LOAD_LIMITS,
@@ -36,6 +38,7 @@ export function GeneralTab() {
   )
   const { theme, setTheme } = useTheme()
   const install = useInstall()
+  const isComputer = detectDevice().kind === "desktop"
 
   const isBlocked = canNotify && notifyPermission() === "denied"
 
@@ -46,7 +49,8 @@ export function GeneralTab() {
 
   return (
     <div className="grid gap-1">
-      {install && (
+      {isComputer && !isDesktopApp && <DownloadItem install={install} />}
+      {!isComputer && install && (
         <InstallItem install={install} variant="muted" className="mb-1" />
       )}
 
@@ -136,12 +140,12 @@ function AutostartSetting() {
   const [isOn, setIsOn] = useState<boolean>()
 
   useEffect(() => {
-    desktop.startsWithSystem().then(setIsOn, console.error)
+    desktop.opensAtLogin().then(setIsOn, console.error)
   }, [])
 
   const turn = async (on: boolean) => {
     try {
-      await desktop.setStartsWithSystem(on)
+      await desktop.setOpensAtLogin(on)
       setIsOn(on)
     } catch (e) {
       toast.error("Could not change it", { description: String(e) })
@@ -150,8 +154,8 @@ function AutostartSetting() {
 
   return (
     <Setting
-      title="Start with Windows"
-      about="In the tray, so messages reach you without the window"
+      title="Open at login"
+      about="Without the window, only its icon in the tray"
       htmlFor="settings-autostart"
     >
       <Switch
@@ -161,53 +165,5 @@ function AutostartSetting() {
         onCheckedChange={turn}
       />
     </Setting>
-  )
-}
-
-// MARK: Choice
-
-interface ChoiceProps<T> {
-  label: string
-  value: T
-  options: readonly T[]
-  onChange: (value: T) => void
-  show: (option: T) => React.ReactNode
-  /** The words for what is shown as an icon */
-  describe?: (option: T) => string
-}
-
-/** One of a few options, all of them in sight */
-function Choice<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-  show,
-  describe,
-}: ChoiceProps<T>) {
-  return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      spacing={0}
-      aria-label={label}
-      value={String(value)}
-      onValueChange={(picked) => {
-        const option = options.find((option) => String(option) === picked)
-        if (option !== undefined) onChange(option)
-      }}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option}
-          value={String(option)}
-          aria-label={describe?.(option)}
-          title={describe?.(option)}
-        >
-          {show(option)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   )
 }

@@ -1,12 +1,24 @@
 {
   "identifier": "site",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "local": true,
-  "remote": { "urls": ["https://zerno.mykold.xyz/*"] },
+  "remote": {
+    "urls": [
+      "https://zerno.mykold.xyz/*"
+    ]
+  },
   "permissions": [
     "allow-notify",
     "allow-mark-unread",
     "allow-autostart",
-    "allow-set-autostart"
+    "allow-set-autostart",
+    "allow-store-list",
+    "allow-store-load-prefix",
+    "allow-store-load",
+    "allow-store-save",
+    "allow-store-swap",
+    "allow-store-remove-prefix"
   ]
 }

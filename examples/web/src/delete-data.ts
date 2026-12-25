@@ -1,3 +1,5 @@
+import { desktop } from "./lib/desktop.ts"
+
 const DELETE_KEY = "zerno-web.delete"
 
 // IndexedDB refuses to delete a database while the page holds it open, so the
@@ -8,17 +10,17 @@ export function requestStorageDeletion() {
   location.replace("/")
 }
 
-export async function deletePendingStorage(...databases: string[]) {
+export async function deletePendingStorage(database: string) {
   if (!localStorage.getItem(DELETE_KEY)) return
-  await Promise.all(
-    databases.map(
-      (name) =>
-        new Promise<void>((resolve, reject) => {
-          const request = indexedDB.deleteDatabase(name)
-          request.onsuccess = () => resolve()
-          request.onerror = () => reject(request.error)
-        })
-    )
-  )
+  await deleteDatabase(database)
+  if (desktop.build) await desktop.removePrefix("")
   localStorage.removeItem(DELETE_KEY)
+}
+
+export function deleteDatabase(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
 }

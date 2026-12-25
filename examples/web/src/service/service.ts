@@ -1,6 +1,5 @@
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
-import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
 
 import { BoardService } from "./boards.js"
 import { ChannelListService } from "./channel-list.js"
@@ -12,7 +11,7 @@ import { FileService } from "./files.js"
 import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { ProfileService } from "./profiles.js"
-import { StorageService } from "./storage.js"
+import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
 
 /**
@@ -25,7 +24,7 @@ export type AccountProblem = "lost" | "removed"
 export interface ServiceOptions {
   zerno: Zerno
   relays: WebSocketNetworkAdapter[]
-  storage: IndexedDBStorageAdapter
+  storage: AppStorage
 }
 
 export class Service {

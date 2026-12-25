@@ -1,42 +1,72 @@
 import { cn } from "cn"
 
+import { desktop } from "@/lib/desktop"
 import { formatDateTime } from "@/utilities"
 
+/** Which build this is, and which one the desktop app around it */
 export function BuildVersion({ className }: { className?: string }) {
-  const version = import.meta.env.BUILD_VERSION
-  const repoUrl = import.meta.env.REPO_URL
-  const date = new Date(import.meta.env.BUILD_DATE)
-  const utcString = date.toISOString().replace("T", " ").slice(0, 19) + " UTC"
+  return (
+    <div
+      className={cn(
+        "min-w-0 text-xs text-muted-foreground/60 tabular-nums select-text",
+        className
+      )}
+    >
+      <Build
+        label="Version"
+        commit={import.meta.env.BUILD_VERSION}
+        date={import.meta.env.BUILD_DATE}
+      />
+      {desktop.build && <Build label="Desktop app" {...desktop.build} />}
+    </div>
+  )
+}
 
-  let versionNode = <span className="text-muted-foreground">{version}</span>
-  if (repoUrl && !version.endsWith("-dirty")) {
-    versionNode = (
+interface BuildProps {
+  label: string
+  commit: string
+  date: number | null
+}
+
+function Build({ label, commit, date }: BuildProps) {
+  const repoUrl = import.meta.env.REPO_URL
+  const isPublished = repoUrl && !commit.endsWith("-dirty") && date
+
+  let commitNode = <span className="text-muted-foreground">{commit}</span>
+  if (isPublished) {
+    commitNode = (
       <a
-        href={`${repoUrl}/tree/${version}`}
+        href={`${repoUrl}/tree/${commit}`}
         target="_blank"
         rel="noreferrer"
         className="text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
       >
-        {version}
+        {commit}
       </a>
     )
   }
 
   return (
-    <p
-      className={cn(
-        "min-w-0 truncate text-xs text-muted-foreground/60 tabular-nums select-text",
-        className
-      )}
-    >
-      Version {versionNode} from{" "}
+    <p className="truncate">
+      {label} {commitNode}
+      {date && <BuildDate date={date} />}
+    </p>
+  )
+}
+
+function BuildDate({ date }: { date: number }) {
+  const iso = new Date(date).toISOString()
+  return (
+    <>
+      {" "}
+      from{" "}
       <time
-        dateTime={date.toISOString()}
-        title={utcString}
+        dateTime={iso}
+        title={`${iso.replace("T", " ").slice(0, 19)} UTC`}
         className="text-muted-foreground"
       >
-        {formatDateTime(import.meta.env.BUILD_DATE)}
+        {formatDateTime(date)}
       </time>
-    </p>
+    </>
   )
 }

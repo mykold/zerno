@@ -1,9 +1,12 @@
 import { parseAutomergeUrl } from "@automerge/automerge-repo"
-import type { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb"
+import type { KeyhiveBackendOptions } from "@automerge/automerge-repo-keyhive"
 import { toHex, type AutomergeUrl } from "zerno-core"
 
 // `subduction/v1/<store>/trees/<document>/<incarnation>/<commits|fragments>/<part>/<head>`
 const DOCUMENT_KEY = /^(subduction\/v1\/\w+\/trees\/)(\w+)\//
+
+/** The database of the browser, or a file of the desktop app */
+export type AppStorage = NonNullable<KeyhiveBackendOptions["storage"]>
 
 export interface StoredSize {
   size: number /* bytes */
@@ -18,10 +21,10 @@ export function storedId(url: AutomergeUrl): string {
 
 /** What subduction and keyhive keep on this device. Never asks the relay */
 export class StorageService {
-  private readonly storage: IndexedDBStorageAdapter
+  private readonly storage: AppStorage
   private root?: Promise<string | undefined>
 
-  constructor(storage: IndexedDBStorageAdapter) {
+  constructor(storage: AppStorage) {
     this.storage = storage
   }
 
