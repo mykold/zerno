@@ -20,6 +20,13 @@ export interface ZernoDraftEdit {
   content: string // Automerge text
 }
 
+/**
+ * Most messages are sent before this, so their drafts are never written: every
+ * change stays in the workspace and makes the start of the app slower. Leaving
+ * the channel or the page writes at once
+ */
+export const DRAFT_PAUSE_MS = 5000
+
 interface DraftArgs {
   workspace: DocHandle<ZernoWorkspace>
   channelUrl: AutomergeUrl

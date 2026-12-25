@@ -68,7 +68,7 @@ import { ForwardDialog } from "./forward-dialog"
 
 const FIRST_ITEM_INDEX = 1_000_000
 const STICK_THRESHOLD = 32
-const MARK_READ_MS = 10_000
+const MARK_READ_MS = 30_000
 const UNSTICK_KEYS = ["ArrowUp", "PageUp", "Home"]
 
 // Keeps its last height while its messages are replaced. Safari drops the old

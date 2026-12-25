@@ -36,7 +36,12 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { cn } from "cn"
-import { canEditMessage, messageText, type ZernoMessage } from "@/service"
+import {
+  canEditMessage,
+  DRAFT_PAUSE_MS,
+  messageText,
+  type ZernoMessage,
+} from "@/service"
 import type { ChatTimelineEntry } from "./timeline"
 import {
   getMessageActions,
@@ -143,7 +148,8 @@ function MessageInlineEditor({
   const [draft, setDraft] = useDocText(
     workspace,
     ["drafts", channelUrl, "edit", "content"],
-    textareaRef
+    textareaRef,
+    { pause: DRAFT_PAUSE_MS }
   )
 
   // A message with files may lose its text

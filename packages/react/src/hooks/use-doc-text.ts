@@ -27,6 +27,8 @@ function readText(doc: unknown, path: Prop[]): string | undefined {
 }
 
 export interface UseDocTextOptions {
+  /** How long typing has to pause before it is written, in ms. */
+  pause?: number;
   /** Stored with every change, such as who made it */
   message?: string;
 }
@@ -56,7 +58,7 @@ export function useDocText<T>(
   handle: DocHandle<T>,
   path: Prop[],
   textarea: React.RefObject<HTMLTextAreaElement | null>,
-  { message }: UseDocTextOptions = {},
+  { message, pause = PAUSE_MS }: UseDocTextOptions = {},
 ): [string, (text: string) => void] {
   const pathKey = JSON.stringify(path);
   const selection = useRef<[number, number] | null>(null);
@@ -184,11 +186,11 @@ export function useDocText<T>(
         text: next,
         hadText,
         heads,
-        timer: setTimeout(write, PAUSE_MS),
+        timer: setTimeout(write, pause),
       };
       setTyped(next);
     },
-    [handle, pathKey, forget, write],
+    [handle, pathKey, forget, write, pause],
   );
 
   return [text, setText];

@@ -43,6 +43,7 @@ import { EmojiText } from "@/components/emoji"
 import { channelLink } from "@/lib/channel-link"
 import { saveFiles } from "@/lib/save-files"
 import {
+  DRAFT_PAUSE_MS,
   messageText,
   newBoard,
   type ZernoBoard,
@@ -133,7 +134,8 @@ export function ChannelInput({ selectedChannelUrl }: ChannelInputProps) {
   const [content, setContent] = useDocText(
     workspace,
     ["drafts", selectedChannelUrl, "content"],
-    composerRef
+    composerRef,
+    { pause: DRAFT_PAUSE_MS }
   )
   const isTouch = useIsTouch()
   const [, setSearchParams] = useSearchParams()
