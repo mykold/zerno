@@ -1,4 +1,5 @@
 import type { ZernoDevice } from "@/service"
+import { isDesktopApp } from "./desktop"
 
 interface UserAgentData {
   mobile: boolean
@@ -35,6 +36,7 @@ function systemOf(ua: string): string {
 }
 
 export function isInstalled(): boolean {
+  if (isDesktopApp) return true
   if (matchMedia("(display-mode: standalone)").matches) return true
   return (navigator as { standalone?: boolean }).standalone === true
 }

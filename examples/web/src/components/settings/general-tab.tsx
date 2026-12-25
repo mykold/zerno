@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -9,8 +10,9 @@ import { InstallItem } from "@/components/install-item"
 import { Setting } from "@/components/settings/setting"
 import { useTheme } from "@/components/theme-provider"
 import { useInstall } from "@/hooks/install"
-import { canNotify } from "@/hooks/notifications"
+import { askToNotify, canNotify, notifyPermission } from "@/hooks/notifications"
 import { startTour } from "@/hooks/navigation"
+import { desktop, isDesktopApp } from "@/lib/desktop"
 import {
   changeSettings,
   LOAD_LIMITS,
@@ -35,10 +37,10 @@ export function GeneralTab() {
   const { theme, setTheme } = useTheme()
   const install = useInstall()
 
-  const isBlocked = canNotify && Notification.permission === "denied"
+  const isBlocked = canNotify && notifyPermission() === "denied"
 
   const turnNotifications = async (on: boolean) => {
-    if (on) on = (await Notification.requestPermission()) === "granted"
+    if (on) on = (await askToNotify()) === "granted"
     changeSettings({ notifications: on })
   }
 
@@ -115,6 +117,8 @@ export function GeneralTab() {
         />
       </Setting>
 
+      {isDesktopApp && <AutostartSetting />}
+
       <Setting title="Tour" about="Shows where things are">
         <Button variant="outline" size="sm" onClick={startTour}>
           Show tour
@@ -123,6 +127,40 @@ export function GeneralTab() {
 
       <BuildVersion className="mt-3" />
     </div>
+  )
+}
+
+// MARK: AutostartSetting
+
+function AutostartSetting() {
+  const [isOn, setIsOn] = useState<boolean>()
+
+  useEffect(() => {
+    desktop.startsWithSystem().then(setIsOn, console.error)
+  }, [])
+
+  const turn = async (on: boolean) => {
+    try {
+      await desktop.setStartsWithSystem(on)
+      setIsOn(on)
+    } catch (e) {
+      toast.error("Could not change it", { description: String(e) })
+    }
+  }
+
+  return (
+    <Setting
+      title="Start with Windows"
+      about="In the tray, so messages reach you without the window"
+      htmlFor="settings-autostart"
+    >
+      <Switch
+        id="settings-autostart"
+        checked={isOn ?? false}
+        disabled={isOn === undefined}
+        onCheckedChange={turn}
+      />
+    </Setting>
   )
 }
 

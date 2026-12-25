@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { useDocSelector, useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { desktop, isDesktopApp } from "@/lib/desktop"
 import { previewOf } from "@/lib/mentions"
 import { useNames } from "@/hooks/accounts"
 import { useChannelContent } from "@/hooks/channels"
@@ -17,7 +18,18 @@ import {
 import { settings } from "@/settings"
 
 /** iOS Safari has no Notification outside an installed app */
-export const canNotify = "Notification" in window
+export const canNotify = isDesktopApp || "Notification" in window
+
+/** The desktop app needs no permission */
+export function notifyPermission(): NotificationPermission {
+  if (isDesktopApp) return "granted"
+  return canNotify ? Notification.permission : "denied"
+}
+
+export async function askToNotify(): Promise<NotificationPermission> {
+  if (isDesktopApp || !canNotify) return notifyPermission()
+  return await Notification.requestPermission()
+}
 
 function isAway() {
   return document.hidden || !document.hasFocus()
@@ -25,6 +37,11 @@ function isAway() {
 
 /** `silent`, because the app plays its own sound */
 async function notify(title: string, options: NotificationOptions = {}) {
+  if (isDesktopApp) {
+    const { body = "", data } = options
+    await desktop.notify({ title, body, path: data?.path })
+    return
+  }
   options = { silent: true, ...options }
   // Chrome on Android shows them only through the service worker, which also
   // handles the click. A development build has none
@@ -106,8 +123,8 @@ export function useMessageNotifications(url: AutomergeUrl, play: () => void) {
     (message: ZernoMessage) => {
       if (!isAway()) return
       if (settings.sound) play()
-      if (!settings.notifications || !canNotify) return
-      if (Notification.permission !== "granted") return
+      if (isDesktopApp) desktop.markUnread().catch(console.error)
+      if (!settings.notifications || notifyPermission() !== "granted") return
       notify(`#${channel?.name}`, {
         body: `${nameOf(message.author)}: ${previewOf(messageText(message), nameOf)}`,
         tag: url,
@@ -180,7 +197,7 @@ export function useJoinNotifications() {
 }
 
 function notifyJoined(text: string) {
-  if (document.hidden && canNotify && Notification.permission === "granted") {
+  if (document.hidden && notifyPermission() === "granted") {
     notify(text, { silent: !settings.sound }).catch(console.error)
     return
   }

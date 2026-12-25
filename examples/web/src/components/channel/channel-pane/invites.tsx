@@ -28,6 +28,7 @@ import { PowerBadge } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
 import { useChannelContent } from "@/hooks/channels"
+import { askToNotify, notifyPermission } from "@/hooks/notifications"
 import type { ZernoChannel, ZernoInvite } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -145,9 +146,7 @@ export function NewInviteView({ url, setView }: ViewProps) {
     if (!power) return
     setCreating(true)
     // Asked here, so it shows up when someone joins while the tab is hidden
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission()
-    }
+    if (notifyPermission() === "default") askToNotify()
     const ms = LIFETIMES.find((l) => l.value === lifetime)!.ms
     try {
       const id = await service.channels.createInvite({

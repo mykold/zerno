@@ -1,5 +1,6 @@
 import type { KeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
 
+import { isDesktopApp } from "./lib/desktop.ts"
 import { detectDevice } from "./lib/device.ts"
 import { RELAY } from "./relay.ts"
 
@@ -38,7 +39,8 @@ export const defaultSettings: Settings = {
   keyhiveLogs: "warn",
   repoLogs: "",
   sound: true,
-  notifications: false,
+  // A browser asks first
+  notifications: isDesktopApp,
   scale: 100,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,

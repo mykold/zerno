@@ -22,6 +22,9 @@ export function InstallSteps({ install }: { install: Install }) {
       </>
     )
   }
+  if (install.kind === "windows") {
+    return <>Tells you about messages while its window is closed</>
+  }
   return <>Opens from your home screen and works offline</>
 }
 
@@ -36,10 +39,12 @@ export function InstallItem({ install, className, variant }: InstallItemProps) {
   if (install.kind === "prompt") {
     action = { label: "Install", onClick: install.install }
   }
+  const isWindows = install.kind === "windows"
+  if (isWindows) action = { label: "Download", onClick: install.install }
 
   return (
     <AppItem
-      title="Install zerno-web"
+      title={isWindows ? "Zerno for Windows" : "Install zerno-web"}
       description={<InstallSteps install={install} />}
       action={action}
       variant={variant}

@@ -1,0 +1,13 @@
+{
+  "name": "zerno-desktop",
+  "private": true,
+  "version": "0.1.1",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "bundle": "node bundle.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

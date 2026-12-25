@@ -12,6 +12,7 @@ import type { AutomergeUrl } from "zerno-core"
 import { useDocSelector, useKeyhiveVersion } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { desktop } from "@/lib/desktop"
 import { linkedCode } from "@/lib/device-link"
 import { openedInvite, type InviteLink } from "@/lib/invite-link"
 import { onOpenFromOtherTab } from "@/lib/other-tab"
@@ -51,10 +52,10 @@ export function useOpenedPaths() {
       if (data?.type === "open") openPath(data.path)
     }
     navigator.serviceWorker?.addEventListener("message", onMessage)
-    const stop = onOpenFromOtherTab(openPath)
+    const stops = [onOpenFromOtherTab(openPath), desktop.onOpen(openPath)]
     return () => {
       navigator.serviceWorker?.removeEventListener("message", onMessage)
-      stop()
+      for (const stop of stops) stop()
     }
   }, [openPath])
 }
