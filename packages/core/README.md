@@ -108,6 +108,17 @@ Opens a document, `undefined` if it is unavailable: neither this device nor
 the relay has it, or its keys have not arrived. Does not wait for them.
 
 ```ts
+delivered<T>(
+  document: DocHandle<T, KeyhiveExtensions>,
+  options?: AbortOptions,
+): Promise<void>
+```
+
+Resolves once a relay has all that this device knows of the document. It
+goes by what the relay says from now on, so call it right after `change`,
+before awaiting that. Without a connection it waits for one.
+
+```ts
 delete(id: AutomergeUrl): Promise<void>
 ```
 

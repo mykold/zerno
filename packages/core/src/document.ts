@@ -118,6 +118,36 @@ export class DocumentService {
     });
   }
 
+  /**
+   * Resolves once a relay has all that this device knows of the document. It
+   * goes by what the relay says from now on, so call it right after `change`,
+   * before awaiting that. Without a connection it waits for one.
+   */
+  delivered<T>(
+    document: DocHandle<T, KeyhiveExtensions>,
+    options?: AbortOptions,
+  ): Promise<void> {
+    const signal = options?.signal;
+    return new Promise((resolve, reject) => {
+      const stop = () => {
+        document.removeListener("remote-heads", onRemoteHeads);
+        signal?.removeEventListener("abort", abort);
+      };
+      const abort = () => {
+        stop();
+        reject(signal!.reason);
+      };
+      const onRemoteHeads = ({ heads }: { heads: string[] }) => {
+        if (heads.join() !== document.heads().join()) return;
+        stop();
+        resolve();
+      };
+      if (signal?.aborted) return abort();
+      signal?.addEventListener("abort", abort);
+      document.on("remote-heads", onRemoteHeads);
+    });
+  }
+
   /** Deletes the document */
   async delete(id: AutomergeUrl): Promise<void> {
     await this.repo.delete(id);

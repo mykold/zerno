@@ -327,3 +327,9 @@
     }
   }
 }
+
+/* "Link copied" and the like lie over the messages for a while: a click goes
+   to what is below, unless there is something to press */
+[data-sonner-toast][data-type="success"]:not(:has(button)) {
+  pointer-events: none;
+}

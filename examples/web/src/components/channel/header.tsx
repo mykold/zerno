@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useNotSent } from "@/hooks/messages"
 import { useChannelPane, useNotesView } from "@/hooks/navigation"
 import { useOnline } from "@/hooks/presence"
 import { useRelayOffline } from "@/hooks/relay"
@@ -31,6 +32,7 @@ export function ChannelHeader({
 }: ChannelHeaderProps) {
   const members = useGroupMembers(channel.group)
   const isOffline = useRelayOffline()
+  const notSent = useNotSent()
   const notes = useNotesView()
   const pane = useChannelPane()
   const online = useOnline()
@@ -77,7 +79,9 @@ export function ChannelHeader({
               className="flex items-center gap-1.5 px-2 text-sm font-normal text-muted-foreground outline-none"
             >
               <WifiOffIcon className="size-4" />
-              <span className="max-sm:sr-only">Offline</span>
+              <span className="max-sm:sr-only">
+                Offline{notSent.size > 0 && `, ${notSent.size} not sent`}
+              </span>
             </span>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">

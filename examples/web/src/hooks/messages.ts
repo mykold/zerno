@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
@@ -28,6 +29,7 @@ import {
 } from "@/hooks/channels"
 import { useVisible } from "@/hooks/browser"
 import { useOpenPath } from "@/hooks/links"
+import { useRelayOffline } from "@/hooks/relay"
 import { channelPath } from "@/lib/channel-link"
 import { saveFiles } from "@/lib/save-files"
 import {
@@ -415,6 +417,23 @@ export function useMessagePages(content: ChannelContent, { all = false } = {}) {
     hasOlder: view.hasOlder,
     loadOlder,
   }
+}
+
+// MARK: useNotSent
+
+const NONE: ReadonlySet<string> = new Set()
+
+/**
+ * Your messages that no relay has yet, while none can be reached. With a
+ * connection they are on their way
+ */
+export function useNotSent(): ReadonlySet<string> {
+  const { outbox } = useAppContext().service
+  const isOffline = useRelayOffline()
+  return useSyncExternalStore(
+    useCallback((onChange) => outbox.subscribe(onChange), [outbox]),
+    () => (isOffline ? outbox.ids : NONE)
+  )
 }
 
 // MARK: useSendCopies

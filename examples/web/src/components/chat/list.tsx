@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button"
 import { useAppContext } from "@/app-context"
 import { useShortcut } from "@/hooks/browser"
 import { useCanWrite } from "@/hooks/channels"
-import { useMessagePages, useSeen } from "@/hooks/messages"
+import { useMessagePages, useNotSent, useSeen } from "@/hooks/messages"
 import { useVotes } from "@/hooks/polls"
 import { useReactions } from "@/hooks/reactions"
 import { useNewMessageTitle } from "@/hooks/notifications"
@@ -147,6 +147,7 @@ export function ChannelMessageList({
   const { messagesByIdRef } = useMessageEditing()
 
   const canWrite = useCanWrite(channelUrl)
+  const notSent = useNotSent()
 
   useNewMessageTitle(messages, account)
 
@@ -154,6 +155,8 @@ export function ChannelMessageList({
     () => buildTimelineEntries(messages, account, readUntil),
     [messages, account, readUntil]
   )
+
+  const firstNotSentId = messages.find(({ id }) => notSent.has(id))?.id
 
   const firstId = entries[0]?.message.id
   const [first, setFirst] = useState({ id: firstId, index: FIRST_ITEM_INDEX })
@@ -347,6 +350,7 @@ export function ChannelMessageList({
               votes={votes.get(entry.message.id)}
               isEditing={canWrite && editingId === entry.message.id}
               isJumpedTo={blinkingId === entry.message.id}
+              isFirstNotSent={entry.message.id === firstNotSentId}
             />
           )}
         />

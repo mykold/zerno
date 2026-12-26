@@ -50,6 +50,16 @@ function UnreadDivider() {
   )
 }
 
+/** Only this device has what is below it */
+function NotSentDivider() {
+  return (
+    <div className="flex items-center gap-2 py-1.5 text-xs text-muted-foreground">
+      <span className="h-px flex-1 bg-border" />
+      Not sent yet
+    </div>
+  )
+}
+
 // MARK: SelectionCheckbox
 
 interface SelectionCheckboxProps {
@@ -106,6 +116,7 @@ export interface ChatMessageEntryProps extends ChatTimelineEntry {
   isEditing: boolean
   /** Blinks after a reply jumped to it */
   isJumpedTo: boolean
+  isFirstNotSent: boolean
 }
 
 /**
@@ -127,6 +138,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
   isFirstUnread,
   isEditing,
   isJumpedTo,
+  isFirstNotSent,
 }: ChatMessageEntryProps) {
   // One that has just come slides in
   const [isFresh] = useState(() => Date.now() - message.createdAt < FRESH_MS)
@@ -147,6 +159,7 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
     >
       {dateLabel && <DayDivider date={dateLabel} />}
       {isFirstUnread && <UnreadDivider />}
+      {isFirstNotSent && <NotSentDivider />}
       {replyTo !== undefined && <ReplyQuote message={replyTo} />}
       <Message>
         {isAuthorLead && <AccountAvatarLink id={message.author} />}

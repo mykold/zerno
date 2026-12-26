@@ -5,6 +5,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
 import { isPhoto, type FileService, type ZernoFile } from "./files.js"
+import type { OutboxService } from "./outbox.js"
 import {
   lastVote,
   toggleOption,
@@ -110,6 +111,7 @@ export class MessageService {
   private readonly zerno: Zerno
   private readonly files: FileService
   private readonly contents: ContentService
+  private readonly outbox: OutboxService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
   // Those whose account is not known yet are by their device
   private readonly authors = new Map<
@@ -117,10 +119,16 @@ export class MessageService {
     string /* Account id or Device id */
   >()
 
-  constructor(zerno: Zerno, files: FileService, contents: ContentService) {
+  constructor(
+    zerno: Zerno,
+    files: FileService,
+    contents: ContentService,
+    outbox: OutboxService
+  ) {
     this.zerno = zerno
     this.files = files
     this.contents = contents
+    this.outbox = outbox
   }
 
   /**
@@ -339,10 +347,12 @@ export class MessageService {
     // Copied: a forwarded one is already in a document
     if (args.poll) message.poll = structuredClone(args.poll)
     if (args.forwarded) message.forwarded = args.forwarded
-    await messageList.change((d) => {
+    const stored = messageList.change((d) => {
       d.clock = clock
       d.messages.push(message)
     })
+    this.outbox.add(messageList, message.id)
+    await stored
   }
 
   /** The newest message of everyone else, of what is on this device */
@@ -467,6 +477,7 @@ export class MessageService {
       if (index === -1) throw new Error("Message not found")
       d.messages.splice(index, 1)
     })
+    this.outbox.remove(args.listUrl, args.id)
 
     for (const file of files) await this.files.delete(file)
   }
