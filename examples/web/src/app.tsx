@@ -10,12 +10,10 @@ import {
 import Layout from "@/components/layout"
 import {
   isBoardView,
-  useChannelPane,
-  useHasRoom,
+  useDetails,
   useNotesView,
   useSelectedChannelUrl,
 } from "@/hooks/navigation"
-import { Home } from "@/components/home"
 import { QuickSearch } from "@/components/quick-search"
 import { ShortcutsDialog } from "@/components/shortcuts-dialog"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
@@ -48,14 +46,11 @@ import {
 } from "@/components/ui/empty"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
+import { CLOSE_CHANNEL } from "@/components/close-channel"
 import { useAppContext } from "@/app-context"
-import {
-  PlusIcon,
-  ShieldOffIcon,
-  XIcon,
-  ShieldQuestionIcon,
-} from "lucide-react"
+import { PlusIcon, ShieldOffIcon, ShieldQuestionIcon } from "lucide-react"
 import { Suspense } from "react"
+import { Outlet } from "react-router"
 import { cn } from "cn"
 
 export function ChannelSkeleton() {
@@ -104,8 +99,8 @@ function ChannelClosed({
           size="sm"
           onClick={() => closeChannel({ channelUrl })}
         >
-          <XIcon />
-          Close
+          <CLOSE_CHANNEL.icon />
+          {CLOSE_CHANNEL.label}
         </Button>
       </Empty>
     </div>
@@ -145,27 +140,19 @@ interface ChannelPageProps {
 
 /** The chat, and the notes or the channel itself next to it */
 function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
-  const { ref, hasRoom } = useHasRoom<HTMLDivElement>()
   const { view: notesView } = useNotesView()
-  const pane = useChannelPane()
+  const details = useDetails(channelUrl)
   const isSaved = useSavedUrl() === channelUrl
-  let channelView = pane.view
-  if (!channelView && !notesView && hasRoom && pane.staysOpen) {
-    channelView = { name: "channel" }
-  }
   // Nobody to add or to look at
-  if (isSaved) channelView = undefined
+  const detailsView = isSaved ? undefined : details.view
 
   return (
-    <div
-      ref={ref}
-      className="@container/channel relative flex h-dvh w-full bg-background"
-    >
+    <div className="@container/channel relative flex h-dvh w-full bg-background">
       <div
         className={cn(
           "relative flex min-w-0 flex-1 flex-col",
           // Without room for both the pane covers the chat
-          (notesView || channelView) && "@max-3xl/channel:invisible",
+          (notesView || detailsView) && "@max-3xl/channel:invisible",
           isBoardView(notesView, content.notes) && "invisible"
         )}
       >
@@ -173,7 +160,6 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
           channelUrl={channelUrl}
           channel={channel}
           isSaved={isSaved}
-          isPaneOpen={!!channelView}
         />
         <AddChannelBar channelUrl={channelUrl} />
         {/* Keyed so the refs never carry one channel's state into another */}
@@ -200,12 +186,12 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
           view={notesView}
         />
       )}
-      {channelView && (
+      {detailsView && (
         <ChannelPane
           key={`channel-${channelUrl}`}
           channelUrl={channelUrl}
           invites={content.invites}
-          view={channelView}
+          view={detailsView}
         />
       )}
     </div>
@@ -213,7 +199,7 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
 }
 
 /** The channel, or why it does not show yet */
-function Channel({ channelUrl }: { channelUrl: AutomergeUrl }) {
+export function Channel({ channelUrl }: { channelUrl: AutomergeUrl }) {
   const { service } = useAppContext()
   const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
   const state = useDocumentProgress(channelUrl)
@@ -257,15 +243,9 @@ export function App() {
 
   return (
     <Layout sidebar={<AppSidebar />}>
-      {selectedChannelUrl ? (
-        <Channel channelUrl={selectedChannelUrl} />
-      ) : (
-        <Home />
-      )}
+      <Outlet />
       <QuickSearch />
       <ShortcutsDialog />
     </Layout>
   )
 }
-
-export default App

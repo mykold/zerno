@@ -130,7 +130,13 @@ function ErrorDetails({
               If nothing helps, start over on this device. Your account stays
               only if another device is linked to it.
             </p>
-            <DeleteDataDialog about="Your account stays only if another device is linked to it.">
+            <DeleteDataDialog
+              details={
+                <p className="text-sm">
+                  Your account stays only if another device is linked to it.
+                </p>
+              }
+            >
               <Button variant="destructive" size="xs" className="shrink-0">
                 Delete all data
               </Button>

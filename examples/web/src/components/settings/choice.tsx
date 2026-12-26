@@ -7,7 +7,8 @@ export interface ChoiceProps<T> {
   onChange: (value: T) => void
   show: (option: T) => React.ReactNode
   /** The words for what is shown as an icon */
-  describe?: (option: T) => string
+  describe?: (option: T) => string | undefined
+  isDisabled?: (option: T) => boolean
 }
 
 /** One of a few options, all of them in sight */
@@ -18,6 +19,7 @@ export function Choice<T extends string | number>({
   onChange,
   show,
   describe,
+  isDisabled,
 }: ChoiceProps<T>) {
   return (
     <ToggleGroup
@@ -38,6 +40,7 @@ export function Choice<T extends string | number>({
           value={String(option)}
           aria-label={describe?.(option)}
           title={describe?.(option)}
+          disabled={isDisabled?.(option)}
         >
           {show(option)}
         </ToggleGroupItem>

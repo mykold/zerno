@@ -4,23 +4,75 @@ import {
 } from "@automerge/automerge-repo"
 import { matchPath } from "react-router"
 
-/** The same for the router, for links and for notifications */
-export const CHANNEL_ROUTE = "/channels/:channelUrl/:messageId?"
+/** What the pane with the notes shows */
+export type NotesView = "list" | "deleted" | AutomergeUrl
 
-/** Shows a channel, a message or a note in it to those who are already in it */
+const DETAILS = [
+  "channel",
+  "edit",
+  "add",
+  "add-by-code",
+  "add-from-contacts",
+  "invites",
+] as const
+
+/** What the pane about the channel shows */
+export type DetailsView =
+  { name: (typeof DETAILS)[number] } | { name: "member" | "invite"; id: string }
+
+/**
+ * Everything in a channel has an address of its own, for those who are already
+ * in the channel. `app-router.tsx` lists them
+ */
 export interface ChannelLink {
   channelUrl: AutomergeUrl
   messageId?: string
-  noteUrl?: AutomergeUrl
+  notes?: NotesView
+  details?: DetailsView
 }
 
-export type NoteLink = Required<Pick<ChannelLink, "channelUrl" | "noteUrl">>
+export interface NoteLink {
+  channelUrl: AutomergeUrl
+  noteUrl: AutomergeUrl
+}
+
+function detailsPath(view: DetailsView): string {
+  if (view.name === "channel") return "/details"
+  if (view.name === "member") return `/details/members/${view.id}`
+  if (view.name === "invite") return `/details/invites/${view.id}`
+  return `/details/${view.name}`
+}
+
+function parseDetails(name?: string, id?: string): DetailsView {
+  if (name === "members" && id) return { name: "member", id }
+  if (name === "invites" && id) return { name: "invite", id }
+  return { name: DETAILS.find((view) => view === name) ?? "channel" }
+}
 
 export function channelPath(link: ChannelLink): string {
   const path = `/channels/${link.channelUrl}`
-  if (link.noteUrl) return `${path}?notes=${link.noteUrl}`
-  if (link.messageId) return `${path}/${link.messageId}`
+  if (link.messageId) return `${path}/messages/${link.messageId}`
+  if (link.notes === "list") return `${path}/notes`
+  if (link.notes) return `${path}/notes/${link.notes}`
+  if (link.details) return path + detailsPath(link.details)
   return path
+}
+
+export function parseChannelPath(pathname: string): ChannelLink | undefined {
+  const match = matchPath("/channels/:channelUrl/:part?/:name?/:id?", pathname)
+  if (!match) return undefined
+  const { channelUrl, part, name, id } = match.params
+  if (!isValidAutomergeUrl(channelUrl)) return undefined
+
+  if (part === "messages") return { channelUrl, messageId: name }
+  if (part === "details") return { channelUrl, details: parseDetails(name, id) }
+  if (part === "notes") {
+    if (name === "deleted" || isValidAutomergeUrl(name)) {
+      return { channelUrl, notes: name }
+    }
+    return { channelUrl, notes: "list" }
+  }
+  return { channelUrl }
 }
 
 export function channelLink(link: ChannelLink): string {
@@ -36,18 +88,16 @@ export function pathInApp(href: string): string | undefined {
 }
 
 export function parseChannelLink(href: string): ChannelLink | undefined {
-  const path = pathInApp(href)
-  if (!path) return undefined
-  const { pathname, searchParams } = new URL(path, location.origin)
-  const { channelUrl, messageId } =
-    matchPath(CHANNEL_ROUTE, pathname)?.params ?? {}
-  if (!isValidAutomergeUrl(channelUrl)) return undefined
+  if (pathInApp(href) === undefined) return undefined
+  return parseChannelPath(new URL(href).pathname)
+}
 
-  const link: ChannelLink = { channelUrl }
-  const noteUrl = searchParams.get("notes")
-  if (messageId) link.messageId = messageId
-  if (noteUrl && isValidAutomergeUrl(noteUrl)) link.noteUrl = noteUrl
-  return link
+/** The note that a link leads to */
+export function noteOf(link: ChannelLink | undefined): NoteLink | undefined {
+  if (!link?.notes || link.notes === "list" || link.notes === "deleted") {
+    return undefined
+  }
+  return { channelUrl: link.channelUrl, noteUrl: link.notes }
 }
 
 /** The note that a message shares, when there is nothing else in it */
@@ -56,7 +106,5 @@ export function sharedNote(content: string): NoteLink | undefined {
   if (!content.startsWith(location.origin) || /\s/.test(content)) {
     return undefined
   }
-  const link = parseChannelLink(content)
-  if (!link?.noteUrl) return undefined
-  return { channelUrl: link.channelUrl, noteUrl: link.noteUrl }
+  return noteOf(parseChannelLink(content))
 }

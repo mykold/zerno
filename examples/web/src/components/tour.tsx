@@ -160,7 +160,7 @@ function TourSteps({ steps, onDone }: { steps: Step[]; onDone: () => void }) {
 interface TourCardProps {
   target?: string
   title: string
-  text: string
+  text: React.ReactNode
   /** The target has to be pressed */
   onPress?: () => void
   children: React.ReactNode

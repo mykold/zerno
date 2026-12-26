@@ -10,6 +10,8 @@ use crate::{error::Result, marks, toast, window};
 const CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 const LOOK_EVERY: Duration = Duration::from_secs(30);
 const INSTALLED: &str = "installed-hidden";
+/// Set by `bundle.js`. An app that someone built is not replaced with ours
+const IS_RELEASE: bool = option_env!("ZERNO_COMMIT").is_some();
 
 static RUNNING: async_runtime::Mutex<()> = async_runtime::Mutex::const_new(());
 
@@ -19,6 +21,9 @@ pub fn was_installed(app: &AppHandle) -> bool {
 }
 
 pub fn keep_updated(app: &AppHandle) {
+    if !IS_RELEASE {
+        return;
+    }
     let app = app.clone();
     thread::spawn(move || {
         loop {
@@ -35,6 +40,10 @@ pub fn check_now(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         let say = |title: &str, body: &str| toast::say(&app, title, body);
+        if !IS_RELEASE {
+            say("You built this app yourself", "It does not update itself");
+            return;
+        }
         if let Err(error) = async_runtime::block_on(update(&app, say)) {
             say("Could not check for updates", &error.to_string());
         }

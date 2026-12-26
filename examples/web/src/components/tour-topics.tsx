@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import {
   BellIcon,
   CompassIcon,
@@ -9,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { Quoted } from "@/components/quoted"
 import type { SettingsTab } from "@/hooks/navigation"
 
 export interface Step {
@@ -19,7 +21,7 @@ export interface Step {
   /** Pressing the target goes on, as Next does */
   isPressed?: boolean
   title: string
-  text: string
+  text: ReactNode
 }
 
 export interface Topic {
@@ -135,7 +137,12 @@ export const TOPICS: Topic[] = [
         target: "link-device",
         tab: "devices",
         title: "Link a device",
-        text: "On the new device choose Link to an account. Scan its code with this one, or paste its link here.",
+        text: (
+          <>
+            On the new device choose <Quoted>Link to an account</Quoted>. Scan
+            its code with this one, or paste its link here.
+          </>
+        ),
       },
     ],
   },
@@ -154,7 +161,7 @@ export const TOPICS: Topic[] = [
         target: "notifications",
         tab: "general",
         title: "Notifications",
-        text: "Turn them on to hear about messages while Zerno is in the background.",
+        text: "Choose which messages to hear about while Zerno is in the background, and how.",
       },
     ],
   },

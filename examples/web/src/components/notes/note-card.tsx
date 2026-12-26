@@ -19,7 +19,10 @@ export interface NoteCardProps {
 /** A note shared in a message, as it is now */
 export function NoteCard({ link }: NoteCardProps) {
   const { workspace } = useAppContext()
-  const href = channelLink(link)
+  const href = channelLink({
+    channelUrl: link.channelUrl,
+    notes: link.noteUrl,
+  })
   const isMine = useDocSelector(workspace, (d) =>
     d.channelUrls.includes(link.channelUrl)
   )

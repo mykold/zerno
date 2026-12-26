@@ -16,6 +16,22 @@ It is a new device for an account, so it has to be linked like any other.
 | Windows | `%LOCALAPPDATA%\xyz.mykold.zerno`   |
 | Linux   | `~/.local/share/xyz.mykold.zerno`   |
 
+## Build it yourself
+
+The app on the site is not signed with a certificate of Microsoft, so Windows warns about it. Instead of trusting the file, you can read the code and build the same app. It needs Node.js 22, pnpm, Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+```bash
+git clone https://github.com/mykold/zerno
+cd zerno
+pnpm install
+cd examples/desktop
+pnpm tauri build --no-bundle
+```
+
+The app is `src-tauri/target/release/zerno`, with `.exe` on Windows. It does not update itself.
+
+Its window still shows [zerno.mykold.xyz](https://zerno.mykold.xyz), and whoever serves a site decides what code it runs. To check that part too, run the site yourself with `pnpm dev` in [`zerno-web`](../web) and open it in a browser: your account and messages come from your other devices, through the same relay, which cannot read them.
+
 ## Development
 
 Needs Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).

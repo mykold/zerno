@@ -5,6 +5,7 @@ import { useAppContext } from "@/app-context"
 import { EmojiText } from "@/components/emoji"
 import { useOpenPath } from "@/hooks/links"
 import {
+  noteOf,
   parseChannelLink,
   pathInApp,
   type ChannelLink,
@@ -71,7 +72,7 @@ function ChannelLabel({ link, children }: LinkLabelProps) {
   return (
     <>
       {link.messageId && "Message in "}
-      {link.noteUrl && "Note in "}#<EmojiText text={channel.name} />
+      {noteOf(link) && "Note in "}#<EmojiText text={channel.name} />
     </>
   )
 }

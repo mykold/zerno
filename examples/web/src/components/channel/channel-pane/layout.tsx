@@ -37,18 +37,23 @@ export function ListButton({
   children,
   actions,
   chevron = true,
+  isDestructive,
 }: {
   icon?: React.ReactNode
   onClick: () => void
   children: React.ReactNode
   actions?: React.ReactNode
   chevron?: boolean
+  isDestructive?: boolean
 }) {
   return (
     <Item
       asChild
       size="xs"
-      className="cursor-pointer rounded-none border-0 px-4 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-0"
+      className={cn(
+        "cursor-pointer rounded-none border-0 px-4 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-0",
+        isDestructive && "text-destructive"
+      )}
     >
       <button type="button" onClick={onClick}>
         {icon && <ItemMedia variant="icon">{icon}</ItemMedia>}

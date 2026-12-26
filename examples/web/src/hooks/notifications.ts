@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import { useEffect, useRef, useSyncExternalStore } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
-import { useDocSelector, useDocument } from "zerno-react"
+import { useDocSelector, useDocument, useGroupMembers } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { desktop, isDesktopApp } from "@/lib/desktop"
 import { channelPath } from "@/lib/channel-link"
-import { previewOf } from "@/lib/mentions"
+import { mentionsIn, previewOf } from "@/lib/mentions"
 import { useNames } from "@/hooks/accounts"
 import { openSettings } from "@/hooks/navigation"
 import { useLatestLists, useMessages } from "@/hooks/messages"
@@ -16,7 +16,12 @@ import {
   type ZernoMessage,
   type ZernoShared,
 } from "@/service"
-import { changeSettings, onSettingsChange, settings } from "@/settings"
+import {
+  changeSettings,
+  onSettingsChange,
+  settings,
+  type NotifyAbout,
+} from "@/settings"
 
 /** iOS Safari has no Notification outside an installed app */
 export const canNotify = isDesktopApp || "Notification" in window
@@ -76,12 +81,33 @@ export function useTrayMenu() {
   }, [])
 }
 
+// MARK: What a channel tells about
+
+export function notifyAbout(channelUrl: AutomergeUrl): NotifyAbout {
+  return settings.channelNotifyAbout[channelUrl] ?? settings.notifyAbout
+}
+
+export function useNotifyAbout(channelUrl: AutomergeUrl): NotifyAbout {
+  return useSyncExternalStore(onSettingsChange, () => notifyAbout(channelUrl))
+}
+
+/** `undefined` makes the channel follow the settings again */
+export function setNotifyAbout(
+  channelUrl: AutomergeUrl,
+  about: NotifyAbout | undefined
+) {
+  const channelNotifyAbout = { ...settings.channelNotifyAbout }
+  if (about) channelNotifyAbout[channelUrl] = about
+  else delete channelNotifyAbout[channelUrl]
+  changeSettings({ channelNotifyAbout })
+}
+
 // MARK: New messages
 
-function useNewMessage(
+function useNewMessages(
   messages: ZernoMessage[],
   account: string,
-  onNewMessage: (message: ZernoMessage) => void
+  onNewMessages: (messages: ZernoMessage[]) => void
 ) {
   const latestRef = useRef<{ id: string; clock: number } | null>(null)
 
@@ -98,20 +124,21 @@ function useNewMessage(
     if (latest.id === previous.id || latest.clock <= previous.clock) {
       return
     }
-    if (latest.author === account) return
-
-    onNewMessage(latest)
-  }, [messages, account, onNewMessage])
+    const fresh = messages.filter(
+      ({ author, clock }) => clock > previous.clock && author !== account
+    )
+    if (fresh.length > 0) onNewMessages(fresh)
+  }, [messages, account, onNewMessages])
 }
 
 export function useNewMessageTitle(messages: ZernoMessage[], account: string) {
   const unreadsRef = useRef(0)
   const baseTitleRef = useRef(document.title)
 
-  useNewMessage(messages, account, () => {
+  useNewMessages(messages, account, (fresh) => {
     if (!isAway()) return
 
-    unreadsRef.current += 1
+    unreadsRef.current += fresh.length
     document.title = `(${unreadsRef.current}) ${baseTitleRef.current}`
   })
 
@@ -138,7 +165,7 @@ export function useNewMessageTitle(messages: ZernoMessage[], account: string) {
   }, [])
 }
 
-/** Tells about a message from someone else while the app is not in focus */
+/** Tells about messages from others while the app is not in focus */
 export function useMessageNotifications(
   channelUrl: AutomergeUrl,
   play: () => void
@@ -146,24 +173,37 @@ export function useMessageNotifications(
   const { account } = useAppContext()
   const nameOf = useNames()
   const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
+  const isForTwo = useGroupMembers(channel?.group).length === 2
   const messages = useMessages(useLatestLists(channelUrl))
 
-  const onNewMessage = useCallback(
-    (message: ZernoMessage) => {
-      if (!isAway()) return
-      if (isDesktopApp) desktop.markUnread().catch(console.error)
-      if (settings.isMuted) return
-      if (settings.sound) play()
-      if (!settings.notifications || notifyPermission() !== "granted") return
-      notify(`#${channel?.name}`, {
-        body: `${nameOf(message.author)}: ${previewOf(messageText(message), nameOf)}`,
-        tag: channelUrl,
-        data: { path: channelPath({ channelUrl }) },
-      }).catch(console.error)
-    },
-    [channel?.name, nameOf, channelUrl, play]
-  )
-  useNewMessage(messages, account, onNewMessage)
+  const isForYou = (message: ZernoMessage) => {
+    if (isForTwo || mentionsIn(message).includes(account)) return true
+    const { replyTo } = message
+    if (!replyTo) return false
+    return messages.find(({ id }) => id === replyTo)?.author === account
+  }
+
+  const onNewMessages = (fresh: ZernoMessage[]) => {
+    const about = notifyAbout(channelUrl)
+    if (!isAway() || about === "nothing") return
+    if (isDesktopApp) desktop.markUnread().catch(console.error)
+    if (settings.isMuted) return
+
+    if (about === "forYou") fresh = fresh.filter(isForYou)
+    if (fresh.length === 0) return
+    if (settings.sound) play()
+    if (!settings.notifications || notifyPermission() !== "granted") return
+
+    const [message] = fresh
+    let body = `${nameOf(message.author)}: ${previewOf(messageText(message), nameOf)}`
+    if (fresh.length > 1) body = `${fresh.length} new messages`
+    notify(`#${channel?.name}`, {
+      body,
+      tag: channelUrl,
+      data: { path: channelPath({ channelUrl }) },
+    }).catch(console.error)
+  }
+  useNewMessages(messages, account, onNewMessages)
 }
 
 // MARK: New members

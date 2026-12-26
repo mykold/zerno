@@ -1,145 +1,68 @@
-import { useCallback, useState, useSyncExternalStore } from "react"
 import {
-  isValidAutomergeUrl,
-  type AutomergeUrl,
-} from "@automerge/automerge-repo"
-import { useNavigate, useParams, useSearchParams } from "react-router"
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { useLocation, useNavigate } from "react-router"
 
-import { channelPath } from "@/lib/channel-link"
+import {
+  channelPath,
+  parseChannelPath,
+  type ChannelLink,
+  type DetailsView,
+  type NotesView,
+} from "@/lib/channel-link"
 import type { ChannelContent } from "@/service"
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 
-export function useSelectedChannelUrl(): AutomergeUrl {
-  const { channelUrl } = useParams()
-  return channelUrl as AutomergeUrl
+/** What the address shows, `undefined` outside of a channel */
+export function useChannelLink(): ChannelLink | undefined {
+  const { pathname } = useLocation()
+  return useMemo(() => parseChannelPath(pathname), [pathname])
+}
+
+export function useSelectedChannelUrl(): AutomergeUrl | undefined {
+  return useChannelLink()?.channelUrl
 }
 
 /** Goes to a message of the open channel, what is next to the chat stays */
 export function useOpenMessage() {
-  const channelUrl = useSelectedChannelUrl()
   const navigate = useNavigate()
   return useCallback(
-    (messageId: string) => {
-      const pathname = channelPath({ channelUrl, messageId })
-      navigate({ pathname, search: location.search })
-    },
-    [channelUrl, navigate]
+    (messageId: string) =>
+      navigate(location.pathname, { state: { messageId } }),
+    [navigate]
   )
 }
 
-/** The message that the address leads to, until the chat is there */
+/** The message to go to, until the chat is there */
 export function useLinkedMessage(): [string | undefined, () => void] {
-  const channelUrl = useSelectedChannelUrl()
-  const { messageId } = useParams()
+  const { pathname, state } = useLocation()
   const navigate = useNavigate()
+  const link = parseChannelPath(pathname)
+
   const forget = useCallback(() => {
-    const pathname = channelPath({ channelUrl })
-    navigate({ pathname, search: location.search }, { replace: true })
-  }, [channelUrl, navigate])
-  return [messageId, forget]
+    const { messageId, ...rest } = parseChannelPath(location.pathname)!
+    navigate(messageId ? channelPath(rest) : location.pathname, {
+      replace: true,
+    })
+  }, [navigate])
+  return [link?.messageId ?? state?.messageId, forget]
 }
 
 // MARK: Panes next to the chat
 
-const VIEWS = [
-  "channel",
-  "edit",
-  "add",
-  "invites",
-  "add-by-code",
-  "add-from-contacts",
-] as const
-const VIEWS_OF_ONE = ["member", "invite"] as const
-
-/** What the pane of a channel shows */
-export type ChannelPaneView =
-  | { name: (typeof VIEWS)[number] }
-  | { name: (typeof VIEWS_OF_ONE)[number]; id: string }
-
-function parseView(param: string): ChannelPaneView {
-  const [name, id] = param.split(":")
-  const ofOne = VIEWS_OF_ONE.find((view) => view === name)
-  if (ofOne && id) return { name: ofOne, id }
-  return { name: VIEWS.find((view) => view === name) ?? "channel" }
-}
-
-/**
- * Kept in the URL, so going back and reloading work. With room next to the
- * chat the pane also stays open from channel to channel until it is closed.
- */
-export function useChannelPane() {
-  const [params, setParams] = useSearchParams()
-  const staysOpen = useSyncExternalStore(
-    onSettingsChange,
-    () => settings.isChannelPaneOpen
-  )
-  const param = params.get("channel")
-
-  let view: ChannelPaneView | undefined
-  if (param) view = parseView(param)
-
-  const open = (view: ChannelPaneView) => {
-    changeSettings({ isChannelPaneOpen: true })
-    setParams((params) => {
-      params.delete("notes")
-      params.set(
-        "channel",
-        "id" in view ? `${view.name}:${view.id}` : view.name
-      )
-      return params
-    })
-  }
-  const close = () => {
-    changeSettings({ isChannelPaneOpen: false })
-    if (!param) return
-    setParams((params) => {
-      params.delete("channel")
-      return params
-    })
-  }
-  return { view, staysOpen, open, close }
-}
-
-/** What is open next to the chat */
-export type NotesView = "list" | "deleted" | AutomergeUrl
-
-/** Kept in the URL, so going back and reloading work */
-export function useNotesView() {
-  const [params, setParams] = useSearchParams()
-  const param = params.get("notes")
-
-  let view: NotesView | undefined
-  if (param === "deleted") view = param
-  else if (param) view = isValidAutomergeUrl(param) ? param : "list"
-
-  const open = (view: NotesView) =>
-    setParams((params) => {
-      params.delete("channel")
-      params.set("notes", view)
-      return params
-    })
-  const close = () =>
-    setParams((params) => {
-      params.delete("notes")
-      return params
-    })
-  return { view, open, close }
-}
-
-/** A board takes the place of the chat, its columns need the room */
-export function isBoardView(
-  view: NotesView | undefined,
-  notes: ChannelContent["notes"]
-): boolean {
-  if (!view || view === "list" || view === "deleted") return false
-  const info = notes[view]
-  return info?.kind === "board" && !info.removed
-}
-
 // `@3xl` in the container queries
 const WIDTH_REM = 48
 
-/** Whether the element that gets `ref` has room for a pane next to the chat */
+/** Whether a pane fits next to the chat, or covers it */
+export const HasRoomContext = createContext(false)
+
+/** For the element that gets `ref` */
 export function useHasRoom<T extends HTMLElement>() {
   const [el, ref] = useState<T | null>(null)
   const subscribe = useCallback(
@@ -157,6 +80,61 @@ export function useHasRoom<T extends HTMLElement>() {
   })
 
   return { ref, hasRoom }
+}
+
+/**
+ * The details of a channel. With room next to the chat the pane stays open from
+ * channel to channel until it is closed
+ */
+export function useDetails(channelUrl: AutomergeUrl) {
+  const link = useChannelLink()
+  const navigate = useNavigate()
+  const hasRoom = useContext(HasRoomContext)
+  const staysOpen = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.isChannelPaneOpen
+  )
+
+  let view: DetailsView | undefined
+  if (link?.channelUrl === channelUrl) {
+    view = link.details
+    if (!view && !link.notes && hasRoom && staysOpen) view = { name: "channel" }
+  }
+
+  const open = (details: DetailsView) => {
+    changeSettings({ isChannelPaneOpen: true })
+    navigate(channelPath({ channelUrl, details }))
+  }
+  const close = () => {
+    changeSettings({ isChannelPaneOpen: false })
+    if (link?.details) navigate(channelPath({ channelUrl }))
+  }
+  const toggle = () => {
+    if (view) close()
+    else open({ name: "channel" })
+  }
+  return { view, open, close, toggle }
+}
+
+/** The notes of the open channel */
+export function useNotesView() {
+  const link = useChannelLink()
+  const navigate = useNavigate()
+
+  const show = (notes: NotesView | undefined) => {
+    navigate(channelPath({ channelUrl: link!.channelUrl, notes }))
+  }
+  return { view: link?.notes, open: show, close: () => show(undefined) }
+}
+
+/** A board takes the place of the chat, its columns need the room */
+export function isBoardView(
+  view: NotesView | undefined,
+  notes: ChannelContent["notes"]
+): boolean {
+  if (!view || view === "list" || view === "deleted") return false
+  const info = notes[view]
+  return info?.kind === "board" && !info.removed
 }
 
 // MARK: Settings, the search and the tour

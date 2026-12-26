@@ -1,11 +1,21 @@
-import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
+import { CheckIcon, LinkIcon, PencilIcon, PlusIcon } from "lucide-react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import { useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
 import { ItemTitle } from "@/components/ui/item"
+import { CLOSE_CHANNEL } from "@/components/close-channel"
 import { MemberRow, type Member } from "@/components/member-row"
+import { NotifyChoice } from "@/components/settings/notify-choice"
+import { NOTIFY_ABOUT_TEXT } from "@/lib/notify-about"
+import { Setting } from "@/components/settings/setting"
 import { useCopied } from "@/hooks/browser"
 import { useOnline, useSortedMembers, useTypers } from "@/hooks/presence"
+import {
+  setNotifyAbout,
+  useIsMuted,
+  useNotifyAbout,
+} from "@/hooks/notifications"
 import { useRelayConnected } from "@/hooks/relay"
 import { channelLink } from "@/lib/channel-link"
 import {
@@ -18,6 +28,25 @@ import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
 import { List, ListButton, PaneBody } from "./layout"
+
+// MARK: NotifySetting
+
+function NotifySetting({ channelUrl }: { channelUrl: AutomergeUrl }) {
+  const about = useNotifyAbout(channelUrl)
+  const isMuted = useIsMuted()
+
+  let text = NOTIFY_ABOUT_TEXT[about].about
+  if (isMuted) text = "All channels are muted in the settings"
+
+  return (
+    <Setting title="Notify me about" about={text} wraps>
+      <NotifyChoice
+        value={about}
+        onChange={(about) => setNotifyAbout(channelUrl, about)}
+      />
+    </Setting>
+  )
+}
 
 // MARK: useOnlineGroups
 
@@ -104,6 +133,7 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
         </section>
       </PaneBody>
       <div className="shrink-0 border-t px-4">
+        <NotifySetting channelUrl={channelUrl} />
         <List>
           {canWrite && isAdmin && (
             <ListButton
@@ -123,11 +153,12 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
             </ItemTitle>
           </ListButton>
           <ListButton
-            icon={<XIcon />}
+            icon={<CLOSE_CHANNEL.icon />}
             onClick={() => closeChannel({ channelUrl, name: channel.name })}
             chevron={false}
+            isDestructive
           >
-            <ItemTitle className="font-normal">Close channel</ItemTitle>
+            <ItemTitle className="font-normal">{CLOSE_CHANNEL.label}</ItemTitle>
           </ListButton>
         </List>
       </div>

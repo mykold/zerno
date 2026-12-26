@@ -143,7 +143,9 @@ export function Composer({ channel }: ComposerProps) {
         author: account,
         note: board,
       })
-      await send({ content: channelLink({ channelUrl: channel.url, noteUrl }) })
+      await send({
+        content: channelLink({ channelUrl: channel.url, notes: noteUrl }),
+      })
       notesView.open(noteUrl)
     } catch (e) {
       toast.error(`Could not create a ${board ? "board" : "note"}`, {

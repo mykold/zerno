@@ -16,7 +16,7 @@ import {
 import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
-import { useChannelPane } from "@/hooks/navigation"
+import { useDetails } from "@/hooks/navigation"
 import { useCanWrite, useSavedUrl } from "@/hooks/channels"
 import { useSend } from "@/hooks/messages"
 import type { ZernoChannel } from "@/service"
@@ -34,7 +34,7 @@ export function EmptyChannel({ channelUrl, channel }: EmptyChannelProps) {
   const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
   const canWrite = useCanWrite(channelUrl)
-  const pane = useChannelPane()
+  const details = useDetails(channelUrl)
   const isSaved = useSavedUrl() === channelUrl
 
   const name = <EmojiText text={channel.name} />
@@ -71,7 +71,9 @@ export function EmptyChannel({ channelUrl, channel }: EmptyChannelProps) {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button onClick={() => pane.open({ name: "add" })}>Add people</Button>
+          <Button onClick={() => details.open({ name: "add" })}>
+            Add people
+          </Button>
         </EmptyContent>
       </Empty>
     )

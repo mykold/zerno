@@ -6,7 +6,7 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import type { KeyhiveLogLevel } from "@automerge/automerge-repo-keyhive"
-import { fromBase64, useDevices } from "zerno-react"
+import { fromBase64 } from "zerno-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -36,10 +36,14 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useAppContext } from "@/app-context"
 import { DatabaseDialog } from "@/components/database/database-dialog"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
+import { Quoted } from "@/components/quoted"
+import { DeviceTimes } from "@/components/settings/device-row"
 import { Setting } from "@/components/settings/setting"
+import { useOwnDevices, type OwnDevice } from "@/hooks/devices"
+import { useNotSent } from "@/hooks/messages"
+import { openSettings } from "@/hooks/navigation"
 import { useRelayConnected } from "@/hooks/relay"
 import { changeSettings, defaultSettings, settings } from "@/settings"
 
@@ -124,7 +128,7 @@ export function AdvancedTab({ hasAccount = true }: AdvancedTabProps) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <RelaySection
         form={form}
         errors={errors}
@@ -132,8 +136,14 @@ export function AdvancedTab({ hasAccount = true }: AdvancedTabProps) {
         onChange={update}
       />
 
-      <section className="grid gap-3" aria-label="Logs">
-        <h4 className="text-sm font-medium">Logs</h4>
+      <section className="grid grid-cols-1 gap-3" aria-label="Logs">
+        <div>
+          <h4 className="text-sm font-medium">Logs</h4>
+          <p className="text-xs text-muted-foreground">
+            Written to the console of the browser, to find the cause of a
+            problem
+          </p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="settings-keyhive-logs" className={FIELD_LABEL}>
@@ -190,7 +200,7 @@ export function AdvancedTab({ hasAccount = true }: AdvancedTabProps) {
       {hasAccount ? (
         <AccountData />
       ) : (
-        <DeleteData about="Your account stays only if another device is linked to it." />
+        <DeleteData about="Only from this device. Your account stays if another device is linked to it." />
       )}
     </div>
   )
@@ -199,12 +209,20 @@ export function AdvancedTab({ hasAccount = true }: AdvancedTabProps) {
 // MARK: AccountData
 
 function AccountData() {
-  const { account } = useAppContext()
-  const devices = useDevices(account)
+  const { others } = useOwnDevices()
+  const [nearest] = others
 
-  let about =
-    "This is the only device of your account, so the account is deleted too. Link another device first to keep it."
-  if (devices.length > 1) about = "Your other devices keep the account."
+  let about: React.ReactNode =
+    "No other device has your account, so it is lost too"
+  if (nearest) {
+    about = (
+      <>
+        Only from this device, your account stays on{" "}
+        <Quoted>{nearest.name}</Quoted>
+        {others.length > 1 && ` and ${others.length - 1} more`}
+      </>
+    )
+  }
 
   return (
     <div className="grid gap-1">
@@ -218,20 +236,74 @@ function AccountData() {
           </Button>
         </DatabaseDialog>
       </Setting>
-      <DeleteData about={about} />
+      <DeleteData about={about}>
+        <KeptAccount devices={others} />
+      </DeleteData>
     </div>
   )
 }
 
-function DeleteData({ about }: { about: string }) {
+interface DeleteDataProps {
+  about: React.ReactNode
+  /** What the question says besides that */
+  children?: React.ReactNode
+}
+
+function DeleteData({ about, children }: DeleteDataProps) {
   return (
-    <Setting title="Delete all data">
-      <DeleteDataDialog about={about}>
+    <Setting title="Delete all data" about={about}>
+      <DeleteDataDialog details={children}>
         <Button variant="destructive" size="sm">
           Delete
         </Button>
       </DeleteDataDialog>
     </Setting>
+  )
+}
+
+/** Where the account stays, or how to keep it */
+function KeptAccount({ devices }: { devices: OwnDevice[] }) {
+  const notSent = useNotSent()
+
+  return (
+    <div className="grid gap-3 text-sm">
+      {notSent.size > 0 && (
+        <p>
+          {notSent.size === 1
+            ? "1 message is not sent yet and is lost."
+            : `${notSent.size} messages are not sent yet and are lost.`}
+        </p>
+      )}
+      {devices.length > 0 ? (
+        <section aria-label="Your account stays on">
+          <h4 className="text-xs text-muted-foreground">
+            Your account stays on
+          </h4>
+          <ul className="max-h-48 divide-y overflow-y-auto">
+            {devices.map((device) => (
+              <li key={device.id} className="py-2">
+                <p className="truncate font-medium">{device.name}</p>
+                <DeviceTimes device={device} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+          <p className="text-muted-foreground">
+            This is your only device. Link another one, and your account and
+            messages stay there.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => openSettings("devices")}
+          >
+            Link a device
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -279,13 +351,19 @@ function RelaySection({
   }
 
   return (
-    <section className="grid gap-3" aria-label="Relay">
-      <div className="flex items-baseline justify-between gap-2">
-        <h4 className="text-sm font-medium">Relay</h4>
-        <span aria-live="polite" className="text-xs text-muted-foreground">
-          {name}
-          {hasAccount && <RelayStatus />}
-        </span>
+    <section className="grid grid-cols-1 gap-3" aria-label="Relay">
+      <div>
+        <div className="flex items-baseline justify-between gap-2">
+          <h4 className="text-sm font-medium">Relay</h4>
+          <span aria-live="polite" className="text-xs text-muted-foreground">
+            {name}
+            {hasAccount && <RelayStatus />}
+          </span>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          The server that passes messages between devices, also when they are
+          not online together. It cannot read them
+        </p>
       </div>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">

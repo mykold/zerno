@@ -83,7 +83,7 @@ export function useChannelShortcuts() {
   /** The others, from the next one on and round to the beginning */
   const from = (step: 1 | -1): AutomergeUrl[] => {
     const urls = step === 1 ? channelUrls : channelUrls.toReversed()
-    const at = urls.indexOf(selectedUrl)
+    const at = selectedUrl ? urls.indexOf(selectedUrl) : -1
     return [...urls.slice(at + 1), ...urls.slice(0, Math.max(at, 0))]
   }
   const go = (channelUrl: AutomergeUrl | undefined) => {

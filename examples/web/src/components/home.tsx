@@ -214,7 +214,7 @@ function NoteRow({ noteUrl, note, channelUrl, channel, editedAt }: RecentNote) {
 
   return (
     <Link
-      to={channelPath({ channelUrl, noteUrl })}
+      to={channelPath({ channelUrl, notes: noteUrl })}
       className={cn(CARD, "flex-row items-center py-3")}
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" />

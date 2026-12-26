@@ -7,6 +7,8 @@ import { Switch } from "@/components/ui/switch"
 import { BuildVersion } from "@/components/build-version"
 import { InstallItem } from "@/components/install-item"
 import { Choice } from "@/components/settings/choice"
+import { NotifyChoice } from "@/components/settings/notify-choice"
+import { NOTIFY_ABOUT_TEXT } from "@/lib/notify-about"
 import { DownloadItem } from "@/components/settings/download-item"
 import { Setting } from "@/components/settings/setting"
 import { useTheme } from "@/components/theme-provider"
@@ -15,13 +17,14 @@ import { useInstall } from "@/hooks/install"
 import { askToNotify, canNotify, notifyPermission } from "@/hooks/notifications"
 import { showShortcuts, startTour } from "@/hooks/navigation"
 import { desktop, isDesktopApp } from "@/lib/desktop"
-import { detectDevice } from "@/lib/device"
+import { detectDevice, systemOf } from "@/lib/device"
 import {
   changeSettings,
   LOAD_LIMITS,
   onSettingsChange,
   settings,
   type LoadLimit,
+  type NotifyAbout,
 } from "@/settings"
 
 const THEMES = ["light", "dark", "system"] as const
@@ -33,24 +36,21 @@ const THEME_ICONS = {
 const SCALES = [80, 90, 100, 110, 120]
 
 export function GeneralTab() {
-  const { sound, notifications, isMuted, scale, loadLimit } =
-    useSyncExternalStore(onSettingsChange, () => settings)
+  const { scale, loadLimit } = useSyncExternalStore(
+    onSettingsChange,
+    () => settings
+  )
   const { theme, setTheme } = useTheme()
   const install = useInstall()
   const isComputer = detectDevice().kind === "desktop"
+  const isMac = systemOf(navigator.userAgent) === "macOS"
   const isTouch = useIsTouch()
-
-  const isBlocked = canNotify && notifyPermission() === "denied"
-
-  const turnNotifications = async (on: boolean) => {
-    if (on) on = (await askToNotify()) === "granted"
-    changeSettings({ notifications: on })
-  }
 
   return (
     <div className="grid gap-1">
-      {isComputer && !isDesktopApp && <DownloadItem install={install} />}
-      {!isComputer && install && (
+      {isComputer && !isDesktopApp && <DownloadItem />}
+      {/* On a computer the app above does more, only a Mac has none yet */}
+      {(!isComputer || isMac) && install && (
         <InstallItem install={install} variant="muted" className="mb-1" />
       )}
 
@@ -75,49 +75,7 @@ export function GeneralTab() {
         />
       </Setting>
 
-      {canNotify && (
-        <Setting
-          title="Notifications"
-          about={
-            isBlocked
-              ? "Blocked in the browser settings"
-              : "Shown by the system while Zerno is in the background"
-          }
-          htmlFor="settings-notifications"
-          tour="notifications"
-        >
-          <Switch
-            id="settings-notifications"
-            checked={notifications}
-            disabled={isBlocked}
-            onCheckedChange={turnNotifications}
-          />
-        </Setting>
-      )}
-
-      <Setting
-        title="Sound"
-        about="When a message arrives in the background"
-        htmlFor="settings-sound"
-      >
-        <Switch
-          id="settings-sound"
-          checked={sound}
-          onCheckedChange={(sound) => changeSettings({ sound })}
-        />
-      </Setting>
-
-      <Setting
-        title="Mute"
-        about="No notifications and no sound until you turn it off"
-        htmlFor="settings-mute"
-      >
-        <Switch
-          id="settings-mute"
-          checked={isMuted}
-          onCheckedChange={(isMuted) => changeSettings({ isMuted })}
-        />
-      </Setting>
+      <NotificationSettings />
 
       <Setting
         title="Load files automatically"
@@ -155,6 +113,74 @@ export function GeneralTab() {
 
       <BuildVersion className="mt-3" />
     </div>
+  )
+}
+
+// MARK: NotificationSettings
+
+/** What to tell about first, then how */
+function NotificationSettings() {
+  const { sound, notifications, isMuted, notifyAbout } = useSyncExternalStore(
+    onSettingsChange,
+    () => settings
+  )
+  const isBlocked = canNotify && notifyPermission() === "denied"
+  const about = isMuted ? "nothing" : notifyAbout
+
+  const changeAbout = (about: NotifyAbout) => {
+    if (about === "nothing") changeSettings({ isMuted: true })
+    else changeSettings({ isMuted: false, notifyAbout: about })
+  }
+  const turnNotifications = async (on: boolean) => {
+    if (on) on = (await askToNotify()) === "granted"
+    changeSettings({ notifications: on })
+  }
+
+  return (
+    <section
+      aria-label="Notifications"
+      data-tour="notifications"
+      className="my-2 border-y py-2"
+    >
+      <Setting
+        title="Notify me about"
+        about={`${NOTIFY_ABOUT_TEXT[about].about}. A channel can have its own choice, see its details`}
+        wraps
+      >
+        <NotifyChoice value={about} onChange={changeAbout} />
+      </Setting>
+      <fieldset disabled={isMuted} className="disabled:opacity-50">
+        {canNotify && (
+          <Setting
+            title="Show on the screen"
+            about={
+              isBlocked
+                ? "Blocked in the browser settings"
+                : "While Zerno is in the background"
+            }
+            htmlFor="settings-notifications"
+          >
+            <Switch
+              id="settings-notifications"
+              checked={notifications && !isBlocked}
+              disabled={isBlocked}
+              onCheckedChange={turnNotifications}
+            />
+          </Setting>
+        )}
+        <Setting
+          title="Play a sound"
+          about="While Zerno is in the background"
+          htmlFor="settings-sound"
+        >
+          <Switch
+            id="settings-sound"
+            checked={sound}
+            onCheckedChange={(sound) => changeSettings({ sound })}
+          />
+        </Setting>
+      </fieldset>
+    </section>
   )
 }
 

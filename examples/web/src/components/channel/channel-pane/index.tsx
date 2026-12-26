@@ -6,7 +6,8 @@ import { useDocument } from "zerno-react"
 import { Button } from "@/components/ui/button"
 import { EmojiText } from "@/components/emoji"
 import { SidePane } from "@/components/side-pane"
-import { useChannelPane, type ChannelPaneView } from "@/hooks/navigation"
+import { useDetails } from "@/hooks/navigation"
+import type { DetailsView } from "@/lib/channel-link"
 import type { ChannelContent, ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
 
@@ -19,13 +20,13 @@ import { AddView, AddByCodeView, AddFromContactsView } from "./add-member"
 export interface ViewProps {
   channelUrl: AutomergeUrl
   invites: ChannelContent["invites"]
-  setView: (view: ChannelPaneView) => void
+  setView: (view: DetailsView) => void
 }
 
 // The root's title comes from the channel itself
 const HEADERS: Record<
-  Exclude<ChannelPaneView["name"], "channel">,
-  { title: string; description: string; parent: ChannelPaneView }
+  Exclude<DetailsView["name"], "channel">,
+  { title: string; description: string; parent: DetailsView }
 > = {
   edit: {
     title: "Name and icon",
@@ -69,7 +70,7 @@ const HEADERS: Record<
 export interface ChannelPaneProps {
   channelUrl: AutomergeUrl
   invites: ChannelContent["invites"]
-  view: ChannelPaneView
+  view: DetailsView
 }
 
 /** Who is in the channel and everything you can do with it */
@@ -88,7 +89,7 @@ export function ChannelPane(props: ChannelPaneProps) {
 // MARK: ChannelPaneViews
 
 function ChannelPaneViews({ view, ...props }: ChannelPaneProps) {
-  const { open, close } = useChannelPane()
+  const { open, close } = useDetails(props.channelUrl)
   const [channel] = useDocument<ZernoChannel>(props.channelUrl, {
     suspense: true,
   })
@@ -129,7 +130,7 @@ function ChannelPaneViews({ view, ...props }: ChannelPaneProps) {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close channel details"
+          aria-label="Close details"
           onClick={close}
         >
           <XIcon />
@@ -145,7 +146,7 @@ function ChannelPaneViews({ view, ...props }: ChannelPaneProps) {
   )
 }
 
-function ViewBody({ view, ...props }: ViewProps & { view: ChannelPaneView }) {
+function ViewBody({ view, ...props }: ViewProps & { view: DetailsView }) {
   switch (view.name) {
     case "channel":
       return <ChannelView {...props} />

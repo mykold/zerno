@@ -1,14 +1,14 @@
 import { Fragment } from "react"
 import {
+  BellIcon,
+  BellOffIcon,
   CheckCheckIcon,
   LinkIcon,
   MoreHorizontalIcon,
   UserPlusIcon,
   UsersIcon,
-  XIcon,
 } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { useDocHandle } from "zerno-react"
 
@@ -32,14 +32,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { CLOSE_CHANNEL } from "@/components/close-channel"
 import { SidebarMenuAction, useSidebar } from "@/components/ui/sidebar"
 import { useIsTouch } from "@/hooks/browser"
 import { useCanWrite, useCloseChannel } from "@/hooks/channels"
-import { channelLink, channelPath } from "@/lib/channel-link"
+import { useDetails } from "@/hooks/navigation"
+import { setNotifyAbout, useNotifyAbout } from "@/hooks/notifications"
+import { channelLink } from "@/lib/channel-link"
 import type { ZernoChannel } from "@/service"
-import { changeSettings } from "@/settings"
-
-const CLOSE = "Close channel"
 
 interface ChannelActionsArgs {
   channelUrl: AutomergeUrl
@@ -56,7 +56,8 @@ function useChannelActions({
   const channel = useDocHandle<ZernoChannel>(channelUrl)
   const canWrite = useCanWrite(channelUrl)
   const closeChannel = useCloseChannel()
-  const navigate = useNavigate()
+  const details = useDetails(channelUrl)
+  const isMuted = useNotifyAbout(channelUrl) === "nothing"
   const { setOpenMobile } = useSidebar()
 
   const markRead = async () => {
@@ -73,9 +74,8 @@ function useChannelActions({
     }
     toast.success("Link copied")
   }
-  const openPane = (view: "channel" | "add") => {
-    navigate(`${channelPath({ channelUrl })}?channel=${view}`)
-    changeSettings({ isChannelPaneOpen: true })
+  const openDetails = (name: "channel" | "add") => {
+    details.open({ name })
     setOpenMobile(false)
   }
 
@@ -86,21 +86,26 @@ function useChannelActions({
       onSelect: markRead,
       disabled: !hasUnread,
     },
+    {
+      label: isMuted ? "Unmute" : "Mute",
+      icon: isMuted ? BellIcon : BellOffIcon,
+      onSelect: () =>
+        setNotifyAbout(channelUrl, isMuted ? undefined : "nothing"),
+    },
     { label: "Copy link", icon: LinkIcon, onSelect: copyLink },
     {
       label: "Add people",
       icon: UserPlusIcon,
-      onSelect: () => openPane("add"),
+      onSelect: () => openDetails("add"),
       disabled: !canWrite,
     },
     {
-      label: "Details",
+      label: details.view ? "Close details" : "Open details",
       icon: UsersIcon,
-      onSelect: () => openPane("channel"),
+      onSelect: details.view ? details.close : () => openDetails("channel"),
     },
     {
-      label: CLOSE,
-      icon: XIcon,
+      ...CLOSE_CHANNEL,
       onSelect: () => closeChannel({ channelUrl, name }),
     },
   ]
@@ -150,8 +155,9 @@ export function ChannelMenu({
         <ContextMenuContent className="w-44">
           {actions.map((action) => (
             <Fragment key={action.label}>
-              {action.label === CLOSE && <ContextMenuSeparator />}
+              {action.variant && <ContextMenuSeparator />}
               <ContextMenuItem
+                variant={action.variant}
                 onSelect={action.onSelect}
                 disabled={action.disabled}
               >
@@ -175,8 +181,9 @@ export function ChannelMenu({
         <DropdownMenuContent side="right" className="w-44">
           {actions.map((action) => (
             <Fragment key={action.label}>
-              {action.label === CLOSE && <DropdownMenuSeparator />}
+              {action.variant && <DropdownMenuSeparator />}
               <DropdownMenuItem
+                variant={action.variant}
                 onSelect={action.onSelect}
                 disabled={action.disabled}
               >

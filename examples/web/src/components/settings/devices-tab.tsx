@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { Quoted } from "@/components/quoted"
 import { DeviceRow } from "@/components/settings/device-row"
 import { RemoveDeviceDialog } from "@/components/settings/remove-device-dialog"
 import {
@@ -104,8 +105,9 @@ function LinkDevice() {
     >
       <h4 className="text-xs text-muted-foreground">Link a device</h4>
       <p className="text-sm text-muted-foreground">
-        On the new device open Zerno and choose Link to an account. Scan its
-        code with the camera of this device, or paste its link here.
+        On the new device open Zerno and choose{" "}
+        <Quoted>Link to an account</Quoted>. Scan its code with the camera of
+        this device, or paste its link here.
       </p>
       <InputGroup className="mt-1">
         <InputGroupInput

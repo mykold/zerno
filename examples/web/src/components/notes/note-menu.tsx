@@ -67,7 +67,7 @@ export function NoteMenu({
       toast.success("Text copied")
     })
 
-  const link = channelLink({ channelUrl: channel.url, noteUrl })
+  const link = channelLink({ channelUrl: channel.url, notes: noteUrl })
 
   const copyLink = () =>
     run("copy the link", async () => {

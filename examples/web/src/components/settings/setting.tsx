@@ -10,7 +10,7 @@ import { cn } from "cn"
 
 export interface SettingProps {
   title: string
-  about?: string
+  about?: React.ReactNode
   /** The control this names */
   htmlFor?: string
   /** Moves a wide control to its own line when there is no room */

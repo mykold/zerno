@@ -223,7 +223,14 @@ function SearchEverywhere({ onPerson }: { onPerson: (id: string) => void }) {
               <CommandItem
                 key={recent.noteUrl}
                 value={recent.noteUrl}
-                onSelect={() => go(channelPath(recent))}
+                onSelect={() =>
+                  go(
+                    channelPath({
+                      channelUrl: recent.channelUrl,
+                      notes: recent.noteUrl,
+                    })
+                  )
+                }
               >
                 <NoteResult {...recent} query={query} />
               </CommandItem>

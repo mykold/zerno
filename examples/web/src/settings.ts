@@ -10,6 +10,10 @@ const SETTINGS_KEY = "zerno-web.settings"
 export const LOAD_LIMITS = [1, 5, 10] as const
 export type LoadLimit = (typeof LOAD_LIMITS)[number]
 
+/** `forYou` is what calls you: mentions, answers, and channels of two */
+export const NOTIFY_ABOUT = ["all", "forYou", "nothing"] as const
+export type NotifyAbout = (typeof NOTIFY_ABOUT)[number]
+
 export type NotesSort = "edited" | "created" | "title"
 
 export interface Relay {
@@ -21,10 +25,14 @@ export interface Settings {
   relay: Relay
   keyhiveLogs: KeyhiveLogLevel
   repoLogs: string
+  /** How a message is told about: with a sound, and by the system */
   sound: boolean
   notifications: boolean
-  /** For now, without changing the two above */
+  notifyAbout: Exclude<NotifyAbout, "nothing">
+  /** Nothing at all for now, whatever the others say */
   isMuted: boolean
+  /** Channels that differ from `notifyAbout` */
+  channelNotifyAbout: Record<string /* channel */, NotifyAbout>
   /** Percent of the browser's font size; every size in the app follows it */
   scale: number
   /** Larger files wait for a tap */
@@ -43,7 +51,9 @@ export const defaultSettings: Settings = {
   sound: true,
   // A browser asks first
   notifications: isDesktopApp,
+  notifyAbout: "forYou",
   isMuted: false,
+  channelNotifyAbout: {},
   scale: 100,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
@@ -83,7 +93,9 @@ function storeSettings(next: Settings) {
 const LIVE_SETTINGS: (keyof Settings)[] = [
   "sound",
   "notifications",
+  "notifyAbout",
   "isMuted",
+  "channelNotifyAbout",
   "scale",
   "loadLimit",
   "notesWidth",

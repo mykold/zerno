@@ -1,4 +1,4 @@
-import { HashIcon, PencilLineIcon, XIcon } from "lucide-react"
+import { BellOffIcon, HashIcon, PencilLineIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import {
   useDocHandle,
@@ -11,12 +11,14 @@ import { SidebarMenuButton, SidebarMenuAction } from "@/components/ui/sidebar"
 import type { ZernoChannel } from "@/service"
 import { useCloseChannel } from "@/hooks/channels"
 import { useUnread } from "@/hooks/messages"
+import { useNotifyAbout } from "@/hooks/notifications"
 import { useTypers } from "@/hooks/presence"
 import { useAppContext } from "@/app-context"
 import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
 import { ChannelMenu } from "./channel-menu"
 import { ChannelIcon } from "@/components/channel-icon"
+import { CLOSE_CHANNEL } from "@/components/close-channel"
 import { EmojiText } from "@/components/emoji"
 import { UnreadBadge } from "@/components/unread-badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -78,14 +80,15 @@ function PendingChannel({
         <TooltipTrigger asChild>
           <SidebarMenuAction
             showOnHover
-            aria-label="Close"
+            aria-label={CLOSE_CHANNEL.label}
+            className="text-destructive hover:text-destructive"
             onClick={() => closeChannel({ channelUrl })}
           >
-            <XIcon />
+            <CLOSE_CHANNEL.icon />
           </SidebarMenuAction>
         </TooltipTrigger>
         <TooltipContent side="right" className="text-xs">
-          Close
+          {CLOSE_CHANNEL.label}
         </TooltipContent>
       </Tooltip>
     </>
@@ -120,6 +123,7 @@ function LoadedChannel({
   const isTyping = !isSelected && typers.length > 0
   const hasUnread = !isSelected && unread.count > 0
   const showsDraft = !isSelected && hasDraft
+  const isMuted = useNotifyAbout(channelUrl) === "nothing"
 
   const row = (
     <SidebarMenuButton
@@ -141,7 +145,7 @@ function LoadedChannel({
       <span className={cn("truncate", hasUnread && "font-semibold")}>
         <EmojiText text={channel.name} />
       </span>
-      {(isTyping || showsDraft || hasUnread) && (
+      {(isMuted || isTyping || showsDraft || hasUnread) && (
         <span className="ml-auto flex shrink-0 items-center gap-1.5 group-data-[collapsible=icon]:hidden">
           {isTyping && (
             <span
@@ -154,6 +158,12 @@ function LoadedChannel({
           {showsDraft && (
             <PencilLineIcon
               aria-label="Draft"
+              className="size-3.5 text-muted-foreground"
+            />
+          )}
+          {isMuted && (
+            <BellOffIcon
+              aria-label="Muted"
               className="size-3.5 text-muted-foreground"
             />
           )}

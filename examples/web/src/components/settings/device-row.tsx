@@ -124,7 +124,11 @@ export function DeviceRow({
   )
 }
 
-function DeviceTimes({ device: { record, isOnline } }: { device: OwnDevice }) {
+export function DeviceTimes({
+  device: { record, isOnline },
+}: {
+  device: OwnDevice
+}) {
   const { seen, added } = record
   return (
     <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">

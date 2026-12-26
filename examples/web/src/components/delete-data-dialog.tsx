@@ -12,22 +12,23 @@ import {
 import { requestStorageDeletion } from "@/delete-data"
 
 export interface DeleteDataDialogProps {
-  about: string
+  /** What stays, and where */
+  details?: React.ReactNode
   children: React.ReactNode
 }
 
-export function DeleteDataDialog({ about, children }: DeleteDataDialogProps) {
+export function DeleteDataDialog({ details, children }: DeleteDataDialogProps) {
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete all data?</DialogTitle>
+          <DialogTitle>Delete all data from this device?</DialogTitle>
           <DialogDescription>
-            Everything stored on this device is deleted for good and cannot be
-            recovered. {about}
+            Messages, files and keys on this device are gone for good.
           </DialogDescription>
         </DialogHeader>
+        {details}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
