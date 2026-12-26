@@ -10,9 +10,10 @@ import { Choice } from "@/components/settings/choice"
 import { DownloadItem } from "@/components/settings/download-item"
 import { Setting } from "@/components/settings/setting"
 import { useTheme } from "@/components/theme-provider"
+import { useIsTouch } from "@/hooks/browser"
 import { useInstall } from "@/hooks/install"
 import { askToNotify, canNotify, notifyPermission } from "@/hooks/notifications"
-import { startTour } from "@/hooks/navigation"
+import { showShortcuts, startTour } from "@/hooks/navigation"
 import { desktop, isDesktopApp } from "@/lib/desktop"
 import { detectDevice } from "@/lib/device"
 import {
@@ -37,6 +38,7 @@ export function GeneralTab() {
   const { theme, setTheme } = useTheme()
   const install = useInstall()
   const isComputer = detectDevice().kind === "desktop"
+  const isTouch = useIsTouch()
 
   const isBlocked = canNotify && notifyPermission() === "denied"
 
@@ -132,6 +134,18 @@ export function GeneralTab() {
       </Setting>
 
       {isDesktopApp && <AutostartSetting />}
+
+      {!isTouch && (
+        <Setting title="Keyboard shortcuts">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => showShortcuts(true)}
+          >
+            Show shortcuts
+          </Button>
+        </Setting>
+      )}
 
       <Setting title="Tour" about="Shows where things are">
         <Button variant="outline" size="sm" onClick={startTour}>

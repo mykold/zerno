@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
 import { useAppContext } from "@/app-context"
+import { useShortcut } from "@/hooks/browser"
 import { useCanWrite } from "@/hooks/channels"
 import { useMessagePages, useSeen } from "@/hooks/messages"
 import { useVotes } from "@/hooks/polls"
@@ -212,6 +213,9 @@ export function ChannelMessageList({
     readUntil,
     isAtBottom,
   })
+
+  // Escape while selecting clears the selection
+  useShortcut("toNewest", () => !isSelecting && stick())
 
   const { blinkingId, blink } = useBlink(endJump)
   const entriesRef = useRef(entries)

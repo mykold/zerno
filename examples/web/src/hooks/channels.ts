@@ -12,6 +12,9 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useShortcut } from "@/hooks/browser"
+import { useSelectedChannelUrl } from "@/hooks/navigation"
+import { channelPath } from "@/lib/channel-link"
 import { POWERS } from "@/lib/powers"
 import {
   contentOf,
@@ -41,6 +44,42 @@ export function useChannelUrls(): AutomergeUrl[] {
     () => orderedChannels(channelUrls, order).filter((url) => url !== savedUrl),
     [channelUrls, order, savedUrl]
   )
+}
+
+/** The keys that go from channel to channel, in the order of the sidebar */
+export function useChannelShortcuts() {
+  const { service, workspace, account } = useAppContext()
+  const navigate = useNavigate()
+  const channelUrls = useChannelUrls()
+  const selectedUrl = useSelectedChannelUrl()
+
+  /** The others, from the next one on and round to the beginning */
+  const from = (step: 1 | -1): AutomergeUrl[] => {
+    const urls = step === 1 ? channelUrls : channelUrls.toReversed()
+    const at = urls.indexOf(selectedUrl)
+    return [...urls.slice(at + 1), ...urls.slice(0, Math.max(at, 0))]
+  }
+  const go = (channelUrl: AutomergeUrl | undefined) => {
+    if (channelUrl) navigate(channelPath({ channelUrl }))
+  }
+  const goUnread = async (step: 1 | -1) => {
+    const { lastRead } = workspace.fullDoc()
+    for (const channelUrl of from(step)) {
+      const channel = service.zerno.documents.get<ZernoChannel>(channelUrl)
+      if (!channel) continue
+      const newest = await service.messages.newestOfOthers(channel, account)
+      const read = lastRead[channelUrl] ?? {}
+      const isUnread = Object.entries(newest).some(
+        ([author, clock]) => clock > (read[author] ?? 0)
+      )
+      if (isUnread) return go(channelUrl)
+    }
+  }
+
+  useShortcut("previousChannel", () => go(from(-1)[0]))
+  useShortcut("nextChannel", () => go(from(1)[0]))
+  useShortcut("previousUnread", () => void goUnread(-1))
+  useShortcut("nextUnread", () => void goUnread(1))
 }
 
 // MARK: useChannelContents

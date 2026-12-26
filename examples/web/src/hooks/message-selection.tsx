@@ -304,7 +304,7 @@ export function useSelectionKeys(
         e.preventDefault()
         clear()
       }
-      if (!e.shiftKey) return
+      if (!e.shiftKey || e.altKey) return
       if (e.key === "ArrowUp") {
         e.preventDefault()
         move(-1)

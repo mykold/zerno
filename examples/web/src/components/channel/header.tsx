@@ -1,5 +1,5 @@
 import { NotebookPenIcon, UsersIcon, WifiOffIcon } from "lucide-react"
-import { useGroupMembers } from "zerno-react"
+import { useGroupMembers, type AutomergeUrl } from "zerno-react"
 
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
@@ -14,18 +14,18 @@ import {
 import { useChannelPane, useNotesView } from "@/hooks/navigation"
 import { useOnline } from "@/hooks/presence"
 import { useRelayOffline } from "@/hooks/relay"
-import type { ChannelContent, ZernoChannel } from "@/service"
+import type { ZernoChannel } from "@/service"
 
 export interface ChannelHeaderProps {
+  channelUrl: AutomergeUrl
   channel: ZernoChannel
-  content: ChannelContent
   isSaved: boolean
   isPaneOpen: boolean
 }
 
 export function ChannelHeader({
+  channelUrl,
   channel,
-  content,
   isSaved,
   isPaneOpen,
 }: ChannelHeaderProps) {
@@ -118,7 +118,7 @@ export function ChannelHeader({
       >
         <NotebookPenIcon />
       </Button>
-      <ChannelSearch content={content} />
+      <ChannelSearch channelUrl={channelUrl} />
     </header>
   )
 }

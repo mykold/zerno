@@ -31,6 +31,7 @@
     "@sableclient/twemoji-font": "1.1.2",
     "@tailwindcss/vite": "^4",
     "class-variance-authority": "^0.7.1",
+    "cmdk": "1.1.1",
     "cn": "^0.3.0",
     "fractional-indexing": "4.0.0",
     "lucide-react": "^1.37.0",

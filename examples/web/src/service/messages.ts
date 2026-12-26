@@ -15,6 +15,8 @@ import {
 // Every page is a document with its own keys, and keyhive slows down with the
 // square of their number; a page of 300 opens about as fast as one of 100
 export const PAGE_SIZE = 300
+// To open one takes 45 ms, and what you type waits for all that are opening
+const SEARCHED_AT_ONCE = 2
 
 const ACCOUNT_ID = /^[0-9a-f]{64}$/
 
@@ -79,6 +81,12 @@ export function withAuthor(
   if (isTrue) return list
   const messages = list.messages.map((message) => ({ ...message, author }))
   return { ...list, author, messages }
+}
+
+/** What a search found, one page of a list at a time */
+export interface FoundMessage {
+  channelUrl: AutomergeUrl
+  message: ZernoMessage
 }
 
 /** The message as one line of text, also when it has only files */
@@ -154,6 +162,68 @@ export class MessageService {
     // Whoever is no longer in `accounts` stays the author
     if (account || !known) this.authors.set(args.listUrl, account ?? device)
     return this.authors.get(args.listUrl)
+  }
+
+  /**
+   * Goes through everything that was written in the channels: first the newest
+   * page of everyone, then the ones before. A page that is not on this device
+   * yet does not hold up the others. Yields the matches of each page, with
+   * `hasNewer` until the newest page of everyone was seen
+   */
+  async *search(args: {
+    channels: DocHandle<ZernoChannel>[]
+    /** Who can be an author, as in {@link findAuthor} */
+    accounts: string[]
+    matches: (message: ZernoMessage) => boolean
+    signal: AbortSignal
+  }): AsyncGenerator<{ found: FoundMessage[]; hasNewer: boolean }> {
+    const { accounts, matches, signal } = args
+    const { documents } = this.zerno
+    const seen = new Set<AutomergeUrl>()
+    const opening = new Map<
+      AutomergeUrl,
+      Promise<{
+        listUrl: AutomergeUrl
+        channelUrl: AutomergeUrl
+        list: ZernoMessageList | undefined
+      }>
+    >()
+    const open = (channelUrl: AutomergeUrl, listUrl: AutomergeUrl) => {
+      // Any client can write pages that go round in a circle
+      if (seen.has(listUrl)) return
+      seen.add(listUrl)
+      const page = documents
+        .lookUp<ZernoMessageList>(listUrl, { signal })
+        .then((list) => ({ listUrl, channelUrl, list: list?.fullDoc() }))
+      opening.set(listUrl, page)
+    }
+
+    for (const channel of args.channels) {
+      const { messages } = await this.contents.read(channel)
+      for (const listUrl of Object.values(messages)) open(channel.url, listUrl)
+    }
+    const newest = new Set(opening.keys())
+    const older: [channelUrl: AutomergeUrl, listUrl: AutomergeUrl][] = []
+    for (;;) {
+      while (older.length > 0 && opening.size < SEARCHED_AT_ONCE) {
+        open(...older.shift()!)
+      }
+      if (opening.size === 0) return
+      const { listUrl, channelUrl, list } = await Promise.race(opening.values())
+      opening.delete(listUrl)
+      newest.delete(listUrl)
+      if (!list) continue
+      const author = await this.findAuthor({
+        listUrl,
+        accounts: [list.author, ...accounts],
+      })
+      if (author) {
+        const matched = withAuthor(list, author).messages.filter(matches)
+        const found = matched.map((message) => ({ channelUrl, message }))
+        yield { found, hasNewer: newest.size > 0 }
+      }
+      if (list.previous) older.push([channelUrl, list.previous])
+    }
   }
 
   /** This device's newest message list in `channel`, created on first use */
@@ -273,6 +343,25 @@ export class MessageService {
       d.clock = clock
       d.messages.push(message)
     })
+  }
+
+  /** The newest message of everyone else, of what is on this device */
+  async newestOfOthers(
+    channel: DocHandle<ZernoChannel>,
+    account: string
+  ): Promise<Record<string /* Account id */, number /* clock */>> {
+    const newest: Record<string, number> = {}
+    const { messages } = await this.contents.read(channel)
+    for (const url of Object.values(messages)) {
+      const author = this.author(url)
+      const last = this.zerno.documents
+        .get<ZernoMessageList>(url)
+        ?.fullDoc()
+        .messages.at(-1)
+      if (!author || !last || author === account) continue
+      newest[author] = Math.max(newest[author] ?? 0, last.clock)
+    }
+    return newest
   }
 
   private async newestClock(channel: DocHandle<ZernoChannel>): Promise<number> {

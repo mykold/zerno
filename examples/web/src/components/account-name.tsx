@@ -84,23 +84,30 @@ function ProfileDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       {children}
-      <DialogContent
-        className="sm:max-w-sm"
-        // Opening a profile is not a wish to rename the person
-        onOpenAutoFocus={(e) => {
-          e.preventDefault()
-          ;(e.currentTarget as HTMLElement).focus()
-        }}
-        onEscapeKeyDown={(e) => {
-          // Escape in an inline editor cancels the edit, not the dialog
-          if ((e.target as Element).closest("[data-inline-editor]")) {
-            e.preventDefault()
-          }
-        }}
-      >
-        <Profile id={id} />
-      </DialogContent>
+      <ProfileContent id={id} />
     </Dialog>
+  )
+}
+
+/** What a dialog with a profile shows */
+export function ProfileContent({ id }: { id: string }) {
+  return (
+    <DialogContent
+      className="sm:max-w-sm"
+      // Opening a profile is not a wish to rename the person
+      onOpenAutoFocus={(e) => {
+        e.preventDefault()
+        ;(e.currentTarget as HTMLElement).focus()
+      }}
+      onEscapeKeyDown={(e) => {
+        // Escape in an inline editor cancels the edit, not the dialog
+        if ((e.target as Element).closest("[data-inline-editor]")) {
+          e.preventDefault()
+        }
+      }}
+    >
+      <Profile id={id} />
+    </DialogContent>
   )
 }
 

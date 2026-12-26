@@ -50,6 +50,11 @@ export const BASICS: Topic = {
       text: "Paste the link of a channel that you were given access to.",
     },
     {
+      target: "search-everywhere",
+      title: "Search",
+      text: "Finds channels, people, notes and messages, also without a connection.",
+    },
+    {
       target: "profile",
       title: "Your profile",
       text: "Your photo, name and account code.",

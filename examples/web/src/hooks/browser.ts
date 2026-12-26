@@ -6,6 +6,8 @@ import {
   useSyncExternalStore,
 } from "react"
 
+import { isPressed, SHORTCUTS, type ShortcutName } from "@/lib/shortcuts"
+
 export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -124,6 +126,32 @@ export function useLongPress(onLongPress: () => void) {
     onTouchEnd,
     onContextMenu,
   }
+}
+
+// MARK: useShortcut
+
+const OPEN_OVERLAY =
+  "[role=dialog]:not([data-state=closed]), [role=menu]:not([data-state=closed])"
+
+/** Unless something on the page took the keys, or a dialog or menu is open */
+export function useShortcut(name: ShortcutName, onPress: () => void) {
+  const onPressRef = useRef(onPress)
+  useEffect(() => {
+    onPressRef.current = onPress
+  })
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return
+      if (!isPressed(e, SHORTCUTS[name])) return
+      // One that fades out is closed already
+      if (document.querySelector(OPEN_OVERLAY)) return
+      e.preventDefault()
+      onPressRef.current()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [name])
 }
 
 // MARK: useTypeAnywhere

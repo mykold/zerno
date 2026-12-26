@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { useLocation, useNavigate } from "react-router"
-import { BellOffIcon, Link2Icon, SquarePenIcon } from "lucide-react"
+import { BellOffIcon, Link2Icon, SearchIcon, SquarePenIcon } from "lucide-react"
 
 import {
   SidebarTrigger,
@@ -21,10 +21,15 @@ import { Channels } from "@/components/sidebar/channels"
 import { Channel } from "@/components/sidebar/channels/channel"
 import { AccountName } from "@/components/account-name"
 import { OwnStatus } from "@/components/own-status"
+import { ShortcutKeys } from "@/components/shortcut-keys"
 import { useProfile } from "@/hooks/accounts"
 import { useChannelUrls, useSavedUrl } from "@/hooks/channels"
 import { useIsMuted } from "@/hooks/notifications"
-import { openSettings, useSelectedChannelUrl } from "@/hooks/navigation"
+import {
+  openSearch,
+  openSettings,
+  useSelectedChannelUrl,
+} from "@/hooks/navigation"
 import { channelPath } from "@/lib/channel-link"
 import { changeSettings } from "@/settings"
 import { OpenChannelPopover } from "./open-channel-popover"
@@ -134,6 +139,20 @@ export function AppSidebar() {
         <ScrollArea className="min-h-0 flex-1">
           <SidebarGroup>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Search"
+                  data-tour="search-everywhere"
+                  className="hover:bg-sidebar-accent"
+                  onClick={openSearch}
+                >
+                  <SearchIcon />
+                  <span className="flex-1">Search</span>
+                  <span className="group-data-[collapsible=icon]:hidden max-md:hidden">
+                    <ShortcutKeys name="search" />
+                  </span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <CreateChannelPopover>
                   <SidebarMenuButton

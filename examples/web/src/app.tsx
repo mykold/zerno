@@ -17,6 +17,8 @@ import {
   useSelectedChannelUrl,
 } from "@/hooks/navigation"
 import { Home } from "@/components/home"
+import { QuickSearch } from "@/components/quick-search"
+import { ShortcutsDialog } from "@/components/shortcuts-dialog"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { ChannelHeader } from "@/components/channel/header"
 import { ChannelPane } from "@/components/channel/channel-pane"
@@ -166,8 +168,8 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
         )}
       >
         <ChannelHeader
+          channelUrl={channelUrl}
           channel={channel}
-          content={content}
           isSaved={isSaved}
           isPaneOpen={!!channelView}
         />
@@ -258,6 +260,8 @@ export function App() {
       ) : (
         <Home />
       )}
+      <QuickSearch />
+      <ShortcutsDialog />
     </Layout>
   )
 }

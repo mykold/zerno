@@ -98,6 +98,16 @@ becomes readable only once its keys arrive. Gives up after two minutes
 unless there is a `signal`.
 
 ```ts
+lookUp<T>(
+  id: AutomergeUrl,
+  options?: AbortOptions,
+): Promise<DocHandle<T, KeyhiveExtensions> | undefined>
+```
+
+Opens a document, `undefined` if it is unavailable: neither this device nor
+the relay has it, or its keys have not arrived. Does not wait for them.
+
+```ts
 delete(id: AutomergeUrl): Promise<void>
 ```
 

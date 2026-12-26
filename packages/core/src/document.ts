@@ -64,6 +64,28 @@ export class DocumentService {
   ): Promise<DocHandle<T, KeyhiveExtensions>> {
     const signal =
       options?.signal ?? AbortSignal.timeout(DEFAULT_FIND_TIMEOUT_MS);
+    const handle = await this.settled<T>(id, signal, false);
+    return handle!;
+  }
+
+  /**
+   * Opens a document, `undefined` if it is unavailable: neither this device nor
+   * the relay has it, or its keys have not arrived. Does not wait for them.
+   */
+  async lookUp<T>(
+    id: AutomergeUrl,
+    options?: AbortOptions,
+  ): Promise<DocHandle<T, KeyhiveExtensions> | undefined> {
+    const signal =
+      options?.signal ?? AbortSignal.timeout(DEFAULT_FIND_TIMEOUT_MS);
+    return await this.settled<T>(id, signal, true);
+  }
+
+  private async settled<T>(
+    id: AutomergeUrl,
+    signal: AbortSignal,
+    endsUnavailable: boolean,
+  ): Promise<DocHandle<T, KeyhiveExtensions> | undefined> {
     signal.throwIfAborted();
 
     return await new Promise((resolve, reject) => {
@@ -88,6 +110,9 @@ export class DocumentService {
         } else if (state.status === "deleted") {
           settle();
           reject(new Error(`Document ${id} was deleted`));
+        } else if (state.status === "unavailable" && endsUnavailable) {
+          settle();
+          resolve(undefined);
         }
       });
     });

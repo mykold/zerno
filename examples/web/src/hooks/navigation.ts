@@ -160,7 +160,7 @@ export function useHasRoom<T extends HTMLElement>() {
   return { ref, hasRoom }
 }
 
-// MARK: Settings and the tour
+// MARK: Settings, the search and the tour
 
 const listeners = new Set<() => void>()
 
@@ -194,6 +194,37 @@ export function closeSettings() {
 
 export function useSettingsDialog() {
   return useSyncExternalStore(subscribe, () => settingsDialog)
+}
+
+let isHelpOpen = false
+
+export function showShortcuts(isOpen: boolean) {
+  isHelpOpen = isOpen
+  if (isOpen) closeSettings()
+  emit()
+}
+
+export function useShortcutsDialog(): boolean {
+  return useSyncExternalStore(subscribe, () => isHelpOpen)
+}
+
+let isSearchOpen = false
+
+function showSearch(isOpen: boolean) {
+  isSearchOpen = isOpen
+  emit()
+}
+
+export function openSearch() {
+  showSearch(true)
+}
+
+export function closeSearch() {
+  showSearch(false)
+}
+
+export function useSearchDialog(): boolean {
+  return useSyncExternalStore(subscribe, () => isSearchOpen)
 }
 
 const TOUR_DONE_KEY = "zerno-web.tour-done"

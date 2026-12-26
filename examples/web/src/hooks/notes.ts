@@ -25,7 +25,10 @@ const OPENED_NOTES = 24
 type Listed = Omit<RecentNote, "note" | "editedAt">
 
 /** The notes and boards of the channels, those edited last come first */
-export function useRecentNotes(channels: RecentChannel[]): RecentNote[] {
+export function useRecentNotes(
+  channels: RecentChannel[],
+  { all = false } = {}
+): RecentNote[] {
   const listed = useMemo(() => {
     const listed: Listed[] = []
     for (const { channelUrl, channel, content } of channels) {
@@ -36,8 +39,8 @@ export function useRecentNotes(channels: RecentChannel[]): RecentNote[] {
       }
     }
     listed.sort((a, b) => b.info.created - a.info.created)
-    return listed.slice(0, OPENED_NOTES)
-  }, [channels])
+    return all ? listed : listed.slice(0, OPENED_NOTES)
+  }, [channels, all])
   const noteUrls = useMemo(() => listed.map((n) => n.noteUrl), [listed])
   const [notes] = useDocuments<ZernoNote>(noteUrls, { suspense: false })
 
