@@ -20,7 +20,7 @@ export interface NotesPaneProps {
 
 /** The notes of the channel next to its chat, or over it on a small screen */
 export function NotesPane({ channelUrl, notes, view }: NotesPaneProps) {
-  const handle = useDocHandle<ZernoChannel>(channelUrl, { suspense: false })
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: false })
   const isBoard = isBoardView(view, notes)
 
   return (
@@ -30,35 +30,35 @@ export function NotesPane({ channelUrl, notes, view }: NotesPaneProps) {
       width={settings.notesWidth}
       onResize={(notesWidth) => changeSettings({ notesWidth })}
     >
-      {handle && <Notes handle={handle} notes={notes} view={view} />}
+      {channel && <Notes channel={channel} notes={notes} view={view} />}
     </SidePane>
   )
 }
 
 function Notes({
-  handle,
+  channel,
   notes,
   view,
 }: {
-  handle: DocHandle<ZernoChannel>
+  channel: DocHandle<ZernoChannel>
   notes: ChannelContent["notes"]
   view: NotesView
 }) {
-  const canWrite = useCanWrite(handle.url)
-  const note = view === "list" || view === "deleted" ? undefined : view
-  const [people, share] = useNotePresence(handle, note)
+  const canWrite = useCanWrite(channel.url)
+  const noteUrl = view === "list" || view === "deleted" ? undefined : view
+  const [people, share] = useNotePresence(channel, noteUrl)
   const here = useMemo(
-    () => people.filter((person) => person.note === note),
-    [people, note]
+    () => people.filter((person) => person.noteUrl === noteUrl),
+    [people, noteUrl]
   )
 
   if (view === "deleted") {
-    return <DeletedNotes channel={handle} notes={notes} canWrite={canWrite} />
+    return <DeletedNotes channel={channel} notes={notes} canWrite={canWrite} />
   }
-  if (!note) {
+  if (!noteUrl) {
     return (
       <NoteList
-        channel={handle}
+        channel={channel}
         notes={notes}
         canWrite={canWrite}
         people={people}
@@ -67,10 +67,10 @@ function Notes({
   }
   return (
     <NoteView
-      key={note}
-      channel={handle}
-      url={note}
-      info={notes[note]}
+      key={noteUrl}
+      channel={channel}
+      noteUrl={noteUrl}
+      info={notes[noteUrl]}
       canWrite={canWrite}
       people={here}
       onShare={share}

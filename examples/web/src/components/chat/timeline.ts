@@ -28,11 +28,12 @@ export interface ChatTimelineEntry {
 
 export function isUnread(
   message: ZernoMessage,
-  myId: string,
+  account: string,
   readUntil: Record<string /* Account id */, number>
 ): boolean {
   return (
-    message.author !== myId && message.clock > (readUntil[message.author] ?? 0)
+    message.author !== account &&
+    message.clock > (readUntil[message.author] ?? 0)
   )
 }
 
@@ -44,45 +45,46 @@ function dayKey(timestamp: number): number {
 
 export function buildTimelineEntries(
   messages: ZernoMessage[],
-  myId: string,
+  account: string,
   readUntil: Record<string /* Account id */, number>
 ): ChatTimelineEntry[] {
-  const entries = new Array<ChatTimelineEntry>(messages.length)
-  let previousDay = 0
   const firstUnread = messages.find((message) =>
-    isUnread(message, myId, readUntil)
+    isUnread(message, account, readUntil)
   )
-  let day = messages.length > 0 ? dayKey(messages[0].createdAt) : 0
+  const days = messages.map((message) => dayKey(message.createdAt))
 
-  for (let index = 0; index < messages.length; index++) {
-    const message = messages[index]
+  const entries: ChatTimelineEntry[] = []
+  for (const [index, message] of messages.entries()) {
+    const previous = messages[index - 1]
     const next = messages[index + 1]
-    const nextDay = next ? dayKey(next.createdAt) : 0
-    const newDay = index === 0 || day !== previousDay
+    const isOwn = message.author === account
     // A reply starts its own group, so its quote sits above the avatar
+    const startsRun =
+      previous?.author !== message.author ||
+      days[index - 1] !== days[index] ||
+      message.replyTo !== undefined
     const endsRun =
-      !next ||
-      next.author !== message.author ||
-      nextDay !== day ||
+      next?.author !== message.author ||
+      days[index + 1] !== days[index] ||
       next.replyTo !== undefined
+    const isBeforePause =
+      !!next && next.createdAt - message.createdAt > RUN_PAUSE_MS
 
-    entries[index] = {
-      message,
-      isOwn: message.author === myId,
-      isAuthorLead:
-        newDay ||
-        messages[index - 1].author !== message.author ||
-        message.replyTo !== undefined,
-      dateLabel: newDay && index > 0 ? formatDay(message.createdAt) : undefined,
-      bottomSpacing: endsRun ? "relaxed" : "compact",
-      isRunTail:
-        !next || endsRun || next.createdAt - message.createdAt > RUN_PAUSE_MS,
-      isMention: message.author !== myId && mentionsIn(message).includes(myId),
-      isFirstUnread: message === firstUnread,
+    let dateLabel: string | undefined
+    if (previous && days[index - 1] !== days[index]) {
+      dateLabel = formatDay(message.createdAt)
     }
 
-    previousDay = day
-    day = nextDay
+    entries.push({
+      message,
+      isOwn,
+      isAuthorLead: startsRun,
+      dateLabel,
+      bottomSpacing: endsRun ? "relaxed" : "compact",
+      isRunTail: endsRun || isBeforePause,
+      isMention: !isOwn && mentionsIn(message).includes(account),
+      isFirstUnread: message === firstUnread,
+    })
   }
   return entries
 }

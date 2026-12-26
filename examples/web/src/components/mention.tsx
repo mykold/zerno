@@ -3,10 +3,11 @@ import type { Components } from "react-markdown"
 import { EmojiText } from "@/components/emoji"
 import { AccountLink } from "@/components/account-name"
 import { MessageLink } from "@/components/message-link"
+import { Markdown } from "@/components/ui/markdown"
 import { useNames } from "@/hooks/accounts"
-import { MENTION_HREF, previewOf } from "@/lib/mentions"
+import { linkMentions, MENTION_HREF, previewOf } from "@/lib/mentions"
 
-export const mentionComponents: Components = {
+const mentionComponents: Components = {
   a: ({ children, href }) => {
     if (href?.startsWith(MENTION_HREF)) {
       return <Mention id={href.slice(MENTION_HREF.length)} />
@@ -24,6 +25,14 @@ export function Mention({ id }: { id: string }) {
   )
 }
 
+/** A message with its links and the people it mentions */
+export function MentionMarkdown({ content }: { content: string }) {
+  return (
+    <Markdown components={mentionComponents}>{linkMentions(content)}</Markdown>
+  )
+}
+
+/** The same as one line of text */
 export function MentionLabels({ content }: { content: string }) {
   return <EmojiText text={previewOf(content, useNames())} />
 }

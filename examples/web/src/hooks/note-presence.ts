@@ -12,7 +12,7 @@ import { useAppContext } from "@/app-context"
 import type { LiveState } from "@/hooks/live-text"
 import { useDeviceOwners } from "@/hooks/accounts"
 import type { LiveEdit, LivePlace } from "@/lib/live-text"
-import { DEFAULT_PRIVACY, type ZernoChannel } from "@/service"
+import type { ZernoChannel } from "@/service"
 
 const REPEAT_MS = 5000
 const GONE_MS = 12_000
@@ -21,7 +21,7 @@ const SHARE_MS = 50
 
 /** Someone who has the note open, with what they are typing in it */
 interface Here extends LiveState {
-  note: AutomergeUrl
+  noteUrl: AutomergeUrl
 }
 
 export interface NotePresence extends Here {
@@ -46,12 +46,12 @@ function isEdit(value: unknown): value is LiveEdit {
 /** `undefined` when they left, or sent something else */
 function read(bytes: Uint8Array): Here | undefined {
   try {
-    const { note, edits, selection } = JSON.parse(
+    const { noteUrl, edits, selection } = JSON.parse(
       new TextDecoder().decode(bytes)
     )
-    if (typeof note !== "string" || !Array.isArray(edits)) return undefined
+    if (typeof noteUrl !== "string" || !Array.isArray(edits)) return undefined
     const here: Here = {
-      note: note as AutomergeUrl,
+      noteUrl: noteUrl as AutomergeUrl,
       edits: edits.filter(isEdit),
     }
     if (selection && isPlace(selection.start) && isPlace(selection.end)) {
@@ -71,15 +71,12 @@ function read(bytes: Uint8Array): Here | undefined {
  */
 export function useNotePresence(
   channel: DocHandle<ZernoChannel>,
-  note: AutomergeUrl | undefined
+  noteUrl: AutomergeUrl | undefined
 ): [NotePresence[], (state: LiveState) => void] {
   const zerno = useZerno()
   const { workspace, account } = useAppContext()
   const owners = useDeviceOwners()
-  const isShown = useDocSelector(
-    workspace,
-    (d) => (d.privacy ?? DEFAULT_PRIVACY).online
-  )
+  const isShown = useDocSelector(workspace, (d) => d.privacy.online)
   const address = useDocSelector(channel, (d) => d.live?.address)
   const key = useDocSelector(channel, (d) => d.live?.key)
   const [heard, setHeard] = useState(new Map<string /* Device */, Here>())
@@ -87,9 +84,9 @@ export function useNotePresence(
   const tell = useRef<() => void>(undefined)
 
   useEffect(() => {
-    mine.current = note && { note, edits: [] }
+    mine.current = noteUrl && { noteUrl, edits: [] }
     tell.current?.()
-  }, [note])
+  }, [noteUrl])
 
   useEffect(() => {
     if (!isSignalAddress(address) || !key) return
@@ -133,7 +130,7 @@ export function useNotePresence(
   const share = useCallback((state: LiveState) => {
     if (!mine.current) return
     const before = mine.current
-    const next = { note: before.note, ...state }
+    const next = { noteUrl: before.noteUrl, ...state }
     if (JSON.stringify(next) === JSON.stringify(before)) return
     mine.current = next
     // What was written has to be told before the document comes with it, or

@@ -1,4 +1,4 @@
-import { use, useEffect, useState } from "react"
+import { use, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { CopyIcon, Loader2Icon, Share2Icon } from "lucide-react"
 import { toast } from "sonner"
@@ -43,7 +43,7 @@ export interface OnboardingProps {
   /** Why the account that was here does not open */
   problem?: AccountProblem
   onCreate: (setup: AccountSetup) => Promise<void>
-  onLinked: (url: AutomergeUrl) => void
+  onLinked: (workspaceUrl: AutomergeUrl) => void
 }
 
 export function Onboarding({
@@ -233,17 +233,13 @@ function SetUp({ onBack, onCreate }: SetUpProps) {
 interface LinkAccountProps {
   service: Service
   onBack: () => void
-  onLinked: (url: AutomergeUrl) => void
+  onLinked: (workspaceUrl: AutomergeUrl) => void
 }
 
 function LinkAccount({ service, onBack, onLinked }: LinkAccountProps) {
   const [card] = useState(() => service.zerno.identity.contactCard())
   const link = deviceLink(use(card))
-  const url = useLinkedWorkspace(service)
-
-  useEffect(() => {
-    if (url) onLinked(url)
-  }, [url, onLinked])
+  useLinkedWorkspace(service, onLinked)
 
   const copy = async () => {
     await navigator.clipboard.writeText(link)

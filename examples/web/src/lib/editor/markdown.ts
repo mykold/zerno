@@ -128,6 +128,8 @@ const STYLES: Record<string, Decoration> = {
   InlineCode: Decoration.mark({ class: "md-code" }),
 }
 
+type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"]
+
 function look(view: EditorView): DecorationSet {
   const { state } = view
   const { doc, readOnly } = state
@@ -146,21 +148,29 @@ function look(view: EditorView): DecorationSet {
     }
   }
 
+  const heading = (from: number, level: number) => {
+    const line = doc.lineAt(from)
+    const style = Decoration.line({ class: `md-h${Math.min(level, 3)}` })
+    found.push(style.range(line.from))
+    const start = /^#+\s*/.exec(line.text.slice(from - line.from))![0].length
+    hide(from, from + start, isEdited(line.from, line.to))
+  }
+  const task = (from: number, { from: box, to, firstChild }: SyntaxNode) => {
+    const end = firstChild!.to
+    if (isEdited(from, end)) return
+    const isDone = /x/i.test(doc.sliceString(box, end))
+    const widget = new Checkbox(isDone, readOnly)
+    found.push(Decoration.replace({ widget }).range(from, end))
+    if (isDone && end < to) found.push(DONE.range(end, to))
+  }
+
   for (const range of view.visibleRanges) {
     syntaxTree(state).iterate({
       ...range,
       enter({ name, from, to, node }) {
-        const heading = /^ATXHeading(\d)$/.exec(name)
-        if (heading) {
-          const level = Math.min(Number(heading[1]), 3)
-          const line = doc.lineAt(from)
-          found.push(
-            Decoration.line({ class: `md-h${level}` }).range(line.from)
-          )
-          const isShown = isEdited(line.from, line.to)
-          const text = line.text.slice(from - line.from)
-          const start = /^#+\s*/.exec(text)![0].length
-          hide(from, from + start, isShown)
+        const level = /^ATXHeading(\d)$/.exec(name)?.[1]
+        if (level) {
+          heading(from, Number(level))
           return
         }
         if (STYLES[name]) {
@@ -199,18 +209,14 @@ function look(view: EditorView): DecorationSet {
             hide(from, to, false)
             break
           case "ListMark": {
-            const task = node.nextSibling
-            if (task?.name === "Task") {
-              const end = task.firstChild!.to
-              if (isEdited(from, end)) break
-              const isDone = /x/i.test(doc.sliceString(task.from, end))
-              const widget = new Checkbox(isDone, readOnly)
-              found.push(Decoration.replace({ widget }).range(from, end))
-              if (isDone && end < task.to) {
-                found.push(DONE.range(end, task.to))
-              }
-            } else if (parent!.parent!.name === "BulletList") {
-              if (!isEdited(from, to)) found.push(BULLET.range(from, to))
+            const next = node.nextSibling
+            if (next?.name === "Task") {
+              task(from, next)
+              break
+            }
+            const isBullet = parent!.parent!.name === "BulletList"
+            if (isBullet && !isEdited(from, to)) {
+              found.push(BULLET.range(from, to))
             }
             break
           }

@@ -3,6 +3,7 @@ import type { AutomergeUrl, DocHandle } from "zerno-react"
 
 import type { Service, ZernoWorkspace } from "@/service"
 import { useDevices, useDocHandle, useDocSelector } from "zerno-react"
+import { MigrateAccount } from "@/components/migrate-account"
 import { UpdateApp } from "@/components/update-app"
 
 interface AppContextValue {
@@ -32,9 +33,8 @@ export function AppContextProvider({
   })
 
   const account = useDocSelector(workspace, (d) => d.account)
-  const isNewer = useDocSelector(
-    workspace,
-    (d) => service.workspaces.documents.status(d) === "newer"
+  const status = useDocSelector(workspace, (d) =>
+    service.workspaces.documents.status(d)
   )
 
   // None until they are loaded
@@ -45,10 +45,10 @@ export function AppContextProvider({
     if (isRemoved) onRemoved()
   }, [isRemoved, onRemoved])
 
-  if (isNewer) return <UpdateApp />
+  if (status === "newer") return <UpdateApp />
   return (
     <AppContext.Provider value={{ workspace, account, service }}>
-      {children}
+      {status === "old" ? <MigrateAccount /> : children}
     </AppContext.Provider>
   )
 }

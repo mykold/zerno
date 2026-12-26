@@ -46,6 +46,12 @@ export interface LiveView<T> {
 
 // MARK: viewLiveText
 
+/** Whether the document has it already, or not yet the words it is typed into */
+function isHidden<T>(doc: Automerge.Doc<T>, { until, after }: LiveEdit) {
+  if (until && Automerge.hasHeads(doc, until)) return true
+  return !!after && !Automerge.hasHeads(doc, after)
+}
+
 export function viewLiveText<T>(
   doc: Automerge.Doc<T>,
   field: keyof T & string,
@@ -54,16 +60,15 @@ export function viewLiveText<T>(
   const written = doc[field] as string
   const edits: Omit<LivePart, "start">[] = []
   for (const { device, edits: theirs } of everyone) {
-    for (const { from, to, text, until, after, skip } of theirs) {
+    for (const edit of theirs) {
       try {
-        if (until && Automerge.hasHeads(doc, until)) continue
-        if (after && !Automerge.hasHeads(doc, after)) continue
+        if (isHidden(doc, edit)) continue
         edits.push({
           device,
-          text,
-          skip,
-          from: findCaret(doc, [field], from),
-          to: findCaret(doc, [field], to),
+          text: edit.text,
+          skip: edit.skip,
+          from: findCaret(doc, [field], edit.from),
+          to: findCaret(doc, [field], edit.to),
         })
       } catch {
         // It came before the words it is next to
@@ -262,6 +267,25 @@ function findAdded(before: string, after: string): [number, number] {
   return [start, after.length - tail]
 }
 
+/** Written since `before` without being shown as typed, like after being offline */
+function writtenUnseen<T>(before: LiveView<T>, after: LiveView<T>) {
+  const written: { from: number; to: number }[] = []
+  if (before.doc === after.doc) return written
+  const patches = Automerge.diff(
+    after.doc,
+    Automerge.getHeads(before.doc),
+    Automerge.getHeads(after.doc)
+  )
+  for (const patch of patches) {
+    if (patch.action !== "splice" || patch.path[0] !== after.field) continue
+    const { value } = patch
+    if (before.parts.some((p) => p.device && p.text.includes(value))) continue
+    const from = patch.path[1] as number
+    written.push({ from, to: from + value.length })
+  }
+  return written
+}
+
 /** The fresh words in `after`, with those of `before` where they are now */
 export function freshWords<T>(
   before: LiveView<T>,
@@ -288,24 +312,12 @@ export function freshWords<T>(
     add(part.start + start, part.start + end, part.device)
   }
 
-  // Written words that were not shown as typed, such as after being offline
-  if (before.doc !== after.doc) {
-    const patches = Automerge.diff(
-      after.doc,
-      Automerge.getHeads(before.doc),
-      Automerge.getHeads(after.doc)
-    )
-    for (const patch of patches) {
-      if (patch.action !== "splice" || patch.path[0] !== after.field) continue
-      const { value } = patch
-      if (before.parts.some((p) => p.device && p.text.includes(value))) continue
-      const from = patch.path[1] as number
-      for (const part of after.parts) {
-        if (part.device) continue
-        const start = Math.max(from, part.from)
-        const end = Math.min(from + value.length, part.to)
-        add(part.start + start - part.from, part.start + end - part.from)
-      }
+  for (const { from, to } of writtenUnseen(before, after)) {
+    for (const part of after.parts) {
+      if (part.device) continue
+      const start = Math.max(from, part.from)
+      const end = Math.min(to, part.to)
+      add(part.start + start - part.from, part.start + end - part.from)
     }
   }
   return next

@@ -8,12 +8,12 @@ import { useSaveMessages } from "@/hooks/messages"
 import { cn } from "cn"
 
 export interface SelectionBarProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   children: React.ReactNode
 }
 
 /** Covers the composer, which keeps its height so the list stays in place */
-export function SelectionBar({ url, children }: SelectionBarProps) {
+export function SelectionBar({ channelUrl, children }: SelectionBarProps) {
   const {
     ids,
     isSelecting,
@@ -22,8 +22,8 @@ export function SelectionBar({ url, children }: SelectionBarProps) {
     forwardSelected,
     takeSelected,
   } = useMessageSelection()
-  const saveMessages = useSaveMessages(url)
-  const canSave = useSavedUrl() !== url
+  const saveMessages = useSaveMessages(channelUrl)
+  const canSave = useSavedUrl() !== channelUrl
 
   return (
     <div className="grid shrink-0 grid-cols-1 *:col-start-1 *:row-start-1">

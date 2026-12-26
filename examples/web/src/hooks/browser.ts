@@ -1,18 +1,25 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 
-const COARSE_POINTER = "(pointer: coarse)"
-
-function onPointerChange(onChange: () => void) {
-  const mql = window.matchMedia(COARSE_POINTER)
-  mql.addEventListener("change", onChange)
-  return () => mql.removeEventListener("change", onChange)
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const media = window.matchMedia(query)
+      media.addEventListener("change", onChange)
+      return () => media.removeEventListener("change", onChange)
+    },
+    [query]
+  )
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches)
 }
 
 export function useIsTouch() {
-  return useSyncExternalStore(
-    onPointerChange,
-    () => window.matchMedia(COARSE_POINTER).matches
-  )
+  return useMediaQuery("(pointer: coarse)")
 }
 
 function onVisibilityChange(onChange: () => void) {
@@ -40,6 +47,28 @@ export function useSize<T extends HTMLElement>() {
   }, [])
 
   return { ref, ...size }
+}
+
+// MARK: useCopied
+
+const COPIED_MS = 2000
+
+/** Whether something was copied a moment ago, and what to call when it is */
+export function useCopied(): [boolean, () => void] {
+  const [copies, setCopies] = useState(0)
+  const [isCopied, setIsCopied] = useState(false)
+
+  useEffect(() => {
+    if (copies === 0) return
+    const timer = setTimeout(() => setIsCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copies])
+
+  const showCopied = () => {
+    setIsCopied(true)
+    setCopies(copies + 1)
+  }
+  return [isCopied, showCopied]
 }
 
 // MARK: useLongPress
@@ -95,4 +124,32 @@ export function useLongPress(onLongPress: () => void) {
     onTouchEnd,
     onContextMenu,
   }
+}
+
+// MARK: useTypeAnywhere
+
+/** A printable key pressed outside any field starts a message */
+export function useTypeAnywhere(
+  composerRef: React.RefObject<HTMLTextAreaElement | null>,
+  enabled: boolean
+) {
+  useEffect(() => {
+    if (!enabled) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const composer = composerRef.current
+      if (!composer || e.defaultPrevented || e.isComposing) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
+      // Space presses the focused button
+      if (e.key === " ") return
+      const target = e.target as HTMLElement
+      if (target.closest("input, textarea, select, [contenteditable]")) return
+      if (document.querySelector("[role=dialog], [role=menu]")) return
+      // The key's input goes to the field focused during keydown
+      composer.focus()
+      const end = composer.value.length
+      composer.setSelectionRange(end, end)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [composerRef, enabled])
 }

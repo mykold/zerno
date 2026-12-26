@@ -23,7 +23,7 @@ export interface DeletedNotesProps {
 
 export function DeletedNotes({ channel, notes, canWrite }: DeletedNotesProps) {
   const { open } = useNotesView()
-  const urls = removedNotes(notes)
+  const noteUrls = removedNotes(notes)
 
   return (
     <>
@@ -43,12 +43,12 @@ export function DeletedNotes({ channel, notes, canWrite }: DeletedNotesProps) {
         Kept for 30 days, then each device erases its copy.
       </p>
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {urls.map((url) => (
+        {noteUrls.map((noteUrl) => (
           <DeletedNote
-            key={url}
+            key={noteUrl}
             channel={channel}
-            url={url}
-            removed={notes[url].removed!}
+            noteUrl={noteUrl}
+            removed={notes[noteUrl].removed!}
             canWrite={canWrite}
           />
         ))}
@@ -59,19 +59,24 @@ export function DeletedNotes({ channel, notes, canWrite }: DeletedNotesProps) {
 
 interface DeletedNoteProps {
   channel: DocHandle<ZernoChannel>
-  url: AutomergeUrl
+  noteUrl: AutomergeUrl
   removed: number
   canWrite: boolean
 }
 
-function DeletedNote({ channel, url, removed, canWrite }: DeletedNoteProps) {
+function DeletedNote({
+  channel,
+  noteUrl,
+  removed,
+  canWrite,
+}: DeletedNoteProps) {
   const { service } = useAppContext()
-  const [note] = useDocument<ZernoNote>(url, { suspense: false })
+  const [note] = useDocument<ZernoNote>(noteUrl, { suspense: false })
   const title = note ? note.title || "Untitled" : "Loading"
 
   const bringBack = async () => {
     try {
-      await service.notes.bringBack({ channel, note: url })
+      await service.notes.bringBack({ channel, noteUrl })
     } catch (e) {
       toast.error("Could not bring it back", {
         description: (e as Error).message,

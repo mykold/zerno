@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { CheckIcon, ChevronDownIcon, CopyIcon } from "lucide-react"
 
 import {
@@ -15,6 +14,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { useCopied } from "@/hooks/browser"
 import { BuildVersion } from "@/components/build-version"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
 
@@ -22,8 +22,10 @@ export interface ErrorScreenProps {
   icon: React.ReactNode
   title: string
   description: React.ReactNode
+  /** Between the words and the actions */
+  children?: React.ReactNode
   /** The way out, the first one is the main action */
-  actions: React.ReactNode
+  actions?: React.ReactNode
   /** Shown under Details, for a bug report */
   error?: unknown
   /** Offers deleting all data as the last resort */
@@ -35,6 +37,7 @@ export function ErrorScreen({
   icon,
   title,
   description,
+  children,
   actions,
   error,
   canDeleteData = false,
@@ -49,9 +52,12 @@ export function ErrorScreen({
           <EmptyTitle className="text-lg">{title}</EmptyTitle>
           <EmptyDescription className="text-sm">{description}</EmptyDescription>
         </EmptyHeader>
-        <EmptyContent className="flex-row justify-center gap-2">
-          {actions}
-        </EmptyContent>
+        {children}
+        {actions && (
+          <EmptyContent className="flex-row justify-center gap-2">
+            {actions}
+          </EmptyContent>
+        )}
         {(error !== undefined || canDeleteData) && (
           <ErrorDetails error={error} canDeleteData={canDeleteData} />
         )}
@@ -67,7 +73,7 @@ function ErrorDetails({
   error: unknown
   canDeleteData: boolean
 }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, showCopied] = useCopied()
 
   let message = String(error)
   let stack = ""
@@ -86,7 +92,7 @@ function ErrorDetails({
 
   const copy = async () => {
     await navigator.clipboard.writeText(report)
-    setCopied(true)
+    showCopied()
   }
 
   return (

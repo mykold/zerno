@@ -131,7 +131,7 @@ export class DatabaseService {
     if (profiles.length > 0) {
       groups.push(toGroup("profiles", "Profiles", profiles))
     }
-    for (const url of workspace.fullDoc().channels) {
+    for (const url of workspace.fullDoc().channelUrls) {
       const group = await this.readChannel(url, documents)
       if (group) groups.push(group)
     }
@@ -189,10 +189,10 @@ export class DatabaseService {
     workspace: DocHandle<ZernoWorkspace>,
     documents: Map<string, StoredSize>
   ): Promise<DatabaseEntry[]> {
-    const { account, profile, channels } = workspace.fullDoc()
+    const { account, profileUrl, channelUrls } = workspace.fullDoc()
     const owners = new Map<AutomergeUrl, string /* Account id */>()
-    if (profile) owners.set(profile, account)
-    for (const url of channels) {
+    owners.set(profileUrl, account)
+    for (const url of channelUrls) {
       if (!documents.has(storedId(url))) continue
       const channel = await this.findChannel(url)
       if (!channel) continue
@@ -236,7 +236,7 @@ export class DatabaseService {
     ]
     if (!channel) return toGroup(url, "Channel without access", entries)
 
-    for (const url of channel.parts) {
+    for (const url of channel.partUrls) {
       const size = this.take(url, documents)
       if (!size) continue
       const part = await this.find(url)
@@ -259,70 +259,77 @@ export class DatabaseService {
       })
     }
 
-    const filesOf = new Map<AutomergeUrl /* ZernoFileList */, ZernoFile[]>()
-    for (const list of Object.values(channel.files)) {
-      filesOf.set(list, [])
+    const files: ZernoFile[] = []
+    for (const newestUrl of Object.values(channel.messages)) {
+      const pages = await this.readMessages(newestUrl, documents)
+      entries.push(...pages.entries)
+      files.push(...pages.files)
     }
+    const fileListUrls = Object.values(channel.files)
+    entries.push(...this.readFiles(files, fileListUrls, documents))
+    return toGroup(url, `#${channel.doc.name}`, entries)
+  }
 
-    for (const newest of Object.values(channel.messages)) {
-      let next: AutomergeUrl | undefined = newest
-      while (next) {
-        const listUrl: AutomergeUrl = next
-        const size = this.take(listUrl, documents)
-        if (!size) break
-        const list = await this.find<ZernoMessageList>(listUrl)
-        if (!list) {
-          entries.push({
-            ...size,
-            used: 0,
-            id: listUrl,
-            kind: "unknown",
-            url: listUrl,
-          })
-          break
-        }
-        entries.push({
-          ...size,
-          used: contentSize(list),
-          id: listUrl,
-          kind: "messages",
-          url: listUrl,
-          author: list.author,
-          count: list.messages.length,
-        })
-        for (const message of list.messages) {
-          for (const file of message.files ?? []) {
-            const files = filesOf.get(file.list) ?? []
-            files.push(file)
-            filesOf.set(file.list, files)
-          }
-        }
-        next = list.previous
+  /** The pages of one device, the newest first, and the files in them */
+  private async readMessages(
+    newestUrl: AutomergeUrl,
+    documents: Map<string, StoredSize>
+  ): Promise<{ entries: DatabaseEntry[]; files: ZernoFile[] }> {
+    const entries: DatabaseEntry[] = []
+    const files: ZernoFile[] = []
+    let url: AutomergeUrl | undefined = newestUrl
+    while (url) {
+      const size = this.take(url, documents)
+      if (!size) break
+      const list: ZernoMessageList | undefined = await this.find(url)
+      if (!list) {
+        entries.push({ ...size, used: 0, id: url, kind: "unknown", url })
+        break
       }
+      entries.push({
+        ...size,
+        used: contentSize(list),
+        id: url,
+        kind: "messages",
+        url,
+        author: list.author,
+        count: list.messages.length,
+      })
+      for (const message of list.messages) files.push(...(message.files ?? []))
+      url = list.previous
+    }
+    return { entries, files }
+  }
+
+  private readFiles(
+    files: ZernoFile[],
+    listUrls: AutomergeUrl[],
+    documents: Map<string, StoredSize>
+  ): DatabaseEntry[] {
+    const filesOf = new Map<AutomergeUrl /* ZernoFileList */, ZernoFile[]>()
+    for (const listUrl of listUrls) filesOf.set(listUrl, [])
+    for (const file of files) {
+      const inList = filesOf.get(file.list) ?? []
+      inList.push(file)
+      filesOf.set(file.list, inList)
     }
 
-    for (const [listUrl, files] of filesOf) {
-      const size = this.take(listUrl, documents)
+    const entries: DatabaseEntry[] = []
+    for (const [url, files] of filesOf) {
+      const size = this.take(url, documents)
       if (!size) continue
       let used = 0
       for (const file of files) used += file.size
-      entries.push({
-        ...size,
-        used,
-        id: listUrl,
-        kind: "files",
-        url: listUrl,
-        files,
-      })
+      entries.push({ ...size, used, id: url, kind: "files", url, files })
     }
-    return toGroup(url, `#${channel.doc.name}`, entries)
+    return entries
   }
 
   private async findChannel(url: AutomergeUrl): Promise<
     | (ChannelContent & {
         doc: ZernoChannel
         /** The documents that say what is in it */
-        parts: AutomergeUrl[]
+        partUrls: AutomergeUrl[]
       })
     | undefined
   > {
@@ -333,16 +340,16 @@ export class DatabaseService {
     for (const { url } of indexes) {
       found.set(url, await this.find<ZernoIndex>(url))
     }
-    const parts = [...found.keys()]
-    if (doc.shared) parts.push(doc.shared)
-    if (doc.previous) parts.push(doc.previous)
+    const partUrls = [...found.keys()]
+    if (doc.shared) partUrls.push(doc.shared)
+    if (doc.previous) partUrls.push(doc.previous)
     const content = contentOf({
       channel: doc,
       shared: doc.shared && (await this.find<ZernoShared>(doc.shared)),
       indexes,
       find: (url) => found.get(url),
     })
-    return { ...content, doc, parts }
+    return { ...content, doc, partUrls }
   }
 
   /** Takes the document out of `documents`, so what is left has no place */
@@ -364,7 +371,7 @@ export class DatabaseService {
       const handle = await this.zerno.documents.find<T>(url, {
         signal: AbortSignal.timeout(OPEN_TIMEOUT),
       })
-      return handle.fullDoc() as Automerge.Doc<T>
+      return handle.fullDoc()
     } catch {
       return undefined
     }

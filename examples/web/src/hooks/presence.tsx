@@ -17,9 +17,10 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import type { Member } from "@/components/member-row"
 import { useDeviceOwners, useProfile, useProfiles } from "@/hooks/accounts"
 import { useRelayConnected, useRelayOffline } from "@/hooks/relay"
-import { DEFAULT_PRIVACY, type ZernoChannel } from "@/service"
+import type { ZernoChannel } from "@/service"
 
 const ONLINE_REPEAT_MS = 15_000
 // Three signals missed in a row
@@ -39,7 +40,7 @@ const OnlineContext = createContext(NOBODY)
  */
 export function OnlineProvider({ children }: { children: React.ReactNode }) {
   const { workspace, account } = useAppContext()
-  const isShown = useDocSelector(workspace, (d) => d.privacy?.online ?? false)
+  const isShown = useDocSelector(workspace, (d) => d.privacy.online)
   const isConnected = useRelayConnected()
   const owners = useDeviceOwners()
   // Someone who has just come online does not know yet who already is
@@ -87,18 +88,18 @@ function useBroadcast(): React.RefObject<() => void> {
   const zerno = useZerno()
   const { workspace, account, service } = useAppContext()
   const address = useProfiles().get(account)?.online
-  const isShown = useDocSelector(workspace, (d) => d.privacy?.online ?? false)
-  const isSeen = useDocSelector(workspace, (d) => d.privacy?.seen ?? false)
+  const isShown = useDocSelector(workspace, (d) => d.privacy.online)
+  const isSeen = useDocSelector(workspace, (d) => d.privacy.seen)
   const isConnected = useRelayConnected()
   const answer = useRef(() => {})
 
   useEffect(() => {
     if (!address || !isShown || !isConnected) return
-    const channel = zerno.signals.open(address)
+    const signal = zerno.signals.open(address)
     let timer: ReturnType<typeof setInterval> | undefined
     let answering: ReturnType<typeof setTimeout> | undefined
 
-    const send = (bytes: Uint8Array) => channel.send(bytes).catch(console.warn)
+    const send = (bytes: Uint8Array) => signal.send(bytes).catch(console.warn)
     const stop = () => {
       clearInterval(timer)
       clearTimeout(answering)
@@ -131,7 +132,7 @@ function useBroadcast(): React.RefObject<() => void> {
       document.removeEventListener("visibilitychange", update)
       removeEventListener("pagehide", stop)
       answer.current = () => {}
-      stop().finally(() => channel.close())
+      stop().finally(() => signal.close())
     }
   }, [zerno, address, isShown, isConnected])
 
@@ -198,7 +199,7 @@ function Listener({ account, address, onArrive, onLeave }: ListenerProps) {
 
   useEffect(() => {
     const heard = new Set<string>()
-    const channel = zerno.signals.open(address, ({ sender, bytes }) => {
+    const signal = zerno.signals.open(address, ({ sender, bytes }) => {
       // Anyone who knows the address can send to it
       if (ownersRef.current.get(sender) !== account) return
       heard.add(sender)
@@ -206,7 +207,7 @@ function Listener({ account, address, onArrive, onLeave }: ListenerProps) {
       else onLeave(sender)
     })
     return () => {
-      channel.close().catch(console.warn)
+      signal.close().catch(console.warn)
       for (const device of heard) onLeave(device)
     }
   }, [zerno, account, address, onArrive, onLeave])
@@ -243,55 +244,55 @@ const IDLE = Uint8Array.of(0)
  *
  * @example
  * const [draft, setDraft] = useState("")
- * const typers = useTyping(channelHandle, draft.trim())
+ * const typers = useTyping(channel, draft.trim())
  */
 export function useTyping(
-  handle: DocHandle<ZernoChannel>,
+  channel: DocHandle<ZernoChannel>,
   draft: string
 ): string[] {
   const zerno = useZerno()
   const { workspace } = useAppContext()
-  const address = useDocSelector(handle, (d) => d.typing)
-  const isShown = useDocSelector(
-    workspace,
-    (d) => (d.privacy ?? DEFAULT_PRIVACY).typing
-  )
+  const address = useDocSelector(channel, (d) => d.typing)
+  const isShown = useDocSelector(workspace, (d) => d.privacy.typing)
   const [isTyping, setIsTyping] = useState(false)
 
   // The draft a channel opens with was typed earlier
-  const lastRef = useRef(draft)
-  useEffect(() => {
-    if (lastRef.current === draft) return
-    lastRef.current = draft
+  const [lastDraft, setLastDraft] = useState(draft)
+  if (draft !== lastDraft) {
+    setLastDraft(draft)
     setIsTyping(draft !== "")
+  }
+
+  useEffect(() => {
+    if (!isTyping) return
     const idle = setTimeout(() => setIsTyping(false), TYPING_IDLE_MS)
     return () => clearTimeout(idle)
-  }, [draft])
+  }, [draft, isTyping])
 
   useEffect(() => {
     if (!isTyping || !isShown) return
     if (!isSignalAddress(address)) return
-    const channel = zerno.signals.open(address)
-    const send = (bytes: Uint8Array) => channel.send(bytes).catch(console.warn)
+    const signal = zerno.signals.open(address)
+    const send = (bytes: Uint8Array) => signal.send(bytes).catch(console.warn)
     send(TYPING)
     setOwnTyping(true)
     const repeat = setInterval(() => send(TYPING), TYPING_REPEAT_MS)
     return () => {
       clearInterval(repeat)
       setOwnTyping(false)
-      send(IDLE).finally(() => channel.close())
+      send(IDLE).finally(() => signal.close())
     }
   }, [zerno, address, isTyping, isShown])
 
-  return useTypers(handle)
+  return useTypers(channel)
 }
 
 /** Who is typing in the channel now */
-export function useTypers(handle: DocHandle<ZernoChannel> | undefined) {
+export function useTypers(channel: DocHandle<ZernoChannel> | undefined) {
   const zerno = useZerno()
   const { account } = useAppContext()
   const owners = useDeviceOwners()
-  const address = useDocSelector(handle, (d) => d.typing)
+  const address = useDocSelector(channel, (d) => d.typing)
   const [devices, setDevices] = useState<string[]>([])
 
   useEffect(() => {
@@ -299,13 +300,13 @@ export function useTypers(handle: DocHandle<ZernoChannel> | undefined) {
     const typing = new SignalPeers<true>(TYPING_GONE_MS, (peers) =>
       setDevices([...peers.keys()])
     )
-    const channel = zerno.signals.open(address, ({ sender, bytes }) => {
+    const signal = zerno.signals.open(address, ({ sender, bytes }) => {
       if (bytes[0] === TYPING[0]) typing.hear(sender, true)
       else typing.leave(sender)
     })
 
     return () => {
-      channel.close().catch(console.warn)
+      signal.close().catch(console.warn)
       typing.clear()
     }
   }, [zerno, address])
@@ -352,7 +353,27 @@ export function useOwnStatus(): OwnStatus {
     return isOffline ? "offline" : "connecting"
   }
   if (isTypingNow) return "typing"
-  if (privacy?.online) return "online"
-  if (privacy?.seen && seen) return "seen"
+  if (privacy.online) return "online"
+  if (privacy.seen && seen) return "seen"
   return "hidden"
+}
+
+// MARK: useSortedMembers
+
+/** You first, then the owner, then who is online, then by power */
+export function useSortedMembers(members: Member[], owner: string): Member[] {
+  const { account } = useAppContext()
+  const online = useOnline()
+  return useMemo(
+    () =>
+      [...members].sort(
+        (a, b) =>
+          Number(b.id === account) - Number(a.id === account) ||
+          Number(b.id === owner) - Number(a.id === owner) ||
+          Number(online.has(b.id)) - Number(online.has(a.id)) ||
+          b.power.level - a.power.level ||
+          a.id.localeCompare(b.id)
+      ),
+    [members, owner, account, online]
+  )
 }

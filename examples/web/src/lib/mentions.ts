@@ -1,7 +1,7 @@
 import { sharedNote } from "@/lib/channel-link"
 import type { ZernoMessage } from "@/service"
 
-// Messages store mentions as `@<identifier>`, names are only yours
+// Messages store mentions as `@<account id>`, names are only yours
 export const MENTION_PATTERN = /@([0-9a-f]{64})\b/g
 
 export const MENTION_HREF = "#mention-"

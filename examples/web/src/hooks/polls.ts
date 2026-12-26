@@ -9,14 +9,14 @@ export type Votes = Map<string /* Account id */, ZernoVote>
 /** Votes from every loaded page, by message id */
 export function useVotes(
   messageLists: DocMap<ZernoMessageList>,
-  heads: Record<
-    string /* Device Identifier */,
+  newestUrls: Record<
+    string /* Device id */,
     AutomergeUrl /* ZernoMessageList */
   >
 ): Map<string, Votes> {
   return useMemo(() => {
     const votes = new Map<string, Votes>()
-    for (const list of pagesWithReactions(messageLists, heads)) {
+    for (const list of pagesWithReactions(messageLists, newestUrls)) {
       for (const [id, vote] of Object.entries(list.votes ?? {})) {
         const forMessage: Votes = votes.get(id) ?? new Map()
         votes.set(id, forMessage)
@@ -27,5 +27,5 @@ export function useVotes(
       }
     }
     return votes
-  }, [messageLists, heads])
+  }, [messageLists, newestUrls])
 }

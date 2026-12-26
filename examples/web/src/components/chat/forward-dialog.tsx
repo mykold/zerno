@@ -11,23 +11,22 @@ import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { useIsTouch } from "@/hooks/browser"
 import { useCanWrite, useChannelUrls } from "@/hooks/channels"
+import { useMessageSelection } from "@/hooks/message-selection"
 import { useForwardMessages } from "@/hooks/messages"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { ZernoChannel, ZernoMessage } from "@/service"
 import { cn } from "cn"
 
-export interface ForwardDialogProps {
-  from: AutomergeUrl
-  messages: ZernoMessage[]
-  onClose: () => void
-}
-
 /** Open while there is something to forward */
-export function ForwardDialog({ from, messages, onClose }: ForwardDialogProps) {
+export function ForwardDialog({ fromUrl }: { fromUrl: AutomergeUrl }) {
+  const { forwarding: messages, forward } = useMessageSelection()
   const isMobile = useIsMobile()
   const isOpen = messages.length > 0
+  const onClose = () => forward([])
   const onOpenChange = (open: boolean) => !open && onClose()
-  const form = <ForwardForm from={from} messages={messages} onSent={onClose} />
+  const form = (
+    <ForwardForm fromUrl={fromUrl} messages={messages} onSent={onClose} />
+  )
 
   if (isMobile) {
     return (
@@ -57,28 +56,34 @@ export function ForwardDialog({ from, messages, onClose }: ForwardDialogProps) {
 // MARK: ForwardForm
 
 interface ForwardFormProps {
-  from: AutomergeUrl
+  fromUrl: AutomergeUrl
   messages: ZernoMessage[]
   onSent: () => void
 }
 
-function ForwardForm({ from, messages, onSent }: ForwardFormProps) {
-  const channels = useChannelUrls()
+function ForwardForm({ fromUrl, messages, onSent }: ForwardFormProps) {
+  const channelUrls = useChannelUrls()
   const forwardMessages = useForwardMessages()
   const isTouch = useIsTouch()
   const [query, setQuery] = useState("")
   const [comment, setComment] = useState("")
-  const [picked, setPicked] = useState<AutomergeUrl[]>([])
+  const [pickedUrls, setPickedUrls] = useState<AutomergeUrl[]>([])
 
-  const toggle = (url: AutomergeUrl) => {
-    if (picked.includes(url)) setPicked(picked.filter((other) => other !== url))
-    else setPicked([...picked, url])
+  const toggle = (channelUrl: AutomergeUrl) => {
+    const otherUrls = pickedUrls.filter((url) => url !== channelUrl)
+    const isPicked = otherUrls.length < pickedUrls.length
+    setPickedUrls(isPicked ? otherUrls : [...pickedUrls, channelUrl])
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (picked.length === 0) return
-    forwardMessages({ messages, from, to: picked, comment: comment.trim() })
+    if (pickedUrls.length === 0) return
+    forwardMessages({
+      messages,
+      fromUrl,
+      toUrls: pickedUrls,
+      comment: comment.trim(),
+    })
     onSent()
   }
 
@@ -94,13 +99,13 @@ function ForwardForm({ from, messages, onSent }: ForwardFormProps) {
       />
       <ScrollArea className="-mx-2 h-[min(20rem,45dvh)]">
         <div role="group" aria-label="Channels" className="grid px-2">
-          {channels.map((url) => (
+          {channelUrls.map((channelUrl) => (
             <ChannelOption
-              key={url}
-              url={url}
+              key={channelUrl}
+              channelUrl={channelUrl}
               query={query.trim().toLowerCase()}
-              isPicked={picked.includes(url)}
-              onToggle={() => toggle(url)}
+              isPicked={pickedUrls.includes(channelUrl)}
+              onToggle={() => toggle(channelUrl)}
             />
           ))}
         </div>
@@ -113,8 +118,8 @@ function ForwardForm({ from, messages, onSent }: ForwardFormProps) {
           aria-label="Comment"
           autoComplete="off"
         />
-        <Button type="submit" disabled={picked.length === 0}>
-          {picked.length > 1 ? `Send to ${picked.length}` : "Send"}
+        <Button type="submit" disabled={pickedUrls.length === 0}>
+          {pickedUrls.length > 1 ? `Send to ${pickedUrls.length}` : "Send"}
         </Button>
       </div>
     </form>
@@ -124,15 +129,20 @@ function ForwardForm({ from, messages, onSent }: ForwardFormProps) {
 // MARK: ChannelOption
 
 interface ChannelOptionProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   query: string
   isPicked: boolean
   onToggle: () => void
 }
 
-function ChannelOption({ url, query, isPicked, onToggle }: ChannelOptionProps) {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
-  const canWrite = useCanWrite(url)
+function ChannelOption({
+  channelUrl,
+  query,
+  isPicked,
+  onToggle,
+}: ChannelOptionProps) {
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
+  const canWrite = useCanWrite(channelUrl)
   if (!channel || !canWrite) return null
   if (!channel.name.toLowerCase().includes(query)) return null
 

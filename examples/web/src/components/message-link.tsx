@@ -57,21 +57,21 @@ interface LinkLabelProps {
 function LinkLabel({ link, children }: LinkLabelProps) {
   const { workspace } = useAppContext()
   const isMine = useDocSelector(workspace, (d) =>
-    d.channels.includes(link.channel)
+    d.channelUrls.includes(link.channelUrl)
   )
   if (!isMine) return children
   return <ChannelLabel link={link}>{children}</ChannelLabel>
 }
 
 function ChannelLabel({ link, children }: LinkLabelProps) {
-  const [channel] = useDocument<ZernoChannel>(link.channel, {
+  const [channel] = useDocument<ZernoChannel>(link.channelUrl, {
     suspense: false,
   })
   if (!channel) return children
   return (
     <>
-      {link.message && "Message in "}
-      {link.note && "Note in "}#<EmojiText text={channel.name} />
+      {link.messageId && "Message in "}
+      {link.noteUrl && "Note in "}#<EmojiText text={channel.name} />
     </>
   )
 }

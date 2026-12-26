@@ -143,15 +143,15 @@ export class BoardService {
 
   /** Adds the card at the end of the column and returns its id */
   async addCard(
-    args: BoardChange & { column: string; title: string }
+    args: BoardChange & { columnId: string; title: string }
   ): Promise<string> {
-    const { column, title, author } = args
-    const cards = this.cardsIn(args.board, column)
+    const { columnId, title, author } = args
+    const cards = this.cardsIn(args.board, columnId)
     const id = crypto.randomUUID()
     await this.change(args, (d) => {
       const last = cards.at(-1)?.place.order ?? null
       const order = generateKeyBetween(last, null)
-      const place = { column, order }
+      const place = { column: columnId, order }
       d.cards[id] = { title, text: "", place, author, created: Date.now() }
     })
     return id
@@ -159,56 +159,59 @@ export class BoardService {
 
   /** Moves the card to the place `index` of the column */
   async moveCard(
-    args: BoardChange & { card: string; column: string; index: number }
+    args: BoardChange & { cardId: string; columnId: string; index: number }
   ): Promise<void> {
-    const { card, column } = args
-    const cards = this.cardsIn(args.board, column)
+    const { cardId, columnId } = args
+    const cards = this.cardsIn(args.board, columnId)
     const ids: string[] = []
     const keys: string[] = []
     for (const { id, place } of cards) {
-      if (id === card) continue
+      if (id === cardId) continue
       ids.push(id)
       keys.push(place.order)
     }
 
     const index = Math.min(args.index, keys.length)
-    if (cards[index]?.id === card) return
+    if (cards[index]?.id === cardId) return
     const from = keys[index - 1] ?? null
     const to = keys[index] ?? null
     await this.change(args, (d) => {
-      if (!d.cards[card]) return
+      if (!d.cards[cardId]) return
       if (!from || !to || from < to) {
-        d.cards[card].place = { column, order: generateKeyBetween(from, to) }
+        const order = generateKeyBetween(from, to)
+        d.cards[cardId].place = { column: columnId, order }
         return
       }
       // Both neighbours have the same key
-      const all = ids.toSpliced(index, 0, card)
+      const all = ids.toSpliced(index, 0, cardId)
       const fresh = generateNKeysBetween(null, null, all.length)
       for (const [i, id] of all.entries()) {
-        if (d.cards[id]) d.cards[id].place = { column, order: fresh[i] }
+        if (d.cards[id]) {
+          d.cards[id].place = { column: columnId, order: fresh[i] }
+        }
       }
     })
   }
 
-  private cardsIn(board: DocHandle<ZernoBoard>, column: string): BoardCard[] {
+  private cardsIn(board: DocHandle<ZernoBoard>, columnId: string): BoardCard[] {
     const columns = boardColumns(board.fullDoc())
-    return columns.find(({ id }) => id === column)?.cards ?? []
+    return columns.find(({ id }) => id === columnId)?.cards ?? []
   }
 
   /** Who does it, nobody without `who` */
   async assign(
-    args: BoardChange & { card: string; who: string | undefined }
+    args: BoardChange & { cardId: string; who: string | undefined }
   ): Promise<void> {
     await this.change(args, (d) => {
-      const card = d.cards[args.card]
+      const card = d.cards[args.cardId]
       if (!card) return
       if (args.who) card.who = args.who
       else delete card.who
     })
   }
 
-  async removeCard(args: BoardChange & { card: string }): Promise<void> {
-    await this.change(args, (d) => delete d.cards[args.card])
+  async removeCard(args: BoardChange & { cardId: string }): Promise<void> {
+    await this.change(args, (d) => delete d.cards[args.cardId])
   }
 
   /** Puts back a card that was removed */
@@ -230,14 +233,14 @@ export class BoardService {
 
   /** Swaps the column with the next one, or the one before it */
   async moveColumn(
-    args: BoardChange & { column: string; by: 1 | -1 }
+    args: BoardChange & { columnId: string; by: 1 | -1 }
   ): Promise<void> {
     const ids = boardColumns(args.board.fullDoc()).map(({ id }) => id)
-    const index = ids.indexOf(args.column)
+    const index = ids.indexOf(args.columnId)
     const other = ids[index + args.by]
     if (!other) return
     ids[index] = other
-    ids[index + args.by] = args.column
+    ids[index + args.by] = args.columnId
     const keys = generateNKeysBetween(null, null, ids.length)
     await this.change(args, (d) => {
       for (const [i, id] of ids.entries()) {
@@ -247,12 +250,12 @@ export class BoardService {
   }
 
   /** Only an empty one, so no card is lost */
-  async removeColumn(args: BoardChange & { column: string }): Promise<void> {
-    if (this.cardsIn(args.board, args.column).length > 0) {
+  async removeColumn(args: BoardChange & { columnId: string }): Promise<void> {
+    if (this.cardsIn(args.board, args.columnId).length > 0) {
       throw new Error("Move its cards to another column first")
     }
     await this.change(args, (d) => {
-      if (Object.keys(d.columns).length > 1) delete d.columns[args.column]
+      if (Object.keys(d.columns).length > 1) delete d.columns[args.columnId]
     })
   }
 }

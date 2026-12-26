@@ -36,8 +36,9 @@ export async function repairAccounts(
     if (removals.size === 0) return false;
 
     const all = new Map<string, Uint8Array>();
-    for (const event of events)
+    for (const event of events) {
       all.set(toHex(event.toBytes()), event.toBytes());
+    }
     const { events: others } = await keyhive.allAgentEvents();
     for (const bytes of others.values()) all.set(toHex(bytes), bytes);
     for (const removal of removals.keys()) all.delete(removal);
@@ -103,8 +104,9 @@ async function reachableEvents(keyhive: Keyhive): Promise<Event[]> {
   const add = async (id: string) => {
     const principal = await keyhive.getPrincipal(toIdentifier(id));
     const found = await keyhive.membershipOpsForAgent(principal);
-    for (const event of found.values())
+    for (const event of found.values()) {
       events.set(toHex(event.toBytes()), event);
+    }
   };
 
   const device = idOf(keyhive.id);

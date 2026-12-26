@@ -102,22 +102,15 @@ export function formatSize(bytes: number): string {
 
 // MARK: shortId
 
-export function shortId(identifier: string, head = 8, tail = 6): string {
-  const graphemes = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-      identifier
-    ),
-  ].map(({ segment }) => segment)
-  if (graphemes.length <= head + tail) return identifier
-  return (
-    graphemes.slice(0, head).join("") + "..." + graphemes.slice(-tail).join("")
-  )
+export function shortId(id: string, head = 8, tail = 6): string {
+  if (id.length <= head + tail) return id
+  return `${id.slice(0, head)}...${id.slice(-tail)}`
 }
 
 // MARK: accountColor
 
-export function accountColor(identifier: string, dimColor = false): string {
-  const bytes = fromHex(identifier)
+export function accountColor(id: string, dimColor = false): string {
+  const bytes = fromHex(id)
 
   let hash = 2166136261
 

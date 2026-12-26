@@ -21,7 +21,7 @@ export function NoteCard({ link }: NoteCardProps) {
   const { workspace } = useAppContext()
   const href = channelLink(link)
   const isMine = useDocSelector(workspace, (d) =>
-    d.channels.includes(link.channel)
+    d.channelUrls.includes(link.channelUrl)
   )
   if (!isMine) return <MessageLink href={href}>{href}</MessageLink>
   return <OpenCard link={link} href={href} />
@@ -29,14 +29,16 @@ export function NoteCard({ link }: NoteCardProps) {
 
 // Always the same size, so the chat does not jump when the note comes
 function OpenCard({ link, href }: NoteCardProps & { href: string }) {
-  const [channel] = useDocument<ZernoChannel>(link.channel, { suspense: false })
+  const [channel] = useDocument<ZernoChannel>(link.channelUrl, {
+    suspense: false,
+  })
   const [shared] = useDocument<ZernoShared>(channel?.shared, {
     suspense: false,
   })
-  const info = shared?.notes[link.note]
+  const info = shared?.notes[link.noteUrl]
   const isGone = !!shared && (!info || !!info.removed)
   const [note] = useDocument<ZernoNote>(
-    info && !isGone ? link.note : undefined,
+    info && !isGone ? link.noteUrl : undefined,
     { suspense: false }
   )
   const { done, tasks, start } = noteSummary(note ?? { title: "", text: "" })

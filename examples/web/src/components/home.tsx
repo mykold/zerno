@@ -27,6 +27,7 @@ import {
   type RecentChannel,
 } from "@/hooks/messages"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { channelPath } from "@/lib/channel-link"
 import { messageText } from "@/service"
 import { formatTimestamp } from "@/utilities"
 import { cn } from "cn"
@@ -90,7 +91,7 @@ function RecentChannels() {
     <HomeFrame>
       <ul className="flex flex-col gap-0.5">
         {channels.slice(0, SHOWN_CHANNELS).map((recent) => (
-          <li key={recent.url}>
+          <li key={recent.channelUrl}>
             <RecentRow {...recent} />
           </li>
         ))}
@@ -99,13 +100,13 @@ function RecentChannels() {
   )
 }
 
-function RecentRow({ url, channel, message, isLoading }: RecentChannel) {
-  const unread = useUnread(url)
+function RecentRow({ channelUrl, channel, message, isLoading }: RecentChannel) {
+  const unread = useUnread(channelUrl)
   const hasUnread = unread.count > 0
 
   return (
     <Link
-      to={`/channels/${url}`}
+      to={channelPath({ channelUrl })}
       className="flex items-center gap-3 rounded-lg px-3 py-2.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -125,7 +126,11 @@ function RecentRow({ url, channel, message, isLoading }: RecentChannel) {
         </span>
         <span className="flex h-5 items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            <Preview url={url} message={message} isLoading={isLoading} />
+            <Preview
+              channelUrl={channelUrl}
+              message={message}
+              isLoading={isLoading}
+            />
           </span>
           {hasUnread && <UnreadBadge {...unread} />}
         </span>
@@ -145,10 +150,12 @@ function RecentTime({ timestamp }: { timestamp: number }) {
 
 type PreviewProps = Omit<RecentChannel, "channel">
 
-function Preview({ url, message, isLoading }: PreviewProps) {
+function Preview({ channelUrl, message, isLoading }: PreviewProps) {
   const { workspace, account } = useAppContext()
   const nameOf = useNames()
-  const draft = useDocSelector(workspace, (d) => d.drafts[url]?.content.trim())
+  const draft = useDocSelector(workspace, (d) =>
+    d.drafts[channelUrl]?.content.trim()
+  )
 
   if (draft) {
     return (

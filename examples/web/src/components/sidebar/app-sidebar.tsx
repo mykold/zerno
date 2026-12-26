@@ -1,6 +1,11 @@
 import { useEffect } from "react"
 import { useLocation, useNavigate } from "react-router"
-import { Link2Icon, SettingsIcon, SquarePenIcon } from "lucide-react"
+import {
+  BellOffIcon,
+  Link2Icon,
+  SettingsIcon,
+  SquarePenIcon,
+} from "lucide-react"
 
 import {
   SidebarTrigger,
@@ -23,7 +28,10 @@ import { AccountName } from "@/components/account-name"
 import { OwnStatus } from "@/components/own-status"
 import { useProfile } from "@/hooks/accounts"
 import { useChannelUrls, useSavedUrl } from "@/hooks/channels"
+import { useIsMuted } from "@/hooks/notifications"
 import { openSettings, useSelectedChannelUrl } from "@/hooks/navigation"
+import { channelPath } from "@/lib/channel-link"
+import { changeSettings } from "@/settings"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
 
@@ -32,6 +40,7 @@ import { CreateChannelPopover } from "./create-channel-popover"
 function AppSidebarFooter() {
   const { account } = useAppContext()
   const hasName = Boolean(useProfile(account)?.name)
+  const isMuted = useIsMuted()
 
   return (
     <SidebarFooter className="bg-sidebar-accent/50 p-2">
@@ -53,6 +62,18 @@ function AppSidebarFooter() {
             </div>
           </SidebarMenuButton>
         </SidebarMenuItem>
+        {isMuted && (
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Muted, click to unmute"
+              aria-label="Unmute notifications"
+              className="size-11 justify-center text-muted-foreground [&_svg]:size-5"
+              onClick={() => changeSettings({ isMuted: false })}
+            >
+              <BellOffIcon />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )}
         <SidebarMenuItem>
           <SidebarMenuButton
             tooltip="Settings"
@@ -74,19 +95,19 @@ function AppSidebarFooter() {
 function SavedItem() {
   const { service, workspace } = useAppContext()
   const navigate = useNavigate()
-  const url = useSavedUrl()
-  const isSelected = useSelectedChannelUrl() === url
-  if (!url) return null
+  const channelUrl = useSavedUrl()
+  const isSelected = useSelectedChannelUrl() === channelUrl
+  if (!channelUrl) return null
 
   return (
     <SidebarMenuItem className="group/item">
       <Channel
-        url={url}
+        channelUrl={channelUrl}
         isSaved
         isSelected={isSelected}
-        onChannelSelect={() => navigate(`/channels/${url}`)}
+        onChannelSelect={() => navigate(channelPath({ channelUrl }))}
         onChannelClose={() =>
-          service.channelList.close({ workspace, channelUrl: url })
+          service.channelList.close({ workspace, channelUrl })
         }
       />
     </SidebarMenuItem>
@@ -96,7 +117,7 @@ function SavedItem() {
 // MARK: AppSidebar
 
 export function AppSidebar() {
-  const channels = useChannelUrls()
+  const channelUrls = useChannelUrls()
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
@@ -153,7 +174,7 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroup>
           <nav aria-label="Channels" data-tour="channels">
-            <Channels urls={channels} />
+            <Channels channelUrls={channelUrls} />
           </nav>
         </ScrollArea>
       </SidebarContent>

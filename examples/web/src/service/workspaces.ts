@@ -33,7 +33,7 @@ export interface ZernoWorkspace
     ZernoInviteLinks,
     ZernoOwnProfile {
   account: string /* Account id */
-  devices: Record<string /* Device Identifier */, ZernoDevice>
+  devices: Record<string /* Device id */, ZernoDevice>
   contacts: Record<string /* Account id */, ZernoContact>
   recentEmoji: string[]
 }
@@ -53,6 +53,33 @@ export interface ZernoContact {
   note?: string
 }
 
+// TODO(old-accounts)
+/** What an account from before version 4 calls the links in it */
+interface OldLinks {
+  channels?: AutomergeUrl[]
+  saved?: AutomergeUrl
+  profile?: AutomergeUrl
+}
+
+// TODO(old-accounts)
+function renameLinks(d: ZernoWorkspace & OldLinks): void {
+  d.channelUrls = [...d.channels!]
+  if (d.saved) d.savedUrl = d.saved
+  d.profileUrl = d.profile!
+  delete d.channels
+  delete d.saved
+  delete d.profile
+}
+
+// TODO(old-accounts)
+/** Fields that came one by one, so an older account can be without any of them */
+function addMissing(d: ZernoWorkspace): void {
+  d.order ??= {}
+  d.invites ??= {}
+  d.audience ??= {}
+  d.recentEmoji ??= []
+}
+
 export class WorkspaceService {
   private readonly zerno: Zerno
   private readonly profiles: ProfileService
@@ -62,18 +89,20 @@ export class WorkspaceService {
     this.zerno = zerno
     this.profiles = profiles
     this.documents = zerno.documents.versioned<ZernoWorkspace>({
-      version: 2,
+      version: 4,
       migrations: {
         2: { edit: (workspace) => this.addProfile(workspace) },
+        3: { edit: async () => addMissing },
+        4: { edit: async () => renameLinks },
       },
     })
   }
 
   // TODO(old-accounts): accounts from before 2026-12-16 have neither
   private async addProfile(workspace: DocHandle<ZernoWorkspace>) {
-    const { account, profile } = workspace.fullDoc()
+    const { account, profile }: ZernoWorkspace & OldLinks = workspace.fullDoc()
     const url = profile ?? (await this.profiles.create({ account })).url
-    return (d: ZernoWorkspace) => {
+    return (d: ZernoWorkspace & OldLinks) => {
       d.profile ??= url
       d.privacy ??= { ...DEFAULT_PRIVACY }
     }
@@ -91,10 +120,10 @@ export class WorkspaceService {
         delete d.contacts[args.id]
         return
       }
-      d.contacts[args.id] = {
-        ...(name && { name }),
-        ...(note && { note }),
-      }
+      const contact: ZernoContact = {}
+      if (name) contact.name = name
+      if (note) contact.note = note
+      d.contacts[args.id] = contact
     })
   }
 
@@ -111,14 +140,16 @@ export class WorkspaceService {
     })
     const workspace = await this.documents.create({
       account,
-      channels: [],
+      channelUrls: [],
       order: {},
       contacts: {},
       devices: {},
       lastRead: {},
       drafts: {},
       recentEmoji: [],
-      profile: profile.url,
+      invites: {},
+      audience: {},
+      profileUrl: profile.url,
       privacy: args.privacy,
     })
     await this.zerno.power.grant({
@@ -142,7 +173,7 @@ export class WorkspaceService {
         signal,
       })
       const doc = handle.fullDoc()
-      if (doc.account !== account || !doc.channels) return false
+      if (doc.account !== account || !doc.devices) return false
       // Anyone can share a document that looks like one
       return (await accounts.owner({ device, accounts: [account] })) === account
     }
@@ -265,10 +296,10 @@ export class WorkspaceService {
   }
 
   async find(
-    id: AutomergeUrl,
+    workspaceUrl: AutomergeUrl,
     timeout: number = 60_000 /* ms */
   ): Promise<DocHandle<ZernoWorkspace>> {
     const signal = AbortSignal.timeout(timeout)
-    return await this.documents.find(id, { signal })
+    return await this.documents.find(workspaceUrl, { signal })
   }
 }

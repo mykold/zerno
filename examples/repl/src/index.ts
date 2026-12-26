@@ -27,16 +27,16 @@ const RELAY_KEY =
 async function getDocument(
   zd: ZernoDocument,
 ): Promise<DocHandle<ZernoDocument>> {
-  let id: string;
+  let url: string;
   try {
-    id = await readFile(ZERNO_DOCUMENT_URL, "utf-8");
+    url = await readFile(ZERNO_DOCUMENT_URL, "utf-8");
   } catch (err) {
     const document = await zerno.documents.create<ZernoDocument>(zd);
     await mkdir(ZERNO_DIR, { recursive: true });
     await writeFile(ZERNO_DOCUMENT_URL, document.url, "utf-8");
     return document;
   }
-  return await zerno.documents.find<ZernoDocument>(id as AutomergeUrl);
+  return await zerno.documents.find<ZernoDocument>(url as AutomergeUrl);
 }
 
 initKeyhiveWasm();
@@ -155,7 +155,7 @@ interface ZernoDocument {
             const url = args[2];
             if (!isValidAutomergeUrl(url)) {
               console.log(colorize("ERROR: url is not a valid automerge url"));
-              return;
+              break;
             }
             try {
               console.log(colorize("INFO: opening document..."));
@@ -211,7 +211,7 @@ interface ZernoDocument {
 
             console.log(
               colorize(
-                `INFO: Power granted to user '${member}'`,
+                `INFO: Power granted to device '${member}'`,
               ),
             );
             break;

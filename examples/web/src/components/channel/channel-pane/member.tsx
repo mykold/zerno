@@ -20,36 +20,27 @@ import {
   AccountLink,
   AccountAvatarLink,
 } from "@/components/account-name"
-import { PowerBadge, type Member } from "@/components/member-row"
+import { PowerBadge } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
-import { useCanWrite, useChannelPower } from "@/hooks/channels"
+import { useCanManage } from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
 import { Detail, Details, PaneBody, PaneFooter } from "./layout"
 
-/** An admin manages everyone but the owner */
-export function useCanManage(url: ViewProps["url"]) {
-  const { account } = useAppContext()
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
-  const canWrite = useCanWrite(url)
-  const isAdmin = useChannelPower(url)?.atLeast(Power.admin()) ?? false
-
-  return (member: Member) => {
-    if (member.id === account || member.id === channel.owner) return false
-    return canWrite && isAdmin
-  }
-}
-
-// MARK: MemberView
-
-export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
+export function MemberView({
+  channelUrl,
+  id,
+  setView,
+}: ViewProps & { id: string }) {
   const { service } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const [doc] = useDocument<ZernoChannel>(url, { suspense: true })
-  const member = useGroupMembers(doc.group).find((m) => m.id === id)
-  const canManage = useCanManage(url)
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
+  const [{ group, name }] = useDocument<ZernoChannel>(channelUrl, {
+    suspense: true,
+  })
+  const member = useGroupMembers(group).find((m) => m.id === id)
+  const canManage = useCanManage(channelUrl)
   const [power, setPower] = useState<string | undefined>()
   const [saving, setSaving] = useState(false)
 
@@ -105,11 +96,11 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
           </Detail>
         </Details>
 
-        {canManage(member) && (
+        {canManage(id) && (
           <div className="grid gap-2">
             <Label>Change power</Label>
             <PowerSelect
-              url={url}
+              channelUrl={channelUrl}
               value={selected}
               onValueChange={setPower}
               forPerson
@@ -117,7 +108,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
           </div>
         )}
       </PaneBody>
-      {canManage(member) && (
+      {canManage(id) && (
         <PaneFooter>
           <Button onClick={save} disabled={selected === current || saving}>
             Save
@@ -132,7 +123,7 @@ export function MemberView({ url, id, setView }: ViewProps & { id: string }) {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>
-                  Remove <AccountName id={id} /> from #{doc.name}?
+                  Remove <AccountName id={id} /> from #{name}?
                 </DialogTitle>
                 <DialogDescription>
                   They stop getting new messages. What they already have stays

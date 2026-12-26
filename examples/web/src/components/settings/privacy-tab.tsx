@@ -4,11 +4,11 @@ import { useDocSelector } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { OwnStatus } from "@/components/own-status"
 import { PrivacySwitches } from "@/components/privacy-switches"
-import { DEFAULT_PRIVACY, type ZernoPrivacy } from "@/service"
+import type { ZernoPrivacy } from "@/service"
 
 export function PrivacyTab() {
   const { workspace, service } = useAppContext()
-  const privacy = useDocSelector(workspace, (d) => d.privacy) ?? DEFAULT_PRIVACY
+  const privacy = useDocSelector(workspace, (d) => d.privacy)
 
   const save = async (privacy: ZernoPrivacy) => {
     try {

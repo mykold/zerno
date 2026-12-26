@@ -52,7 +52,7 @@ export function useOpenedPaths() {
       if (data?.type === "open") openPath(data.path)
     }
     navigator.serviceWorker?.addEventListener("message", onMessage)
-    const stops = [onOpenFromOtherTab(openPath), desktop.onOpen(openPath)]
+    const stops = [onOpenFromOtherTab(openPath), desktop.on("open", openPath)]
     return () => {
       navigator.serviceWorker?.removeEventListener("message", onMessage)
       for (const stop of stops) stop()
@@ -68,19 +68,18 @@ export function useLinkedCode(): [string | undefined, () => void] {
   return [code, forgetLink]
 }
 
-export function useLinkedWorkspace(service: Service): AutomergeUrl | undefined {
-  const [url, setUrl] = useState<AutomergeUrl>()
-
+export function useLinkedWorkspace(
+  service: Service,
+  onLinked: (workspaceUrl: AutomergeUrl) => void
+) {
   useEffect(() => {
     const abort = new AbortController()
-    service.workspaces.findLinked(abort.signal).then(setUrl, (e: Error) => {
+    service.workspaces.findLinked(abort.signal).then(onLinked, (e: Error) => {
       if (abort.signal.aborted) return
       toast.error("Could not link this device", { description: e.message })
     })
     return () => abort.abort()
-  }, [service])
-
-  return url
+  }, [service, onLinked])
 }
 
 // MARK: Invite links
@@ -119,15 +118,15 @@ export function useSettleInvites() {
 
   useEffect(() => {
     const invites = []
-    for (const link of Object.values(links ?? {})) {
+    for (const link of Object.values(links)) {
       invites.push(openedInvite(new URL(link).hash)!)
     }
-    const channels = new Set(invites.map((invite) => invite.channel))
+    const channelUrls = new Set(invites.map((invite) => invite.channelUrl))
 
     queue.current = queue.current
       .then(async () => {
-        for (const url of channels) {
-          const channel = await service.channels.find(url)
+        for (const channelUrl of channelUrls) {
+          const channel = await service.channels.find(channelUrl)
           await service.channels.settleInvites({ workspace, channel })
         }
       })

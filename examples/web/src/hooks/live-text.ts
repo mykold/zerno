@@ -87,7 +87,7 @@ export function useLiveText<T>({
   onShare: (state: LiveState) => void
 }) {
   const [typing, setTyping] = useState<Typing<T>>(() => ({
-    doc: handle.fullDoc() as Automerge.Doc<T>,
+    doc: handle.fullDoc(),
   }))
   // What is true now, the state is what is shown
   const now = useRef(typing)
@@ -132,7 +132,7 @@ export function useLiveText<T>({
       },
       { message }
     )
-    const doc = handle.fullDoc() as Automerge.Doc<T>
+    const doc = handle.fullDoc()
     update({ doc, written: { ...edit, until: Automerge.getHeads(doc) } })
   }, [handle, field, message, update])
 
@@ -152,7 +152,7 @@ export function useLiveText<T>({
   useEffect(() => {
     const onChange = () => {
       if (now.current.composing) return
-      update({ doc: handle.fullDoc() as Automerge.Doc<T> })
+      update({ doc: handle.fullDoc() })
     }
     const onHide = () => {
       if (document.hidden) write()
@@ -225,7 +225,7 @@ export function useLiveText<T>({
             if (editor.current !== view || view.composing) return
             update({
               composing: undefined,
-              doc: handle.fullDoc() as Automerge.Doc<T>,
+              doc: handle.fullDoc(),
             })
             if (now.current.edit) writeLater()
           })

@@ -19,6 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import type { ZernoChannel } from "@/service"
+import { channelPath } from "@/lib/channel-link"
 import { changeSettings } from "@/settings"
 import { useUnread } from "@/hooks/messages"
 import { useTypers } from "@/hooks/presence"
@@ -36,7 +37,7 @@ import {
 } from "@/components/ui/tooltip"
 
 export interface ChannelProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   isSelected: boolean
   onChannelSelect: () => void
   onChannelClose: () => void
@@ -46,8 +47,8 @@ export interface ChannelProps {
 // A channel can come from the network, so it is never waited for: the row
 // shows its state until the channel is here, and keeps retrying meanwhile
 export function Channel(props: ChannelProps) {
-  const [channel] = useDocument<ZernoChannel>(props.url)
-  const state = useDocumentProgress(props.url)
+  const [channel] = useDocument<ZernoChannel>(props.channelUrl)
+  const state = useDocumentProgress(props.channelUrl)
 
   if (!channel) {
     return <PendingChannel {...props} isUnavailable={state === "unavailable"} />
@@ -111,7 +112,7 @@ interface LoadedChannelProps extends ChannelProps {
 }
 
 function LoadedChannel({
-  url,
+  channelUrl,
   channel,
   isSelected,
   isSaved,
@@ -120,13 +121,13 @@ function LoadedChannel({
   const { workspace } = useAppContext()
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
-  const unread = useUnread(url)
-  const typers = useTypers(useDocHandle<ZernoChannel>(url))
+  const unread = useUnread(channelUrl)
+  const typers = useTypers(useDocHandle<ZernoChannel>(channelUrl))
   const hasDraft = useDocSelector(workspace, (d) =>
-    Boolean(d.drafts[url]?.content.trim())
+    Boolean(d.drafts[channelUrl]?.content.trim())
   )
   const openDetails = () => {
-    navigate(`/channels/${url}?channel=channel`)
+    navigate(`${channelPath({ channelUrl })}?channel=channel`)
     changeSettings({ isChannelPaneOpen: true })
     setOpenMobile(false)
   }

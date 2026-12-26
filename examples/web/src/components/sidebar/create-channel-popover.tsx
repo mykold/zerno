@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useAppContext } from "@/app-context"
+import { channelPath } from "@/lib/channel-link"
 
 export interface CreateChannelPopoverProps {
   children: React.ReactNode
@@ -34,14 +35,14 @@ export function CreateChannelPopover({ children }: CreateChannelPopoverProps) {
     if (!name.trim()) return
 
     try {
-      const handle = await service.channels.create({
+      const channel = await service.channels.create({
         workspace,
         name: name.trim(),
       })
 
       setIsOpen(false)
       setName("")
-      navigate(`/channels/${handle.url}`)
+      navigate(channelPath({ channelUrl: channel.url }))
     } catch (e) {
       toast.error("Could not create channel", {
         description: (e as Error).message,

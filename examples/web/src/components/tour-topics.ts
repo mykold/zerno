@@ -47,7 +47,7 @@ export const BASICS: Topic = {
     {
       target: "open-channel",
       title: "Open a channel",
-      text: "Paste the URL of a channel you were given access to.",
+      text: "Paste the link of a channel that you were given access to.",
     },
     {
       target: "profile",

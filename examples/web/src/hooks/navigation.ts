@@ -1,16 +1,42 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useState, useSyncExternalStore } from "react"
 import {
   isValidAutomergeUrl,
   type AutomergeUrl,
 } from "@automerge/automerge-repo"
-import { useParams, useSearchParams } from "react-router"
+import { useNavigate, useParams, useSearchParams } from "react-router"
 
+import { channelPath } from "@/lib/channel-link"
 import type { ChannelContent } from "@/service"
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 
 export function useSelectedChannelUrl(): AutomergeUrl {
-  const { channel } = useParams()
-  return channel as AutomergeUrl
+  const { channelUrl } = useParams()
+  return channelUrl as AutomergeUrl
+}
+
+/** Goes to a message of the open channel, what is next to the chat stays */
+export function useOpenMessage() {
+  const channelUrl = useSelectedChannelUrl()
+  const navigate = useNavigate()
+  return useCallback(
+    (messageId: string) => {
+      const pathname = channelPath({ channelUrl, messageId })
+      navigate({ pathname, search: location.search })
+    },
+    [channelUrl, navigate]
+  )
+}
+
+/** The message that the address leads to, until the chat is there */
+export function useLinkedMessage(): [string | undefined, () => void] {
+  const channelUrl = useSelectedChannelUrl()
+  const { messageId } = useParams()
+  const navigate = useNavigate()
+  const forget = useCallback(() => {
+    const pathname = channelPath({ channelUrl })
+    navigate({ pathname, search: location.search }, { replace: true })
+  }, [channelUrl, navigate])
+  return [messageId, forget]
 }
 
 // MARK: Panes next to the chat
@@ -116,22 +142,20 @@ const WIDTH_REM = 48
 
 /** Whether the element that gets `ref` has room for a pane next to the chat */
 export function useHasRoom<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
-  const [hasRoom, setHasRoom] = useState(false)
-
-  useLayoutEffect(() => {
-    const el = ref.current!
-    const measure = () => {
-      const rem = parseFloat(
-        getComputedStyle(document.documentElement).fontSize
-      )
-      setHasRoom(el.clientWidth >= WIDTH_REM * rem)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
+  const [el, ref] = useState<T | null>(null)
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const observer = new ResizeObserver(onChange)
+      if (el) observer.observe(el)
+      return () => observer.disconnect()
+    },
+    [el]
+  )
+  const hasRoom = useSyncExternalStore(subscribe, () => {
+    if (!el) return false
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    return el.clientWidth >= WIDTH_REM * rem
+  })
 
   return { ref, hasRoom }
 }

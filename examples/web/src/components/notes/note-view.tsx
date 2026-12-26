@@ -35,7 +35,7 @@ const NoteEditor = lazy(() => import("@/components/notes/note-editor"))
 
 export interface NoteViewProps {
   channel: DocHandle<ZernoChannel>
-  url: AutomergeUrl
+  noteUrl: AutomergeUrl
   /** `undefined` for a note that is not in the channel */
   info: ZernoNoteInfo | undefined
   canWrite: boolean
@@ -45,7 +45,7 @@ export interface NoteViewProps {
 
 export function NoteView({
   channel,
-  url,
+  noteUrl,
   info,
   canWrite,
   people,
@@ -53,10 +53,68 @@ export function NoteView({
 }: NoteViewProps) {
   const { service } = useAppContext()
   const { open, close } = useNotesView()
-  const note = useDocHandle<ZernoNote>(url, { suspense: false })
-  const [doc] = useDocument<ZernoNote>(url, { suspense: false })
+  const note = useDocHandle<ZernoNote>(noteUrl, { suspense: false })
+  const [doc] = useDocument<ZernoNote>(noteUrl, { suspense: false })
   const [isHistory, setIsHistory] = useState(false)
   const what = info?.kind ?? "note"
+
+  const renderContent = () => {
+    if (!info || info.removed) {
+      return (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>This {what} was deleted</EmptyTitle>
+            <EmptyDescription>It is no longer in the channel.</EmptyDescription>
+          </EmptyHeader>
+          {canWrite && info && (
+            <Button
+              size="sm"
+              onClick={() => service.notes.bringBack({ channel, noteUrl })}
+            >
+              Bring back
+            </Button>
+          )}
+        </Empty>
+      )
+    }
+    if (!note || !doc) return <Loading />
+    if (isBoard(doc)) {
+      return (
+        <BoardView
+          key={noteUrl}
+          channel={channel}
+          board={note as DocHandle<ZernoBoard>}
+          doc={doc}
+          canWrite={canWrite}
+        />
+      )
+    }
+    if (isHistory) {
+      return (
+        <NoteHistory
+          note={note}
+          doc={doc}
+          canWrite={canWrite}
+          onRestore={() => setIsHistory(false)}
+        />
+      )
+    }
+    return (
+      <>
+        <Suspense fallback={<Loading />}>
+          <NoteEditor
+            key={noteUrl}
+            note={note}
+            doc={doc}
+            canWrite={canWrite}
+            people={people}
+            onShare={onShare}
+          />
+        </Suspense>
+        <Details info={info} note={doc} />
+      </>
+    )
+  }
 
   return (
     <>
@@ -87,7 +145,7 @@ export function NoteView({
             )}
             <NoteMenu
               channel={channel}
-              url={url}
+              noteUrl={noteUrl}
               info={info}
               note={doc}
               canWrite={canWrite}
@@ -103,53 +161,7 @@ export function NoteView({
           <XIcon />
         </Button>
       </header>
-      {!info || info.removed ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>This {what} was deleted</EmptyTitle>
-            <EmptyDescription>It is no longer in the channel.</EmptyDescription>
-          </EmptyHeader>
-          {canWrite && info?.removed && (
-            <Button
-              size="sm"
-              onClick={() => service.notes.bringBack({ channel, note: url })}
-            >
-              Bring back
-            </Button>
-          )}
-        </Empty>
-      ) : !note || !doc ? (
-        <Loading />
-      ) : isBoard(doc) ? (
-        <BoardView
-          key={url}
-          channel={channel}
-          board={note as DocHandle<ZernoNote> as DocHandle<ZernoBoard>}
-          doc={doc}
-          canWrite={canWrite}
-        />
-      ) : isHistory ? (
-        <NoteHistory
-          note={note}
-          doc={doc}
-          canWrite={canWrite}
-          onRestore={() => setIsHistory(false)}
-        />
-      ) : (
-        <>
-          <Suspense fallback={<Loading />}>
-            <NoteEditor
-              key={url}
-              note={note}
-              doc={doc}
-              canWrite={canWrite}
-              people={people}
-              onShare={onShare}
-            />
-          </Suspense>
-          <Details info={info} note={doc} />
-        </>
-      )}
+      {renderContent()}
     </>
   )
 }

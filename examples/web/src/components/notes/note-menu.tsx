@@ -32,7 +32,7 @@ import {
 
 export interface NoteMenuProps {
   channel: DocHandle<ZernoChannel>
-  url: AutomergeUrl
+  noteUrl: AutomergeUrl
   info: ZernoNoteInfo
   note: ZernoNote
   canWrite: boolean
@@ -41,7 +41,7 @@ export interface NoteMenuProps {
 
 export function NoteMenu({
   channel,
-  url,
+  noteUrl,
   info,
   note,
   canWrite,
@@ -67,7 +67,7 @@ export function NoteMenu({
       toast.success("Text copied")
     })
 
-  const link = channelLink({ channel: channel.url, note: url })
+  const link = channelLink({ channelUrl: channel.url, noteUrl })
 
   const copyLink = () =>
     run("copy the link", async () => {
@@ -83,26 +83,26 @@ export function NoteMenu({
 
   const duplicate = () =>
     run(`duplicate the ${what}`, async () => {
-      const copy = await notes.create({
+      const copyUrl = await notes.create({
         channel,
         author: account,
         note: { ...note, title: `${title} (copy)` },
       })
-      open(copy)
+      open(copyUrl)
     })
 
   const pin = () =>
     run(`pin the ${what}`, () =>
-      notes.pin({ channel, note: url, pinned: !info.pinned })
+      notes.pin({ channel, noteUrl, pinned: !info.pinned })
     )
 
   const remove = () =>
     run(`delete the ${what}`, async () => {
       if (view !== "list") open("list")
-      await notes.remove({ channel, note: url })
+      await notes.remove({ channel, noteUrl })
       const undo = () =>
         run(`bring the ${what} back`, () =>
-          notes.bringBack({ channel, note: url })
+          notes.bringBack({ channel, noteUrl })
         )
       toast(`Deleted "${title}"`, { action: { label: "Undo", onClick: undo } })
     })

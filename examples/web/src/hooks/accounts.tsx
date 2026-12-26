@@ -37,32 +37,32 @@ const DeviceOwnersContext = createContext<
 /** The profiles of everyone in your channels */
 export function ProfilesProvider({ children }: { children: React.ReactNode }) {
   const { workspace, account } = useAppContext()
-  const mine = useDocSelector(workspace, (d) => d.profile)
-  const channelUrls = useDocSelector(workspace, (d) => d.channels)
+  const ownUrl = useDocSelector(workspace, (d) => d.profileUrl)
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
   const contents = useChannelContents(channelUrls)
 
-  const urls = useMemo(() => {
-    const urls = new Map<string /* Account id */, AutomergeUrl>()
-    if (mine) urls.set(account, mine)
+  const profileUrls = useMemo(() => {
+    const profileUrls = new Map<string /* Account id */, AutomergeUrl>()
+    profileUrls.set(account, ownUrl)
     for (const { profiles } of contents.values()) {
       for (const [id, url] of Object.entries(profiles)) {
-        if (!urls.has(id)) urls.set(id, url)
+        if (!profileUrls.has(id)) profileUrls.set(id, url)
       }
     }
-    return urls
-  }, [mine, account, contents])
-  const [docs] = useDocuments<ZernoProfile>([...urls.values()], {
+    return profileUrls
+  }, [ownUrl, account, contents])
+  const [docs] = useDocuments<ZernoProfile>([...profileUrls.values()], {
     suspense: false,
   })
 
   const profiles = useMemo(() => {
     const profiles = new Map<string, ZernoProfile>()
-    for (const [id, url] of urls) {
+    for (const [id, url] of profileUrls) {
       const doc = docs.get(url)
       if (doc) profiles.set(id, readProfile(doc))
     }
     return profiles
-  }, [urls, docs])
+  }, [profileUrls, docs])
 
   return (
     <ProfilesContext.Provider value={profiles}>
@@ -135,7 +135,7 @@ export function useNames(): (id: string) => string {
   )
 }
 
-/** What you wrote down about this identifier */
+/** What you wrote down about this account */
 export function useContact(id: string): ZernoContact | undefined {
   const { workspace } = useAppContext()
   return useDocSelector(workspace, (d) => d.contacts[id])
@@ -148,13 +148,12 @@ export function useChannelAccounts(): string[] {
   const zerno = useZerno()
   const version = useKeyhiveVersion()
   const { workspace } = useAppContext()
-  const channelUrls = useDocSelector(workspace, (d) => d.channels)
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
   const [channels] = useDocuments<ZernoChannel>(channelUrls, {
     suspense: false,
   })
-  const [ids, setIds] = useState<string[]>([])
-
-  // A string, so a change in a channel does not collect everyone again
+  // Both are strings, so nothing starts again while the people are the same
+  const [ids, setIds] = useState("")
   const groups = useMemo(() => {
     const groups = new Set<string>()
     for (const channel of channels.values()) groups.add(channel.group)
@@ -171,7 +170,7 @@ export function useChannelAccounts(): string[] {
         }
         if (!isMounted) return
       }
-      setIds([...ids])
+      setIds([...ids].join(" "))
     }
     collect().catch(console.error)
     return () => {
@@ -179,7 +178,7 @@ export function useChannelAccounts(): string[] {
     }
   }, [zerno, groups, version])
 
-  return ids
+  return useMemo(() => ids.split(" ").filter(Boolean), [ids])
 }
 
 // MARK: useShareProfile
@@ -192,9 +191,9 @@ export function useChannelAccounts(): string[] {
 export function useShareProfile() {
   const { workspace, service } = useAppContext()
   const version = useKeyhiveVersion()
-  const profile = useDocSelector(workspace, (d) => d.profile)
-  const urls = useDocSelector(workspace, (d) => d.channels)
-  const handles = useDocHandles<ZernoChannel>(urls, { suspense: false })
+  const profileUrl = useDocSelector(workspace, (d) => d.profileUrl)
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
+  const handles = useDocHandles<ZernoChannel>(channelUrls, { suspense: false })
   const channels = useMemo(
     () => [...handles.values()].filter((handle) => handle !== undefined),
     [handles]
@@ -203,7 +202,6 @@ export function useShareProfile() {
   const queue = useRef(Promise.resolve())
 
   useEffect(() => {
-    if (!profile) return
     queue.current = queue.current
       .then(async () => {
         for (const channel of channels) {
@@ -216,7 +214,7 @@ export function useShareProfile() {
         })
       })
       .catch((e) => console.error("Could not share your profile", e))
-  }, [service, workspace, profile, channels, version])
+  }, [service, workspace, profileUrl, channels, version])
 }
 
 // MARK: useMarkDevice

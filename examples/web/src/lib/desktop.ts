@@ -24,6 +24,18 @@ export interface DesktopNotification {
   path?: string
 }
 
+/** What the app tells the page, see `tell` in `window.rs` */
+export interface DesktopEvents {
+  /** A click on a notification, with the path that it leads to */
+  open: string
+  /** "Settings" in the menu of the tray */
+  settings: null
+  /** "Mute notifications" in the menu of the tray */
+  muted: boolean
+  /** "Open at login" in the menu of the tray */
+  autostart: boolean
+}
+
 /** A key with its value, `undefined` where there is none */
 export type DesktopEntry = readonly [string, Uint8Array | undefined]
 
@@ -97,10 +109,17 @@ export const desktop = {
   async setOpensAtLogin(on: boolean): Promise<void> {
     await tauri!.core.invoke("set_autostart", { on })
   },
-  onOpen(open: (path: string) => void): () => void {
-    const listener = (e: Event) => open((e as CustomEvent<string>).detail)
-    window.addEventListener("zerno:open", listener)
-    return () => window.removeEventListener("zerno:open", listener)
+  /** Puts the check mark in the menu of the tray */
+  async showMuted(isMuted: boolean): Promise<void> {
+    await tauri!.core.invoke("show_muted", { isMuted })
+  },
+  on<Name extends keyof DesktopEvents>(
+    name: Name,
+    listener: (detail: DesktopEvents[Name]) => void
+  ): () => void {
+    const onEvent = (e: Event) => listener((e as CustomEvent).detail)
+    window.addEventListener(`zerno:${name}`, onEvent)
+    return () => window.removeEventListener(`zerno:${name}`, onEvent)
   },
 
   async list(prefix: string): Promise<string[]> {

@@ -223,6 +223,8 @@ export function useDragSelection(
       const id = messageAt(list, Math.max(top, Math.min(bottom, y)))
       if (!id || id === head) return
       head = id
+      // From whole messages on, the text that it began with is not selected
+      if (!isDragging) getSelection()?.removeAllRanges()
       isDragging = true
       selectRange(anchor, head)
     }

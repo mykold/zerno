@@ -48,6 +48,37 @@ function rowsOf(emoji: EmojiInfo[]): EmojiInfo[][] {
   return rows
 }
 
+function matches(emoji: EmojiInfo, words: string[]) {
+  return words.every(
+    (word) =>
+      emoji.name.includes(word) ||
+      emoji.codes.some((code) => code.includes(word))
+  )
+}
+
+/** The rows of all groups in one list, a group has `counts[i]` from `starts[i]` */
+function findEmoji(query: string, recent: EmojiInfo[]) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  let groups = EMOJI_GROUPS
+  if (words.length === 0) {
+    groups = [{ name: "Recent", emoji: recent }, ...EMOJI_GROUPS]
+  }
+
+  const names: string[] = []
+  const counts: number[] = []
+  const starts: number[] = []
+  const rows: EmojiInfo[][] = []
+  for (const { name, emoji } of groups) {
+    const found = rowsOf(emoji.filter((e) => matches(e, words)))
+    if (found.length === 0) continue
+    names.push(name)
+    counts.push(found.length)
+    starts.push(rows.length)
+    rows.push(...found)
+  }
+  return { names, counts, starts, rows }
+}
+
 export interface EmojiPickerProps {
   onPick: (emoji: string) => void
 }
@@ -65,33 +96,10 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
   const virtuoso = useRef<GroupedVirtuosoHandle>(null)
   const [activeGroup, setActiveGroup] = useState(0)
 
-  const { names, groupCounts, groupStarts, rows } = useMemo(() => {
-    const words = deferredQuery.toLowerCase().split(/\s+/).filter(Boolean)
-    const groups = [{ name: "Recent", emoji: recent }, ...EMOJI_GROUPS]
-      .filter((group) => words.length === 0 || group.name !== "Recent")
-      .map((group) => ({
-        name: group.name,
-        rows: rowsOf(
-          group.emoji.filter((e) =>
-            words.every(
-              (word) =>
-                e.name.includes(word) || e.codes.some((c) => c.includes(word))
-            )
-          )
-        ),
-      }))
-      .filter((group) => group.rows.length > 0)
-
-    let start = 0
-    return {
-      names: groups.map((group) => group.name),
-      groupCounts: groups.map((group) => group.rows.length),
-      groupStarts: groups.map(
-        (group) => (start += group.rows.length) - group.rows.length
-      ),
-      rows: groups.flatMap((group) => group.rows),
-    }
-  }, [deferredQuery, recent])
+  const { names, counts, starts, rows } = useMemo(
+    () => findEmoji(deferredQuery, recent),
+    [deferredQuery, recent]
+  )
 
   const pick = (emoji: string) => {
     rememberRecentEmoji(emoji)
@@ -153,10 +161,10 @@ export default function EmojiPicker({ onPick }: EmojiPickerProps) {
             ref={virtuoso}
             className="h-64"
             components={{ Scroller: VirtuosoScroller }}
-            groupCounts={groupCounts}
+            groupCounts={counts}
             rangeChanged={({ startIndex }) =>
               setActiveGroup(
-                groupStarts.findLastIndex((start) => start <= startIndex)
+                starts.findLastIndex((start) => start <= startIndex)
               )
             }
             groupContent={(index) => (

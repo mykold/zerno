@@ -1,28 +1,18 @@
 import { SmilePlusIcon } from "lucide-react"
 
+import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import { ContextMenuItem } from "@/components/ui/context-menu"
 import { Emoji } from "@/components/emoji"
-import { type Reaction, useRecentEmoji } from "@/hooks/reactions"
+import { type Reaction, useQuickReactions } from "@/hooks/reactions"
+import type { ZernoMessage } from "@/service"
 import { cn } from "cn"
+import { useChat } from "./chat-provider"
 import { EmojiPopover } from "./emoji-popover"
 
-const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
-
-/** Recent emoji first, topped up with common ones */
-// eslint-disable-next-line react-refresh/only-export-components
-export function useQuickReactions(): [string[], (emoji: string) => void] {
-  const [recentEmoji, rememberRecentEmoji] = useRecentEmoji()
-  const quick = [...new Set([...recentEmoji, ...QUICK_REACTIONS])]
-  return [quick.slice(0, QUICK_REACTIONS.length), rememberRecentEmoji]
-}
-
 /** The quick reactions as one row of a context menu */
-export function QuickReactionItems({
-  onReact,
-}: {
-  onReact: (emoji: string) => void
-}) {
+export function QuickReactionItems({ message }: { message: ZernoMessage }) {
+  const { react } = useChat()
   const [quick, remember] = useQuickReactions()
   return (
     <div className="flex gap-0.5">
@@ -33,7 +23,7 @@ export function QuickReactionItems({
           className="size-8 justify-center p-0"
           onSelect={() => {
             remember(emoji)
-            onReact(emoji)
+            react(message, emoji)
           }}
         >
           <Emoji emoji={emoji} className="text-[1.25rem]" />
@@ -43,13 +33,10 @@ export function QuickReactionItems({
   )
 }
 
-export function ReactionPicker({
-  onReact,
-}: {
-  onReact: (emoji: string) => void
-}) {
+export function ReactionPicker({ message }: { message: ZernoMessage }) {
+  const { react } = useChat()
   return (
-    <EmojiPopover onPick={onReact} closeOnPick>
+    <EmojiPopover onPick={(emoji) => react(message, emoji)} closeOnPick>
       <Button
         variant="ghost"
         size="icon-xs"
@@ -62,21 +49,20 @@ export function ReactionPicker({
   )
 }
 
-export function Reactions({
-  reactions,
-  myId,
-  canWrite,
-  onReact,
-}: {
+export interface ReactionsProps {
+  message: ZernoMessage
   reactions: Reaction[]
-  myId: string
-  canWrite: boolean
-  onReact: (emoji: string) => void
-}) {
+}
+
+export function Reactions({ message, reactions }: ReactionsProps) {
+  const { account } = useAppContext()
+  const { canWrite, react } = useChat()
+  if (reactions.length === 0) return null
+
   return (
     <div className="flex flex-wrap gap-1">
       {reactions.map(({ emoji, authors }) => {
-        const isMine = authors.includes(myId)
+        const isMine = authors.includes(account)
         return (
           <Button
             key={emoji}
@@ -85,7 +71,7 @@ export function Reactions({
             aria-pressed={isMine}
             aria-label={`${emoji} ${authors.length}`}
             disabled={!canWrite}
-            onClick={() => onReact(emoji)}
+            onClick={() => react(message, emoji)}
             className={cn(
               "rounded-full disabled:opacity-100",
               isMine &&

@@ -9,7 +9,7 @@ export const colors = {
 
 export function colorizeObject(
   obj: any,
-  pallete?: {
+  palette?: {
     key?: (str: string) => string;
     string?: (str: string) => string;
     number?: (str: string) => string;
@@ -18,11 +18,11 @@ export function colorizeObject(
   },
 ): string {
   const p = {
-    key: pallete?.key ?? colors.cyan,
-    string: pallete?.string ?? colors.green,
-    number: pallete?.number ?? colors.yellow,
-    boolean: pallete?.boolean ?? colors.magenta,
-    null: pallete?.null ?? colors.gray,
+    key: palette?.key ?? colors.cyan,
+    string: palette?.string ?? colors.green,
+    number: palette?.number ?? colors.yellow,
+    boolean: palette?.boolean ?? colors.magenta,
+    null: palette?.null ?? colors.gray,
   };
 
   return JSON.stringify(obj, null, 0).replace(

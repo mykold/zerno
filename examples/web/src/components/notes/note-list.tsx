@@ -61,7 +61,7 @@ const SORTS: Record<NotesSort, string> = {
 }
 
 interface Entry {
-  url: AutomergeUrl
+  noteUrl: AutomergeUrl
   info: ZernoNoteInfo
   note?: ZernoNote /* Until it has loaded */
   edited: { author?: string; time: number }
@@ -95,25 +95,25 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const [isCreating, setIsCreating] = useState(false)
   useMinutes()
 
-  const urls = useMemo(() => {
-    const urls = Object.keys(notes) as AutomergeUrl[]
-    return urls.filter((url) => !notes[url].removed)
+  const noteUrls = useMemo(() => {
+    const noteUrls = Object.keys(notes) as AutomergeUrl[]
+    return noteUrls.filter((noteUrl) => !notes[noteUrl].removed)
   }, [notes])
   const deletedCount = removedNotes(notes).length
-  const [docs] = useDocuments<ZernoNote>(urls, { suspense: false })
+  const [docs] = useDocuments<ZernoNote>(noteUrls, { suspense: false })
   const entries = useMemo(() => {
     const entries: Entry[] = []
-    for (const url of urls) {
-      const info = notes[url]
-      const note = docs.get(url)
+    for (const noteUrl of noteUrls) {
+      const info = notes[noteUrl]
+      const note = docs.get(noteUrl)
       const edited = (note && lastEdit(note)) ?? {
         author: info.author,
         time: info.created,
       }
-      entries.push({ url, info, note, edited })
+      entries.push({ noteUrl, info, note, edited })
     }
     return entries.sort((a, b) => compare(a, b, sort))
-  }, [urls, notes, docs, sort])
+  }, [noteUrls, notes, docs, sort])
 
   const wanted = query.trim().toLowerCase()
   const found = entries.filter(({ note }) => {
@@ -211,12 +211,14 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
           <ul className="px-2 pb-2">
             {found.map((entry) => (
               <NoteRow
-                key={entry.url}
+                key={entry.noteUrl}
                 channel={channel}
                 entry={entry}
                 sort={sort}
                 canWrite={canWrite}
-                people={people.filter((person) => person.note === entry.url)}
+                people={people.filter(
+                  (person) => person.noteUrl === entry.noteUrl
+                )}
               />
             ))}
           </ul>
@@ -290,7 +292,7 @@ function SortMenu({ sort }: { sort: NotesSort }) {
 
 function NoteRow({
   channel,
-  entry: { url, info, note, edited },
+  entry: { noteUrl, info, note, edited },
   sort,
   canWrite,
   people,
@@ -324,7 +326,7 @@ function NoteRow({
     <li className="group/note relative">
       <button
         type="button"
-        onClick={() => open(url)}
+        onClick={() => open(noteUrl)}
         className="w-full cursor-pointer rounded-lg py-2 pr-11 pl-2 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <span className="flex items-center gap-1.5">
@@ -365,7 +367,7 @@ function NoteRow({
       {note && (
         <NoteMenu
           channel={channel}
-          url={url}
+          noteUrl={noteUrl}
           info={info}
           note={note}
           canWrite={canWrite}

@@ -1,5 +1,4 @@
 import { useDeferredValue, useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
 import { SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -15,6 +14,7 @@ import { AccountName } from "@/components/account-name"
 import { AccountAvatar } from "@/components/account-avatar"
 import { ForwardedName } from "@/components/chat/forwarded-from"
 import { useMessagePages } from "@/hooks/messages"
+import { useOpenMessage } from "@/hooks/navigation"
 import { EmojiText } from "@/components/emoji"
 import { labelMentions } from "@/lib/mentions"
 import { useNames } from "@/hooks/accounts"
@@ -37,20 +37,20 @@ function hasKind({ content, files = [] }: ZernoMessage, kind: Kind): boolean {
   return files.some((file) => !isPhoto(file))
 }
 
-/** Finds messages in the channel, picking one jumps to it via `?message=` */
+/** Finds messages in the channel, picking one goes to it */
 export function ChannelSearch({ content }: { content: ChannelContent }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [kind, setKind] = useState<Kind>()
   const deferredQuery = useDeferredValue(query.trim().toLowerCase())
-  const [, setSearchParams] = useSearchParams()
+  const openMessage = useOpenMessage()
   const nameOf = useNames()
 
   const { messages, hasOlder, loadOlder } = useMessagePages(content)
 
   const results = useMemo(() => {
     if (!deferredQuery && !kind) return []
-    // ponytail: scans every message per keystroke, index if channels get big
+    // Scans every message per keystroke, index if channels get big
     const results = []
     for (let i = messages.length - 1; i >= 0; i--) {
       if (kind && !hasKind(messages[i], kind)) continue
@@ -63,10 +63,7 @@ export function ChannelSearch({ content }: { content: ChannelContent }) {
   }, [messages, nameOf, deferredQuery, kind])
 
   const pick = (id: string) => {
-    setSearchParams((params) => {
-      params.set("message", id)
-      return params
-    })
+    openMessage(id)
     setOpen(false)
   }
 
@@ -103,7 +100,7 @@ export function ChannelSearch({ content }: { content: ChannelContent }) {
           type="single"
           size="sm"
           value={kind ?? ""}
-          onValueChange={(value) => setKind((value as Kind) || undefined)}
+          onValueChange={(value) => setKind(KINDS.find((k) => k === value))}
           aria-label="Show only"
           className="px-1 pb-1"
         >

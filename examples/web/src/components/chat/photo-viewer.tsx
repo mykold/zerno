@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import type { ZernoPhotoFile } from "@/service"
 import { useFile } from "@/hooks/files"
 import { downloadFile } from "@/lib/file-url"
+import { cn } from "cn"
 import { Photo } from "./photo"
 
 const SWIPE_PX = 50
@@ -166,10 +167,10 @@ function StepButton({
       variant="ghost"
       size="icon"
       aria-label={side === "left" ? "Previous photo" : "Next photo"}
-      className={
-        "absolute top-1/2 -translate-y-1/2 rounded-full bg-black/50 hover:bg-white/15 hover:text-white dark:hover:bg-white/15 " +
-        (side === "left" ? "left-3" : "right-3")
-      }
+      className={cn(
+        "absolute top-1/2 -translate-y-1/2 rounded-full bg-black/50 hover:bg-white/15 hover:text-white dark:hover:bg-white/15",
+        side === "left" ? "left-3" : "right-3"
+      )}
       {...props}
     >
       {side === "left" ? <ChevronLeftIcon /> : <ChevronRightIcon />}

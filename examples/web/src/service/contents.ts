@@ -7,7 +7,7 @@ import type { ZernoNoteInfo } from "./notes.js"
 /** What everyone who can write in a channel changes together */
 export interface ZernoShared {
   notes: Record<AutomergeUrl /* ZernoNote */, ZernoNoteInfo>
-  invites: Record<string /* Invite identity */, ZernoInvite>
+  invites: Record<string /* Invite id */, ZernoInvite>
 }
 
 /**
@@ -35,6 +35,16 @@ export interface ChannelContent extends ZernoShared {
   profiles: NonNullable<ZernoChannel["profiles"]>
   /** Devices whose index did not arrive yet */
   missing: number
+}
+
+/** Until the content of a channel is known */
+export const NO_CONTENT: ChannelContent = {
+  messages: {},
+  files: {},
+  profiles: {},
+  notes: {},
+  invites: {},
+  missing: 0,
 }
 
 export function contentOf(args: {
@@ -88,7 +98,7 @@ export class ContentService {
       power: Power.edit(),
       through: directory,
     })
-    const indexes = new Map<string /* Device Identifier */, IndexInfo>()
+    const indexes = new Map<string /* Device id */, IndexInfo>()
     for (const { url, device } of await this.zerno.groups.documents(
       directory
     )) {
@@ -150,21 +160,19 @@ export class ContentService {
     if (known) return await this.zerno.documents.find<ZernoIndex>(known.url)
 
     // What this device wrote after the channel was upgraded, before it knew
-    let before = channel.fullDoc()
+    let old = channel
     if (previous) {
-      before = (
-        await this.zerno.documents.find<ZernoChannel>(previous)
-      ).fullDoc()
+      old = await this.zerno.documents.find<ZernoChannel>(previous)
     }
+    const before = old.fullDoc()
     const messages = before.messages[device]
     const files = before.files?.[device]
-    return await this.zerno.documents.create<ZernoIndex>(
-      {
-        account,
-        ...(messages && { messages }),
-        ...(files && { files }),
-      },
-      { group: directory, power: Power.read() }
-    )
+    const initial: ZernoIndex = { account }
+    if (messages) initial.messages = messages
+    if (files) initial.files = files
+    return await this.zerno.documents.create(initial, {
+      group: directory,
+      power: Power.read(),
+    })
   }
 }

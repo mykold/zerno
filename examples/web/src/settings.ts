@@ -23,6 +23,8 @@ export interface Settings {
   repoLogs: string
   sound: boolean
   notifications: boolean
+  /** For now, without changing the two above */
+  isMuted: boolean
   /** Percent of the browser's font size; every size in the app follows it */
   scale: number
   /** Larger files wait for a tap */
@@ -41,6 +43,7 @@ export const defaultSettings: Settings = {
   sound: true,
   // A browser asks first
   notifications: isDesktopApp,
+  isMuted: false,
   scale: 100,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
@@ -80,6 +83,7 @@ function storeSettings(next: Settings) {
 const LIVE_SETTINGS: (keyof Settings)[] = [
   "sound",
   "notifications",
+  "isMuted",
   "scale",
   "loadLimit",
   "notesWidth",

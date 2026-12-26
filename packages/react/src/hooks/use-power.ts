@@ -5,7 +5,7 @@ import { useAsyncEffect } from "./use-async-effect.js";
 import { useKeyhiveVersion } from "./use-keyhive-version.js";
 
 /**
- * The current user's power over a document — gate UI on it, e.g.
+ * The power of this device over a document — gate UI on it, e.g.
  * hiding the message input when you only have read power. `undefined`
  * while it loads, `null` once you have none.
  *

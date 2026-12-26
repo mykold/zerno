@@ -2,21 +2,29 @@ import {
   isValidAutomergeUrl,
   type AutomergeUrl,
 } from "@automerge/automerge-repo"
+import { matchPath } from "react-router"
+
+/** The same for the router, for links and for notifications */
+export const CHANNEL_ROUTE = "/channels/:channelUrl/:messageId?"
 
 /** Shows a channel, a message or a note in it to those who are already in it */
 export interface ChannelLink {
-  channel: AutomergeUrl
-  message?: string /* ZernoMessage.id */
-  note?: AutomergeUrl /* ZernoNote */
+  channelUrl: AutomergeUrl
+  messageId?: string
+  noteUrl?: AutomergeUrl
 }
 
-export type NoteLink = Required<Pick<ChannelLink, "channel" | "note">>
+export type NoteLink = Required<Pick<ChannelLink, "channelUrl" | "noteUrl">>
 
-export function channelLink({ channel, message, note }: ChannelLink): string {
-  const link = `${location.origin}/channels/${channel}`
-  if (note) return `${link}?notes=${note}`
-  if (!message) return link
-  return `${link}?message=${message}`
+export function channelPath(link: ChannelLink): string {
+  const path = `/channels/${link.channelUrl}`
+  if (link.noteUrl) return `${path}?notes=${link.noteUrl}`
+  if (link.messageId) return `${path}/${link.messageId}`
+  return path
+}
+
+export function channelLink(link: ChannelLink): string {
+  return location.origin + channelPath(link)
 }
 
 /** What comes after the origin in a link to this app */
@@ -31,14 +39,15 @@ export function parseChannelLink(href: string): ChannelLink | undefined {
   const path = pathInApp(href)
   if (!path) return undefined
   const { pathname, searchParams } = new URL(path, location.origin)
-  const [, route, channel = ""] = pathname.split("/")
-  if (route !== "channels" || !isValidAutomergeUrl(channel)) return undefined
-  const note = searchParams.get("notes")
-  return {
-    channel,
-    message: searchParams.get("message") ?? undefined,
-    note: note && isValidAutomergeUrl(note) ? note : undefined,
-  }
+  const { channelUrl, messageId } =
+    matchPath(CHANNEL_ROUTE, pathname)?.params ?? {}
+  if (!isValidAutomergeUrl(channelUrl)) return undefined
+
+  const link: ChannelLink = { channelUrl }
+  const noteUrl = searchParams.get("notes")
+  if (messageId) link.messageId = messageId
+  if (noteUrl && isValidAutomergeUrl(noteUrl)) link.noteUrl = noteUrl
+  return link
 }
 
 /** The note that a message shares, when there is nothing else in it */
@@ -48,5 +57,6 @@ export function sharedNote(content: string): NoteLink | undefined {
     return undefined
   }
   const link = parseChannelLink(content)
-  return link?.note && { channel: link.channel, note: link.note }
+  if (!link?.noteUrl) return undefined
+  return { channelUrl: link.channelUrl, noteUrl: link.noteUrl }
 }

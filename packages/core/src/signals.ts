@@ -2,9 +2,10 @@ import { sedimentreeId } from "@automerge/automerge-repo/sedimentree";
 import type { KeyhiveBackend } from "@automerge/automerge-repo-keyhive";
 import { DocumentId } from "@keyhive/keyhive/slim";
 import { fromHex, toHex } from "./bytes.js";
+import { idOf } from "./ids.js";
 
 export interface Signal {
-  sender: string /* Identity, verified by the relay connection */;
+  sender: string /* Device id, verified by the relay connection */;
   bytes: Uint8Array;
 }
 
@@ -104,7 +105,7 @@ export class SignalService {
   ): SignalChannel {
     const cipher = key === undefined ? undefined : new SignalCipher(key);
     const session = this.backend.open(sedimentreeId(address));
-    const me = toHex(this.backend.keyhive().id.toBytes());
+    const me = idOf(this.backend.keyhive().id);
 
     const listen = async () => {
       for await (const event of session.events) {

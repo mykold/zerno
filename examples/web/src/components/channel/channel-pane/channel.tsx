@@ -1,24 +1,20 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Power, useDocHandle, useDocument, useGroupMembers } from "zerno-react"
+import { useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
 import { ItemTitle } from "@/components/ui/item"
-import {
-  MemberRow,
-  useSortedMembers,
-  type Member,
-} from "@/components/member-row"
+import { MemberRow, type Member } from "@/components/member-row"
 import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
-import { useOnline, useTypers } from "@/hooks/presence"
+import { useCopied } from "@/hooks/browser"
+import { useOnline, useSortedMembers, useTypers } from "@/hooks/presence"
 import { useRelayConnected } from "@/hooks/relay"
 import { channelLink } from "@/lib/channel-link"
-import { useCanWrite, useChannelPower } from "@/hooks/channels"
+import { useCanManage, useCanWrite, useIsAdmin } from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
 import { List, ListButton, PaneBody } from "./layout"
-import { useCanManage } from "./member"
 
 // MARK: useOnlineGroups
 
@@ -37,36 +33,30 @@ function useOnlineGroups(members: Member[]) {
 
 // MARK: ChannelView
 
-export function ChannelView({ url, setView }: ViewProps) {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
+export function ChannelView({ channelUrl, setView }: ViewProps) {
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: true })
   const members = useSortedMembers(
     useGroupMembers(channel.group),
     channel.owner
   )
   const groups = useOnlineGroups(members)
-  const typers = useTypers(useDocHandle<ZernoChannel>(url))
-  const canWrite = useCanWrite(url)
-  const isAdmin = useChannelPower(url)?.atLeast(Power.admin()) ?? false
-  const canManage = useCanManage(url)
-  const [copied, setCopied] = useState(false)
+  const typers = useTypers(useDocHandle<ZernoChannel>(channelUrl))
+  const canWrite = useCanWrite(channelUrl)
+  const isAdmin = useIsAdmin(channelUrl)
+  const canManage = useCanManage(channelUrl)
+  const [copied, showCopied] = useCopied()
   const [isClosing, setIsClosing] = useState(false)
 
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 2000)
-    return () => clearTimeout(timer)
-  }, [copied])
-
-  const copyUrl = async () => {
+  const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(channelLink({ channel: url }))
+      await navigator.clipboard.writeText(channelLink({ channelUrl }))
     } catch (e) {
       toast.error("Could not copy the link", {
         description: (e as Error).message,
       })
       return
     }
-    setCopied(true)
+    showCopied()
   }
 
   return (
@@ -100,7 +90,7 @@ export function ChannelView({ url, setView }: ViewProps) {
                   owner={channel.owner}
                   isTyping={typers.includes(member.id)}
                   onClick={
-                    canManage(member)
+                    canManage(member.id)
                       ? () => setView({ name: "member", id: member.id })
                       : undefined
                   }
@@ -122,7 +112,7 @@ export function ChannelView({ url, setView }: ViewProps) {
           )}
           <ListButton
             icon={copied ? <CheckIcon /> : <LinkIcon />}
-            onClick={copyUrl}
+            onClick={copyLink}
             chevron={false}
           >
             <ItemTitle className="font-normal">
@@ -139,7 +129,7 @@ export function ChannelView({ url, setView }: ViewProps) {
         </List>
       </div>
       <CloseChannelDialog
-        url={url}
+        channelUrl={channelUrl}
         name={channel.name}
         open={isClosing}
         setOpen={setIsClosing}

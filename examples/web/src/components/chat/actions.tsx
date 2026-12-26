@@ -9,10 +9,15 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 
+import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import { ContextMenuItem } from "@/components/ui/context-menu"
+import { useMessageSelection } from "@/hooks/message-selection"
+import { canEditMessage, type ZernoMessage } from "@/service"
 import { cn } from "cn"
+import { useChat } from "./chat-provider"
 
 export interface MessageAction {
   label: string
@@ -25,96 +30,71 @@ export interface MessageAction {
   isInMenuOnly?: boolean
 }
 
-interface MessageActionsArgs {
-  isOwn: boolean
-  canEdit: boolean
-  canDelete: boolean
-  canReply: boolean
-  canCopy: boolean
-  onReply: () => void
-  onForward: () => void
-  /** Not in Saved itself */
-  onSave?: () => void
-  isSaved: boolean
-  onCopy: () => void
-  onCopyLink: () => void
-  onSelect: () => void
-  onEdit: () => void
-  onDelete: () => void
-}
-
 // eslint-disable-next-line react-refresh/only-export-components
-export function getMessageActions({
-  isOwn,
-  canEdit,
-  canDelete,
-  canReply,
-  canCopy,
-  onReply,
-  onForward,
-  onSave,
-  isSaved,
-  onCopy,
-  onCopyLink,
-  onSelect,
-  onEdit,
-  onDelete,
-}: MessageActionsArgs): MessageAction[] {
+export function useMessageActions(
+  message: ZernoMessage,
+  listUrl: AutomergeUrl | undefined
+): MessageAction[] {
+  const { account } = useAppContext()
+  const chat = useChat()
+  const isOwn = message.author === account
+  const isSaved = chat.isSaved(message)
+
   const actions: MessageAction[] = []
-  if (canReply) {
+  if (chat.canWrite) {
     actions.push({
       label: "Reply",
       icon: ReplyIcon,
-      onSelect: onReply,
+      onSelect: () => chat.reply(message),
     })
   }
   actions.push({
     label: "Forward",
     icon: ForwardIcon,
-    onSelect: onForward,
+    onSelect: () => chat.forward(message),
   })
-  if (onSave) {
+  if (chat.canSave) {
     actions.push({
       label: isSaved ? "Remove from Saved" : "Save",
       icon: BookmarkIcon,
-      onSelect: onSave,
+      onSelect: () => chat.toggleSaved(message),
       isDone: isSaved,
     })
   }
-  if (canCopy) {
+  if (message.content.val) {
     actions.push({
       label: "Copy",
       icon: CopyIcon,
-      onSelect: onCopy,
+      onSelect: () => chat.copy(message),
     })
   }
   actions.push(
     {
       label: "Copy link",
       icon: LinkIcon,
-      onSelect: onCopyLink,
+      onSelect: () => chat.copyLink(message),
     },
     {
       label: "Select",
       icon: CircleCheckIcon,
-      onSelect,
+      onSelect: () => chat.select(message),
       isInMenuOnly: true,
     }
   )
-  if (isOwn && canEdit) {
+  if (isOwn && chat.canWrite && canEditMessage(message)) {
     actions.push({
       label: "Edit",
       icon: PencilIcon,
-      onSelect: onEdit,
+      onSelect: () => chat.edit(message),
     })
   }
   if (isOwn) {
     actions.push({
       label: "Delete",
       icon: Trash2Icon,
-      onSelect: onDelete,
+      onSelect: () => chat.remove(message, listUrl!),
       variant: "destructive",
-      disabled: !canDelete,
+      disabled: !listUrl,
     })
   }
   return actions
@@ -136,6 +116,9 @@ export function MessageActionButtons({
   actions,
   children,
 }: MessageActionsProps & { children?: React.ReactNode }) {
+  const { isSelecting } = useMessageSelection()
+  if (isSelecting) return null
+
   const buttons = actions.filter((action) => !action.isInMenuOnly)
   return (
     <div

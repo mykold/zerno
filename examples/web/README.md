@@ -49,8 +49,8 @@ flowchart TB
   Board["<b>ZernoBoard</b><br/>columns, cards"]
   Directory{{"directory<br/><i>keyhive group</i>"}}
 
-  Workspace -- "profile" --> Profile
-  Workspace -- "channels[ ], saved" --> Channel
+  Workspace -- "profileUrl" --> Profile
+  Workspace -- "channelUrls[ ], savedUrl" --> Channel
   Channel -- "shared" --> Shared
   Channel -- "directory" --> Directory
   Directory -- "its documents" --> Index

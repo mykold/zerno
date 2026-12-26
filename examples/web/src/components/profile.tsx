@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { Link } from "react-router"
 import { CheckIcon, CopyIcon, KeyRoundIcon, PencilIcon } from "lucide-react"
 import { toast } from "sonner"
-import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { useDocSelector, useDocuments, useGroupMembers } from "zerno-react"
+import { useGroupMembers } from "zerno-react"
 
 import {
   Dialog,
@@ -32,7 +31,9 @@ import {
   useNames,
   useProfile,
 } from "@/hooks/accounts"
-import type { ZernoChannel, ZernoMessageList } from "@/service"
+import { useCopied } from "@/hooks/browser"
+import { useChannelsByActivity, type ActiveChannel } from "@/hooks/messages"
+import { channelPath } from "@/lib/channel-link"
 import { formatDay, shortId } from "@/utilities"
 import { cn } from "cn"
 
@@ -109,7 +110,7 @@ export function Profile({ id }: { id: string }) {
           <CopyAccountCode id={id} about="To add them to a channel" />
         )}
         <div className="flex items-center justify-between py-2">
-          <span className="text-xs text-muted-foreground">Identifier</span>
+          <span className="text-xs text-muted-foreground">Account ID</span>
           <CopyAccountId id={id} short />
         </div>
       </div>
@@ -144,19 +145,18 @@ function Note({ text, onEdit }: { text?: string; onEdit: () => void }) {
 
 /** Copies the whole `id`; `short` also shows its short form */
 export function CopyAccountId({ id, short }: { id: string; short?: boolean }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, showCopied] = useCopied()
 
   const copy = async () => {
     await navigator.clipboard.writeText(id)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    showCopied()
   }
 
   return (
     <button
       type="button"
       onClick={copy}
-      aria-label="Copy identifier"
+      aria-label="Copy account ID"
       className="flex w-fit shrink-0 items-center gap-1 rounded-sm font-mono text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       {short && shortId(id)}
@@ -262,47 +262,8 @@ function ContactEditor({
 
 // MARK: MutualChannels
 
-interface MutualChannelRow {
-  url: AutomergeUrl
-  channel: ZernoChannel
-  lastMessageAt?: number
-  index: number
-}
-
 function MutualChannels({ id }: { id: string }) {
-  const { workspace } = useAppContext()
-  const channelUrls = useDocSelector(workspace, (d) => d.channels)
-  const [channels] = useDocuments<ZernoChannel>(channelUrls, {
-    suspense: false,
-  })
-
-  const listUrls = useMemo(() => {
-    const urls: AutomergeUrl[] = []
-    for (const channel of channels.values()) {
-      const url = channel.messages[id]
-      if (url) urls.push(url)
-    }
-    return urls
-  }, [channels, id])
-  const [messageLists] = useDocuments<ZernoMessageList>(listUrls, {
-    suspense: false,
-  })
-
-  const rows = useMemo(() => {
-    const rows: MutualChannelRow[] = []
-    for (const [index, url] of channelUrls.entries()) {
-      const channel = channels.get(url)
-      if (!channel) continue
-      const messageList = messageLists.get(channel.messages[id])
-      const lastMessageAt = messageList?.messages.at(-1)?.createdAt
-      rows.push({ url, channel, lastMessageAt, index })
-    }
-    rows.sort(
-      (a, b) =>
-        (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0) || b.index - a.index
-    )
-    return rows
-  }, [channelUrls, channels, messageLists, id])
+  const channels = useChannelsByActivity(id)
 
   // Rows render nothing for channels without `id`, so the section hides
   // itself until one does
@@ -311,8 +272,8 @@ function MutualChannels({ id }: { id: string }) {
       <h3 className="text-xs text-muted-foreground">Channels in common</h3>
       <ScrollArea className="-mx-2 max-h-[min(16rem,40dvh)]">
         <ul className="grid gap-1 px-2">
-          {rows.map((row) => (
-            <MutualChannel key={row.url} id={id} {...row} />
+          {channels.map((active) => (
+            <MutualChannel key={active.channelUrl} id={id} {...active} />
           ))}
         </ul>
       </ScrollArea>
@@ -320,12 +281,12 @@ function MutualChannels({ id }: { id: string }) {
   )
 }
 
-interface MutualChannelProps extends MutualChannelRow {
+interface MutualChannelProps extends ActiveChannel {
   id: string
 }
 
 function MutualChannel({
-  url,
+  channelUrl,
   channel,
   lastMessageAt,
   id,
@@ -339,7 +300,7 @@ function MutualChannel({
     <li>
       <DialogClose asChild>
         <Link
-          to={`/channels/${url}`}
+          to={channelPath({ channelUrl })}
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
         >
           <ChannelIcon
@@ -349,7 +310,7 @@ function MutualChannel({
           <span className="min-w-0 flex-1 truncate">
             <EmojiText text={channel.name} />
           </span>
-          {lastMessageAt && (
+          {lastMessageAt > 0 && (
             <span className="text-xs text-muted-foreground">
               {formatDay(lastMessageAt)}
             </span>

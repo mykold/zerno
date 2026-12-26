@@ -616,7 +616,7 @@ interface Invite {
 
 ```ts
 interface Signal {
-  sender: string /* Identity, verified by the relay connection */;
+  sender: string /* Device id, verified by the relay connection */;
   bytes: Uint8Array;
 }
 ```

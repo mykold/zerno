@@ -35,12 +35,10 @@ export interface ZernoPrivacy {
 
 /** Your profile and who may know what about you */
 export interface ZernoOwnProfile {
-  // TODO(old-accounts): `profile` and `privacy` are required once every account
-  // has version 2
-  profile?: AutomergeUrl /* ZernoProfile */
-  privacy?: ZernoPrivacy
+  profileUrl: AutomergeUrl
+  privacy: ZernoPrivacy
   // Who can know where your devices signal that they are online
-  audience?: Record<string /* GroupId */, string[] /* Account ids */>
+  audience: Record<string /* GroupId */, string[] /* Account ids */>
 }
 
 export const DEFAULT_PRIVACY: ZernoPrivacy = {
@@ -117,12 +115,11 @@ export class ProfileService {
     name?: string
     avatar?: ZernoAvatar
   }): Promise<DocHandle<ZernoProfile>> {
+    const initial: ZernoProfile = { online: this.zerno.signals.address() }
     const name = cleanName(args.name ?? "")
-    const profile = await this.zerno.documents.create<ZernoProfile>({
-      ...(name && { name }),
-      ...(args.avatar && { avatar: args.avatar }),
-      online: this.zerno.signals.address(),
-    })
+    if (name) initial.name = name
+    if (args.avatar) initial.avatar = args.avatar
+    const profile = await this.zerno.documents.create(initial)
     await this.zerno.power.grant({
       id: profile.url,
       member: args.account,
@@ -166,9 +163,9 @@ export class ProfileService {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
-    const { profile, account } = args.workspace.fullDoc()
+    const { profileUrl, account } = args.workspace.fullDoc()
     const { shared } = args.channel.fullDoc()
-    if (!profile || !shared) return
+    if (!shared) return // TODO(old-channels)
     const canEdit = await this.zerno.power.hasAtLeast({
       id: shared,
       member: account,
@@ -176,18 +173,17 @@ export class ProfileService {
     })
     if (!canEdit) return
     const index = await this.contents.index(args.channel, account)
-    if (index.fullDoc().profile === profile) return
+    if (index.fullDoc().profile === profileUrl) return
     await this.zerno.groups.addDocument({
       group: args.channel.fullDoc().group,
-      id: profile,
+      id: profileUrl,
       power: Power.read(),
     })
-    await index.change((d) => (d.profile = profile))
+    await index.change((d) => (d.profile = profileUrl))
   }
 
   /** Writes at most once an hour, every write stays in the history */
   async markSeen(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
-    if (!workspace.fullDoc().profile) return
     const hour = Math.floor(Date.now() / HOUR) * HOUR
     const profile = await this.mine(workspace)
     if ((profile.fullDoc().seen ?? 0) >= hour) return
@@ -199,7 +195,7 @@ export class ProfileService {
     privacy: ZernoPrivacy
   }): Promise<void> {
     await args.workspace.change((d) => (d.privacy = { ...args.privacy }))
-    if (args.privacy.seen || !args.workspace.fullDoc().profile) return
+    if (args.privacy.seen) return
     const profile = await this.mine(args.workspace)
     if (profile.fullDoc().seen === undefined) return
     await profile.change((d) => delete d.seen)
@@ -213,7 +209,7 @@ export class ProfileService {
     workspace: DocHandle<ZernoWorkspace>
     groups: string[] /* GroupId */
   }): Promise<void> {
-    const before = args.workspace.fullDoc().audience ?? {}
+    const before = args.workspace.fullDoc().audience
     const now: Record<string, string[]> = {}
     for (const group of args.groups) {
       const found = await this.zerno.groups.members(group)
@@ -230,7 +226,6 @@ export class ProfileService {
       .some((id) => !current.has(id))
     if (hasLeft) await this.moveOnline(args.workspace)
     await args.workspace.change((d) => {
-      d.audience ??= {}
       for (const [group, members] of Object.entries(now)) {
         if (d.audience[group]?.join() === members.join()) continue
         d.audience[group] = members
@@ -240,7 +235,6 @@ export class ProfileService {
 
   /** Whoever knew the old address stops hearing that you are online */
   async moveOnline(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
-    if (!workspace.fullDoc().profile) return
     const profile = await this.mine(workspace)
     const address = this.zerno.signals.address()
     await profile.change((d) => (d.online = address))
@@ -249,7 +243,7 @@ export class ProfileService {
   private async mine(
     workspace: DocHandle<ZernoWorkspace>
   ): Promise<DocHandle<ZernoProfile>> {
-    const url = workspace.fullDoc().profile as AutomergeUrl
-    return await this.zerno.documents.find<ZernoProfile>(url)
+    const { profileUrl } = workspace.fullDoc()
+    return await this.zerno.documents.find<ZernoProfile>(profileUrl)
   }
 }

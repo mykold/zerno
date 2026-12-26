@@ -183,15 +183,15 @@ export class FileService {
   /** The same file to send to another channel, waits until it is here */
   async copy(file: ZernoFile): Promise<ZernoUnsentFile> {
     const chunks = await this.load(file)
-    const { name, type, photo } = file
-    return {
+    const copy: ZernoUnsentFile = {
       id: crypto.randomUUID(),
-      name,
-      type,
+      name: file.name,
+      type: file.type,
       bytes: new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer()),
-      // An object of one document cannot be put into another
-      ...(photo && { photo: { ...photo } }),
     }
+    // An object of one document cannot be put into another
+    if (file.photo) copy.photo = { ...file.photo }
+    return copy
   }
 
   /** Its bytes stay in the encrypted history of the list */
@@ -211,9 +211,9 @@ export class FileService {
     if (size > MAX_SHARED_FILE_SIZE) return await this.startFileList(channel)
 
     const index = await this.contents.index(channel, author)
-    const current = index.fullDoc().files
-    if (current) {
-      const list = await this.zerno.documents.find<ZernoFileList>(current)
+    const { files } = index.fullDoc()
+    if (files) {
+      const list = await this.zerno.documents.find<ZernoFileList>(files)
       if (hasRoom(list.fullDoc(), size)) return list
     }
 

@@ -1,4 +1,3 @@
-import { useMemo } from "react"
 import type { Power } from "zerno-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -12,31 +11,12 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { OwnStatus } from "@/components/own-status"
 import { AccountStatus } from "@/components/account-status"
-import { useOnline } from "@/hooks/presence"
 import { openSettings } from "@/hooks/navigation"
 
 export interface Member {
   id: string
   power: Power
   addedBy?: string
-}
-
-/** You first, then the owner, then who is online, then by power */
-export function useSortedMembers(members: Member[], owner: string): Member[] {
-  const { account } = useAppContext()
-  const online = useOnline()
-  return useMemo(
-    () =>
-      [...members].sort(
-        (a, b) =>
-          Number(b.id === account) - Number(a.id === account) ||
-          Number(b.id === owner) - Number(a.id === owner) ||
-          Number(online.has(b.id)) - Number(online.has(a.id)) ||
-          b.power.level - a.power.level ||
-          a.id.localeCompare(b.id)
-      ),
-    [members, owner, account, online]
-  )
 }
 
 export function PowerBadge({ power }: { power: Power | string }) {

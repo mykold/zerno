@@ -16,9 +16,25 @@ import {
 import { useAppContext } from "@/app-context"
 import { useInviteLink } from "@/hooks/links"
 import { useRelayConnected } from "@/hooks/relay"
+import { channelPath } from "@/lib/channel-link"
+import { hasExpired } from "@/lib/invite-link"
 import { settings } from "@/settings"
 
 const JOIN_TIMEOUT = 60_000 /* ms */
+
+function whyNotJoined(error: Error, wasMember: boolean): string {
+  const isUsed = error instanceof InviteUsedError
+  const isRevoked = error instanceof InviteRevokedError
+  if (wasMember && (isUsed || isRevoked)) {
+    return "You were removed from it. Ask for a new link."
+  }
+  if (isUsed) return "Each link lets one person in. Ask for a new one."
+  if (isRevoked) return "The link was used or revoked. Ask for a new one."
+  if (error.name === "TimeoutError") {
+    return "The channel did not answer. Try again later."
+  }
+  return error.message
+}
 
 // Opened from an invite link, so it asks first: the link may come from anyone
 export function JoinChannelDialog() {
@@ -27,7 +43,11 @@ export function JoinChannelDialog() {
   const [isJoining, setIsJoining] = useState(false)
   const navigate = useNavigate()
   const isOnline = useRelayConnected()
-  const isExpired = !!invite?.expires && invite.expires <= Date.now()
+  const isExpired = !!invite && hasExpired(invite)
+
+  let about = `You will be able to ${invite?.power} this channel.`
+  if (!isOnline) about = "You're offline. Connect to the internet to join."
+  if (isExpired) about = "This link expired. Ask for a new one."
 
   const join = async () => {
     if (!invite) return
@@ -48,20 +68,12 @@ export function JoinChannelDialog() {
       } else {
         toast.success(`Joined #${invite.name}`)
       }
-      navigate(`/channels/${invite.channel}`)
+      navigate(channelPath({ channelUrl: invite.channelUrl }))
     } catch (e) {
-      let description = (e as Error).message
-      const isSpent =
-        e instanceof InviteUsedError || e instanceof InviteRevokedError
-      if (isSpent && workspace.fullDoc().channels.includes(invite.channel)) {
-        description = "You were removed from it. Ask for a new link."
-      } else if (e instanceof InviteUsedError) {
-        description = "Each link lets one person in. Ask for a new one."
-      } else if (e instanceof InviteRevokedError) {
-        description = "The link was used or revoked. Ask for a new one."
-      } else if ((e as Error).name === "TimeoutError") {
-        description = "The channel did not answer. Try again later."
-      }
+      const wasMember = workspace
+        .fullDoc()
+        .channelUrls.includes(invite.channelUrl)
+      const description = whyNotJoined(e as Error, wasMember)
       toast.error("Could not join the channel", { description })
     }
     setIsJoining(false)
@@ -76,13 +88,7 @@ export function JoinChannelDialog() {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Join #{invite?.name}?</DialogTitle>
-          <DialogDescription>
-            {isExpired
-              ? "This link expired. Ask for a new one."
-              : isOnline
-                ? `You will be able to ${invite?.power} this channel.`
-                : "You're offline. Connect to the internet to join."}
-          </DialogDescription>
+          <DialogDescription>{about}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={forget} disabled={isJoining}>

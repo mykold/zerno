@@ -1,0 +1,149 @@
+import { useCallback, useState, useSyncExternalStore } from "react"
+import useSound from "use-sound"
+import type { AutomergeUrl } from "zerno-core"
+
+import { AppContextProvider } from "@/app-context"
+import { JoinChannelDialog } from "@/components/join-channel-dialog"
+import { LinkDeviceDialog } from "@/components/link-device-dialog"
+import { Onboarding, type AccountSetup } from "@/components/onboarding"
+import { PrivacyDefaultsToast } from "@/components/privacy-defaults-toast"
+import { Tour } from "@/components/tour"
+import {
+  ProfilesProvider,
+  useMarkDevice,
+  useShareProfile,
+} from "@/hooks/accounts"
+import { useChannelUrls, useReplacedChannels } from "@/hooks/channels"
+import {
+  useCompact,
+  useEraseRemoved,
+  useMigrateChannels,
+} from "@/hooks/database"
+import { useInstallToast } from "@/hooks/install"
+import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
+import {
+  useJoinNotifications,
+  useMessageNotifications,
+  useTrayMenu,
+} from "@/hooks/notifications"
+import { OnlineProvider } from "@/hooks/presence"
+import type { AccountProblem, Service } from "@/service"
+import { onSettingsChange, settings } from "@/settings"
+
+export interface AppProviderProps {
+  children: React.ReactNode
+  service: Service
+  storageKey: string
+  /** Why the account that was here does not open */
+  problem?: AccountProblem
+}
+
+/** Opens the account of this device, or asks for one */
+export function AppProvider({
+  children,
+  service,
+  storageKey,
+  problem: initialProblem,
+}: AppProviderProps) {
+  useInstallToast()
+  useTrayMenu()
+  const isNotified = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.sound || settings.notifications
+  )
+  const [problem, setProblem] = useState(initialProblem)
+  const [hasSkippedPrivacy, setHasSkippedPrivacy] = useState(false)
+  const [workspaceUrl, setWorkspaceUrl] = useState(() => {
+    if (initialProblem) return null
+    return localStorage.getItem(storageKey) as AutomergeUrl | null
+  })
+
+  const closeRemoved = useCallback(() => {
+    setWorkspaceUrl(null)
+    setProblem("removed")
+  }, [])
+
+  const openWorkspace = useCallback(
+    (workspaceUrl: AutomergeUrl) => {
+      localStorage.setItem(storageKey, workspaceUrl)
+      setWorkspaceUrl(workspaceUrl)
+      setProblem(undefined)
+    },
+    [storageKey]
+  )
+
+  const createAccount = async (setup: AccountSetup) => {
+    const workspace = await service.workspaces.create(setup)
+    setHasSkippedPrivacy(setup.hasSkipped ?? false)
+    openWorkspace(workspace.url)
+  }
+
+  if (!workspaceUrl) {
+    return (
+      <Onboarding
+        service={service}
+        problem={problem}
+        onCreate={createAccount}
+        onLinked={openWorkspace}
+      />
+    )
+  }
+  return (
+    <AppContextProvider
+      workspaceUrl={workspaceUrl}
+      service={service}
+      onRemoved={closeRemoved}
+    >
+      <ProfilesProvider>
+        <OnlineProvider>
+          {children}
+          <LinkDeviceDialog />
+          <JoinChannelDialog />
+          <Background />
+          {isNotified && <MessageNotifications />}
+          {hasSkippedPrivacy && <PrivacyDefaultsToast />}
+          <Tour />
+        </OnlineProvider>
+      </ProfilesProvider>
+    </AppContextProvider>
+  )
+}
+
+/** What the app does on its own while it is open */
+function Background() {
+  useCompact()
+  useMigrateChannels()
+  useEraseRemoved()
+  useReplacedChannels()
+  useSettleInvites()
+  useShareProfile()
+  useMarkDevice()
+  useJoinNotifications()
+  useOpenedPaths()
+  return null
+}
+
+// MARK: MessageNotifications
+
+// Per channel, since on a phone the sidebar that loads them is often closed
+function MessageNotifications() {
+  const channelUrls = useChannelUrls()
+  const [play] = useSound("/notification.mp3", { interrupt: true })
+  return channelUrls.map((channelUrl) => (
+    <ChannelNotifications
+      key={channelUrl}
+      channelUrl={channelUrl}
+      play={play}
+    />
+  ))
+}
+
+interface ChannelNotificationsProps {
+  channelUrl: AutomergeUrl
+  play: () => void
+}
+
+function ChannelNotifications({ channelUrl, play }: ChannelNotificationsProps) {
+  useMessageNotifications(channelUrl, play)
+  return null
+}

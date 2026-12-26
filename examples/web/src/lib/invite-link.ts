@@ -12,12 +12,17 @@ const VERSION = 2
 const POWERS = ["relay", "read", "edit", "admin"]
 
 export interface InviteLink {
-  channel: AutomergeUrl
+  channelUrl: AutomergeUrl
   group: string /* GroupId hex */
   power: string /* "relay" | "read" | "edit" | "admin" */
   secret: Uint8Array
   name: string /* the channel's name when the invite was created */
   expires?: number /* ms */
+}
+
+export function hasExpired({ expires }: { expires?: number }): boolean {
+  if (expires === undefined) return false
+  return expires <= Date.now()
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -33,7 +38,7 @@ function fromBase64Url(text: string): Uint8Array {
 }
 
 export function inviteLink(invite: InviteLink): string {
-  const doc = parseAutomergeUrl(invite.channel).binaryDocumentId
+  const doc = parseAutomergeUrl(invite.channelUrl).binaryDocumentId
   const group = fromHex(invite.group)
   const name = new TextEncoder().encode(invite.name)
   const bytes = new Uint8Array(
@@ -80,12 +85,13 @@ export function openedInvite(hash = location.hash): InviteLink | undefined {
   if (!power || secret.length !== secretLength) {
     throw new Error("Invalid invite link")
   }
-  return {
-    channel: stringifyAutomergeUrl({ documentId: doc }),
+  const invite: InviteLink = {
+    channelUrl: stringifyAutomergeUrl({ documentId: doc }),
     group,
     power,
     secret,
     name: new TextDecoder().decode(bytes.slice(at)),
-    ...(expires && { expires }),
   }
+  if (expires) invite.expires = expires
+  return invite
 }

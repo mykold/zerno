@@ -106,7 +106,7 @@ export class MessageService {
   // Those whose account is not known yet are by their device
   private readonly authors = new Map<
     AutomergeUrl /* ZernoMessageList */,
-    string /* Account id or Device Identifier */
+    string /* Account id or Device id */
   >()
 
   constructor(zerno: Zerno, files: FileService, contents: ContentService) {
@@ -133,27 +133,27 @@ export class MessageService {
   }
 
   /** Who wrote the list, once {@link findAuthor} has found out */
-  author(url: AutomergeUrl): string | undefined {
-    return this.authors.get(url)
+  author(listUrl: AutomergeUrl): string | undefined {
+    return this.authors.get(listUrl)
   }
 
   /** An account, or a device if it is of none of `accounts` */
   async findAuthor(args: {
-    url: AutomergeUrl
+    listUrl: AutomergeUrl
     /** Who it can be: the one the list names and everyone you know */
     accounts: string[]
   }): Promise<string | undefined> {
-    const known = this.authors.get(args.url)
+    const known = this.authors.get(args.listUrl)
     if (known && args.accounts.includes(known)) return known
-    const device = await this.zerno.power.maker(args.url)
+    const device = await this.zerno.power.maker(args.listUrl)
     if (!device) return known
     const account = await this.zerno.accounts.owner({
       device,
       accounts: args.accounts.filter((id) => ACCOUNT_ID.test(id)),
     })
     // Whoever is no longer in `accounts` stays the author
-    if (account || !known) this.authors.set(args.url, account ?? device)
-    return this.authors.get(args.url)
+    if (account || !known) this.authors.set(args.listUrl, account ?? device)
+    return this.authors.get(args.listUrl)
   }
 
   /** This device's newest message list in `channel`, created on first use */
@@ -177,15 +177,15 @@ export class MessageService {
 
   /**
    * The pages that can have a reaction to a message or a vote in it, from the
-   * newest one of a device: a page started after it was seen has only messages with a later
-   * clock
+   * newest one of a device: a page started after it was seen has only messages
+   * with a later clock
    */
   private async pagesSince(
-    newest: AutomergeUrl | undefined,
+    newestUrl: AutomergeUrl | undefined,
     clock: number
   ): Promise<DocHandle<ZernoMessageList>[]> {
     const pages: DocHandle<ZernoMessageList>[] = []
-    let url = newest
+    let url = newestUrl
     while (url) {
       const page: DocHandle<ZernoMessageList> =
         await this.zerno.documents.find<ZernoMessageList>(url)
@@ -257,22 +257,21 @@ export class MessageService {
 
     const after = args.after ?? (await this.newestClock(args.channel))
     const clock = Math.max(after, messageList.fullDoc().clock) + 1
+    const message: ZernoMessage = {
+      id: crypto.randomUUID(),
+      author: args.author,
+      content: new ImmutableString(args.content),
+      clock,
+      createdAt: Date.now(),
+    }
+    if (args.replyTo) message.replyTo = args.replyTo
+    if (args.files?.length) message.files = args.files
+    // Copied: a forwarded one is already in a document
+    if (args.poll) message.poll = structuredClone(args.poll)
+    if (args.forwarded) message.forwarded = args.forwarded
     await messageList.change((d) => {
       d.clock = clock
-      d.messages.push({
-        id: crypto.randomUUID(), // TODO
-        author: args.author,
-        content: new ImmutableString(args.content),
-        clock,
-        createdAt: Date.now(),
-        ...(args.replyTo && { replyTo: args.replyTo }),
-        ...(args.files?.length && { files: args.files }),
-        ...(args.poll && {
-          // Copied: a forwarded one is already in a document
-          poll: { ...args.poll, options: [...args.poll.options] },
-        }),
-        ...(args.forwarded && { forwarded: args.forwarded }),
-      })
+      d.messages.push(message)
     })
   }
 
@@ -353,9 +352,9 @@ export class MessageService {
     })
   }
 
-  async edit(args: { messageList: AutomergeUrl; id: string; content: string }) {
+  async edit(args: { listUrl: AutomergeUrl; id: string; content: string }) {
     const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.messageList
+      args.listUrl
     )
     await messageList.change((d) => {
       const message = d.messages.find((message) => message.id === args.id)
@@ -367,9 +366,9 @@ export class MessageService {
     })
   }
 
-  async delete(args: { messageList: AutomergeUrl; id: string }) {
+  async delete(args: { listUrl: AutomergeUrl; id: string }) {
     const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.messageList
+      args.listUrl
     )
     const files =
       messageList.fullDoc().messages.find((message) => message.id === args.id)

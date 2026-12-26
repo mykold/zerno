@@ -13,7 +13,7 @@ import { AccountName } from "@/components/account-name"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
 import { useChannelAccounts } from "@/hooks/accounts"
-import { useChannelContent } from "@/hooks/channels"
+import { usePickedPower } from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 
@@ -22,9 +22,9 @@ import { List, ListButton, PaneBody, PaneFooter } from "./layout"
 
 type Member = { code: string } | { account: string }
 
-function useAddMember({ url, setView }: ViewProps) {
+function useAddMember({ channelUrl, setView }: ViewProps) {
   const { service } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
   const [adding, setAdding] = useState(false)
 
   const add = async (member: Member, power: string) => {
@@ -51,11 +51,9 @@ function useAddMember({ url, setView }: ViewProps) {
 
 // MARK: AddView
 
-export function AddView({ url, setView }: ViewProps) {
-  const content = useChannelContent(url)
-
+export function AddView({ invites, setView }: ViewProps) {
   let waiting = 0
-  for (const invite of Object.values(content?.invites ?? {})) {
+  for (const invite of Object.values(invites)) {
     if (!invite.joined) waiting++
   }
 
@@ -100,7 +98,7 @@ export function AddView({ url, setView }: ViewProps) {
 export function AddByCodeView(props: ViewProps) {
   const { add, adding } = useAddMember(props)
   const [code, setCode] = useState("")
-  const [power, setPower] = useState<string | undefined>()
+  const [power, setPower] = usePickedPower(props.channelUrl)
 
   return (
     <>
@@ -117,7 +115,11 @@ export function AddByCodeView(props: ViewProps) {
         </div>
         <div className="grid gap-2">
           <Label>Power</Label>
-          <PowerSelect url={props.url} value={power} onValueChange={setPower} />
+          <PowerSelect
+            channelUrl={props.channelUrl}
+            value={power}
+            onValueChange={setPower}
+          />
         </div>
       </PaneBody>
       <PaneFooter>
@@ -136,9 +138,11 @@ export function AddByCodeView(props: ViewProps) {
 
 export function AddFromContactsView(props: ViewProps) {
   const { add, adding } = useAddMember(props)
-  const [channel] = useDocument<ZernoChannel>(props.url, { suspense: true })
+  const [channel] = useDocument<ZernoChannel>(props.channelUrl, {
+    suspense: true,
+  })
   const [contact, setContact] = useState<string | undefined>()
-  const [power, setPower] = useState<string | undefined>()
+  const [power, setPower] = usePickedPower(props.channelUrl)
 
   const addressBook = useChannelAccounts()
   const members = useGroupMembers(channel.group)
@@ -177,7 +181,7 @@ export function AddFromContactsView(props: ViewProps) {
           <div className="grid gap-2">
             <Label>Power</Label>
             <PowerSelect
-              url={props.url}
+              channelUrl={props.channelUrl}
               value={power}
               onValueChange={setPower}
             />

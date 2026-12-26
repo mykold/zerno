@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import { useZerno } from "zerno-react"
@@ -52,26 +52,54 @@ export function useOpenedDocument(
 }
 
 // Another device may have done it already, its changes come first
-const SYNC_MS = 10_000
+export const SYNC_MS = 10_000
 
-/** Brings the data to the version of this build */
-export function useMigrate() {
-  const { workspace, service } = useAppContext()
+/** Runs `migrate` once this device has the changes of the others */
+function useMigration(migrate: () => Promise<void>) {
   const isConnected = useRelayConnected()
+  const [isMigrating, setIsMigrating] = useState(false)
+  const [error, setError] = useState<Error>()
 
   useEffect(() => {
     if (!isConnected) return
     const timer = setTimeout(() => {
-      service.migrate(workspace).catch((e: Error) => {
+      setIsMigrating(true)
+      migrate().catch((e: Error) => {
         console.error("Could not upgrade the data", e)
-        toast.error("Could not upgrade your data", {
-          id: "migrate",
-          description: `${e.message}. It is tried again at the next start.`,
-        })
+        setError(e)
       })
     }, SYNC_MS)
     return () => clearTimeout(timer)
-  }, [service, workspace, isConnected])
+  }, [migrate, isConnected])
+
+  return { isConnected, isMigrating, error }
+}
+
+/** Brings your own data to the version of this build */
+export function useMigrateWorkspace() {
+  const { workspace, service } = useAppContext()
+  const migrate = useCallback(async () => {
+    await service.workspaces.documents.migrate(workspace)
+  }, [service, workspace])
+  return useMigration(migrate)
+}
+
+/** The same for the channels that you administer */
+export function useMigrateChannels() {
+  const { workspace, service } = useAppContext()
+  const migrate = useCallback(
+    () => service.migrateChannels(workspace),
+    [service, workspace]
+  )
+  const { error } = useMigration(migrate)
+
+  useEffect(() => {
+    if (!error) return
+    toast.error("Could not upgrade your channels", {
+      id: "migrate",
+      description: `${error.message}. It is tried again at the next start.`,
+    })
+  }, [error])
 }
 
 /** Once a start, when it is no longer busy */

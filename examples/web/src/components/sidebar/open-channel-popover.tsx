@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import { ArrowRightIcon, LinkIcon, Loader2Icon } from "lucide-react"
 import { isValidAutomergeUrl } from "@automerge/automerge-repo"
@@ -11,7 +12,17 @@ import {
 import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { parseChannelLink } from "@/lib/channel-link"
+import {
+  channelPath,
+  parseChannelLink,
+  type ChannelLink,
+} from "@/lib/channel-link"
+
+/** A link, or only the address of the channel document */
+function linkIn(text: string): ChannelLink | undefined {
+  if (isValidAutomergeUrl(text)) return { channelUrl: text }
+  return parseChannelLink(text)
+}
 
 export interface OpenChannelPopoverProps {
   children: React.ReactNode
@@ -19,15 +30,16 @@ export interface OpenChannelPopoverProps {
 
 export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
   const { workspace, service } = useAppContext()
+  const navigate = useNavigate()
 
-  const [url, setUrl] = useState("")
+  const [text, setText] = useState("")
   const [isOpen, setIsOpen] = useState(false)
   const [isOpening, setIsOpening] = useState(false)
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open)
     if (!open) {
-      setUrl("")
+      setText("")
       setIsOpening(false)
     }
   }
@@ -35,24 +47,18 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
   const handleOpenChannel = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!url.trim() || isOpening) return
+    if (!text.trim() || isOpening) return
 
     setIsOpening(true)
     try {
-      const text = url.trim()
-      const id = isValidAutomergeUrl(text)
-        ? text
-        : parseChannelLink(text)?.channel
-      if (!id) throw new Error("This is not a channel link")
-      const channel = await service.channels.find(id)
-      await service.channelList.open({
-        workspace,
-        channel,
-      })
+      const link = linkIn(text.trim())
+      if (!link) throw new Error("This is not a channel link")
+      const channel = await service.channels.find(link.channelUrl)
+      await service.channelList.open({ workspace, channel })
 
       setIsOpen(false)
-      setUrl("")
-      toast.success("Channel opened successfully")
+      setText("")
+      navigate(channelPath(link))
     } catch (e) {
       const message = (e as Error).message
       toast.error("Could not open channel", { description: message })
@@ -83,8 +89,8 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
                 id="url"
                 aria-label="Channel link"
                 placeholder={`${location.host}/channels/...`}
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
                 className="h-9 pr-9 pl-9 text-sm focus-visible:ring-1"
                 autoComplete="off"
                 disabled={isOpening}
@@ -93,7 +99,7 @@ export function OpenChannelPopover({ children }: OpenChannelPopoverProps) {
                 type="submit"
                 size="icon"
                 variant="ghost"
-                disabled={!url.trim() || isOpening}
+                disabled={!text.trim() || isOpening}
                 className="absolute right-1 h-7 w-7 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 {isOpening ? (

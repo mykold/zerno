@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { EmojiText } from "@/components/emoji"
 import { SidePane } from "@/components/side-pane"
 import { useChannelPane, type ChannelPaneView } from "@/hooks/navigation"
-import type { ZernoChannel } from "@/service"
+import type { ChannelContent, ZernoChannel } from "@/service"
 import { changeSettings, settings } from "@/settings"
 
 import { ChannelView } from "./channel"
@@ -17,7 +17,8 @@ import { InvitesView, InviteView, NewInviteView } from "./invites"
 import { AddView, AddByCodeView, AddFromContactsView } from "./add-member"
 
 export interface ViewProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
+  invites: ChannelContent["invites"]
   setView: (view: ChannelPaneView) => void
 }
 
@@ -71,28 +72,31 @@ const HEADERS: Record<
 // MARK: ChannelPane
 
 export interface ChannelPaneProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
+  invites: ChannelContent["invites"]
   view: ChannelPaneView
 }
 
 /** Who is in the channel and everything you can do with it */
-export function ChannelPane({ url, view }: ChannelPaneProps) {
+export function ChannelPane(props: ChannelPaneProps) {
   return (
     <SidePane
       label="Channel"
       width={settings.channelPaneWidth}
       onResize={(channelPaneWidth) => changeSettings({ channelPaneWidth })}
     >
-      <ChannelPaneViews url={url} view={view} />
+      <ChannelPaneViews {...props} />
     </SidePane>
   )
 }
 
 // MARK: ChannelPaneViews
 
-function ChannelPaneViews({ url, view }: ChannelPaneProps) {
+function ChannelPaneViews({ view, ...props }: ChannelPaneProps) {
   const { open, close } = useChannelPane()
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: true })
+  const [channel] = useDocument<ZernoChannel>(props.channelUrl, {
+    suspense: true,
+  })
   const header = view.name === "channel" ? undefined : HEADERS[view.name]
 
   // What was pressed is gone with its view, so the keyboard goes on from the
@@ -141,7 +145,7 @@ function ChannelPaneViews({ url, view }: ChannelPaneProps) {
           {header.description}
         </p>
       )}
-      <ViewBody view={view} url={url} setView={open} />
+      <ViewBody view={view} {...props} setView={open} />
     </>
   )
 }

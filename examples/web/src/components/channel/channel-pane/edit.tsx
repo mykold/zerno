@@ -17,9 +17,9 @@ const IconPicker = lazy(() => import("./icon-picker"))
 
 // MARK: EditView
 
-export function EditView({ url, setView }: ViewProps) {
+export function EditView({ channelUrl, setView }: ViewProps) {
   const { service } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
   const channelName = useDocSelector(channel, (c) => c.name)
   const channelIcon = useDocSelector(channel, (c) => c.icon)
   const [name, setName] = useState(channelName)

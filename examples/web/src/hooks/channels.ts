@@ -12,6 +12,7 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { POWERS } from "@/lib/powers"
 import {
   contentOf,
   orderedChannels,
@@ -26,19 +27,19 @@ import {
 export function useSavedUrl(): AutomergeUrl | undefined {
   const { workspace } = useAppContext()
   return useDocSelector(workspace, (d) =>
-    d.saved && d.channels.includes(d.saved) ? d.saved : undefined
+    d.savedUrl && d.channelUrls.includes(d.savedUrl) ? d.savedUrl : undefined
   )
 }
 
 /** Your channels in your order, without the one for what you save */
 export function useChannelUrls(): AutomergeUrl[] {
   const { workspace } = useAppContext()
-  const channels = useDocSelector(workspace, (d) => d.channels)
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
   const order = useDocSelector(workspace, (d) => d.order)
-  const saved = useSavedUrl()
+  const savedUrl = useSavedUrl()
   return useMemo(
-    () => orderedChannels(channels, order).filter((url) => url !== saved),
-    [channels, order, saved]
+    () => orderedChannels(channelUrls, order).filter((url) => url !== savedUrl),
+    [channelUrls, order, savedUrl]
   )
 }
 
@@ -48,8 +49,8 @@ type Indexes = Map<AutomergeUrl /* ZernoChannel */, IndexInfo[]>
 
 function isSame(a: Indexes, b: Indexes): boolean {
   if (a.size !== b.size) return false
-  for (const [url, indexes] of a) {
-    const others = b.get(url)
+  for (const [channelUrl, indexes] of a) {
+    const others = b.get(channelUrl)
     if (others?.length !== indexes.length) return false
     for (const [i, { url, accounts }] of indexes.entries()) {
       if (others[i].url !== url) return false
@@ -61,19 +62,21 @@ function isSame(a: Indexes, b: Indexes): boolean {
 
 /** What is in the channels, without those that are not known yet */
 export function useChannelContents(
-  urls: AutomergeUrl[]
+  channelUrls: AutomergeUrl[]
 ): Map<AutomergeUrl, ChannelContent> {
   const { service } = useAppContext()
   const version = useKeyhiveVersion()
-  const [channels] = useDocuments<ZernoChannel>(urls, { suspense: false })
+  const [channels] = useDocuments<ZernoChannel>(channelUrls, {
+    suspense: false,
+  })
   const [indexes, setIndexes] = useState<Indexes>(new Map())
 
   useEffect(() => {
     let isMounted = true
     const collect = async () => {
       const found: Indexes = new Map()
-      for (const [url, channel] of channels) {
-        found.set(url, await service.contents.indexes(channel))
+      for (const [channelUrl, channel] of channels) {
+        found.set(channelUrl, await service.contents.indexes(channel))
       }
       if (!isMounted) return
       setIndexes((current) => (isSame(current, found) ? current : found))
@@ -100,12 +103,12 @@ export function useChannelContents(
 
   return useMemo(() => {
     const contents = new Map<AutomergeUrl, ChannelContent>()
-    for (const [url, channel] of channels) {
-      const infos = indexes.get(url)
+    for (const [channelUrl, channel] of channels) {
+      const infos = indexes.get(channelUrl)
       if (!infos) continue
       const { shared } = channel
       contents.set(
-        url,
+        channelUrl,
         contentOf({
           channel,
           shared: shared && (parts.get(shared) as ZernoShared | undefined),
@@ -120,11 +123,14 @@ export function useChannelContents(
 
 /** What is in the channel, `undefined` until it is known */
 export function useChannelContent(
-  url: AutomergeUrl | undefined
+  channelUrl: AutomergeUrl | undefined
 ): ChannelContent | undefined {
-  const urls = useMemo(() => (url ? [url] : []), [url])
-  const contents = useChannelContents(urls)
-  return url && contents.get(url)
+  const channelUrls = useMemo(
+    () => (channelUrl ? [channelUrl] : []),
+    [channelUrl]
+  )
+  const contents = useChannelContents(channelUrls)
+  return channelUrl && contents.get(channelUrl)
 }
 
 // MARK: useChannelPower
@@ -133,9 +139,11 @@ export function useChannelContent(
  * What you may do in the channel. The power over its document says only who
  * can read it and who administers it
  */
-export function useChannelPower(url: AutomergeUrl): Power | null | undefined {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
-  const power = usePower(url)
+export function useChannelPower(
+  channelUrl: AutomergeUrl
+): Power | null | undefined {
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
+  const power = usePower(channelUrl)
   const sharedPower = usePower(channel?.shared)
   if (!power || power.atLeast(Power.admin())) return power
   if (!channel) return undefined
@@ -144,19 +152,59 @@ export function useChannelPower(url: AutomergeUrl): Power | null | undefined {
 }
 
 /** Whether you can write there, not before the channel is upgraded */
-export function useCanWrite(url: AutomergeUrl): boolean {
+export function useCanWrite(channelUrl: AutomergeUrl): boolean {
   const { service } = useAppContext()
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
-  const power = useChannelPower(url)
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
+  const power = useChannelPower(channelUrl)
   if (!channel || !service.channels.isCurrent(channel)) return false
   return power?.atLeast(Power.edit()) ?? false
+}
+
+export function useIsAdmin(channelUrl: AutomergeUrl): boolean {
+  return useChannelPower(channelUrl)?.atLeast(Power.admin()) ?? false
+}
+
+/** The powers that you can give to others, the lowest first */
+export function useAllowedPowers(channelUrl: AutomergeUrl) {
+  const power = useChannelPower(channelUrl)
+  return POWERS.filter(({ level }) => power && power.level >= level)
+}
+
+/** The power to give: the highest that suits, until you pick another one */
+export function usePickedPower(
+  channelUrl: AutomergeUrl,
+  { withoutAdmin = false } = {}
+) {
+  const allowed = useAllowedPowers(channelUrl)
+  const [picked, setPicked] = useState<string>()
+  const preset = allowed.findLast(
+    ({ value }) => !withoutAdmin || value !== "admin"
+  )
+  return [picked ?? preset?.value, setPicked] as const
+}
+
+/** Whose power you can change: an admin manages everyone but the owner */
+export function useCanManage(
+  channelUrl: AutomergeUrl
+): (member: string /* Account id */) => boolean {
+  const { account } = useAppContext()
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: true })
+  const canWrite = useCanWrite(channelUrl)
+  const isAdmin = useIsAdmin(channelUrl)
+
+  return (member) => {
+    if (member === account || member === channel.owner) return false
+    return canWrite && isAdmin
+  }
 }
 
 // MARK: useReplacedChannels
 
 /** Those of the channels that another one took the place of */
-function useReplaced(urls: AutomergeUrl[]): AutomergeUrl[] {
-  const [channels] = useDocuments<ZernoChannel>(urls, { suspense: false })
+function useReplaced(channelUrls: AutomergeUrl[]): AutomergeUrl[] {
+  const [channels] = useDocuments<ZernoChannel>(channelUrls, {
+    suspense: false,
+  })
   // Two devices can upgrade a channel at once, and only one of the new ones
   // stays: the one that the old channel points to
   const oldUrls = useMemo(() => {
@@ -169,30 +217,34 @@ function useReplaced(urls: AutomergeUrl[]): AutomergeUrl[] {
   const [old] = useDocuments<ZernoChannel>(oldUrls, { suspense: false })
 
   return useMemo(() => {
-    const replaced: AutomergeUrl[] = []
-    for (const [url, { next, previous }] of channels) {
-      const chosen = previous && old.get(previous)?.next
-      if (next || (chosen && chosen !== url)) replaced.push(url)
+    const replacedUrls: AutomergeUrl[] = []
+    for (const [channelUrl, { next, previous }] of channels) {
+      const chosenUrl = previous && old.get(previous)?.next
+      if (next || (chosenUrl && chosenUrl !== channelUrl)) {
+        replacedUrls.push(channelUrl)
+      }
     }
-    return replaced
+    return replacedUrls
   }, [channels, old])
 }
 
 /** Goes on in the channels that took the place of yours */
 export function useReplacedChannels() {
   const { service, workspace } = useAppContext()
-  const replaced = useReplaced(useDocSelector(workspace, (d) => d.channels))
+  const replacedUrls = useReplaced(
+    useDocSelector(workspace, (d) => d.channelUrls)
+  )
   // One run at a time, a change of the workspace starts the next one
   const queue = useRef(Promise.resolve())
 
   useEffect(() => {
-    if (replaced.length === 0) return
+    if (replacedUrls.length === 0) return
     queue.current = queue.current
       .then(async () => {
-        for (const from of replaced) {
-          const { url } = await service.channels.findCurrent(from)
-          if (url === from) continue
-          await service.channelList.replace({ workspace, from, to: url })
+        for (const fromUrl of replacedUrls) {
+          const { url: toUrl } = await service.channels.findCurrent(fromUrl)
+          if (toUrl === fromUrl) continue
+          await service.channelList.replace({ workspace, fromUrl, toUrl })
         }
       })
       .catch((e: Error) => {
@@ -201,28 +253,31 @@ export function useReplacedChannels() {
           description: e.message,
         })
       })
-  }, [service, workspace, replaced])
+  }, [service, workspace, replacedUrls])
 }
 
 /** Moves an old link to the channel that took the place of this one */
-export function useFollowLink(url: AutomergeUrl | undefined) {
+export function useFollowLink(channelUrl: AutomergeUrl | undefined) {
   const { service } = useAppContext()
   const navigate = useNavigate()
-  const [replaced] = useReplaced(useMemo(() => (url ? [url] : []), [url]))
+  const [replacedUrl] = useReplaced(
+    useMemo(() => (channelUrl ? [channelUrl] : []), [channelUrl])
+  )
 
   useEffect(() => {
-    if (!replaced) return
+    if (!replacedUrl) return
     let isMounted = true
     service.channels
-      .findCurrent(replaced)
-      .then(({ url }) => {
-        if (!isMounted || url === replaced) return
-        const { search, hash } = location
-        navigate(`/channels/${url}${search}${hash}`, { replace: true })
+      .findCurrent(replacedUrl)
+      .then(({ url: currentUrl }) => {
+        if (!isMounted || currentUrl === replacedUrl) return
+        const { pathname, search, hash } = location
+        const path = pathname.replace(replacedUrl, currentUrl)
+        navigate(`${path}${search}${hash}`, { replace: true })
       })
       .catch(console.error)
     return () => {
       isMounted = false
     }
-  }, [service, navigate, replaced])
+  }, [service, navigate, replacedUrl])
 }

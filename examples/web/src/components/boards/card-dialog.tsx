@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useNames } from "@/hooks/accounts"
+import { runChange } from "@/lib/run-change"
 import type { BoardCard, BoardColumn, ZernoBoard } from "@/service"
 import { formatAgo, formatDateTime } from "@/utilities"
 
@@ -24,7 +25,6 @@ export interface CardDialogProps {
   members: string[] /* Account ids */
   canWrite: boolean
   onClose: () => void
-  run: (what: string, action: () => Promise<unknown>) => Promise<void>
 }
 
 export function CardDialog({ card, onClose, ...props }: CardDialogProps) {
@@ -47,12 +47,11 @@ function Content({
   members,
   canWrite,
   close,
-  run,
 }: ContentProps) {
   const { service, account } = useAppContext()
   const { boards } = service
   const nameOf = useNames()
-  const change = { board, author: account, card: card.id }
+  const change = { board, author: account, cardId: card.id }
   const people = new Set(canWrite ? members : [])
   if (card.who) people.add(card.who)
   const column = columns.find(({ cards }) =>
@@ -60,7 +59,7 @@ function Content({
   )
 
   const write = (field: "title" | "text") => (before: string, after: string) =>
-    run("save the card", () =>
+    runChange("save the card", () =>
       boards.write({
         ...change,
         path: ["cards", card.id, field],
@@ -69,20 +68,20 @@ function Content({
       })
     )
 
-  const move = (id: string) => {
-    if (!id) return
-    const { length } = columns.find((column) => column.id === id)!.cards
-    run("move the card", () =>
-      boards.moveCard({ ...change, column: id, index: length })
+  const move = (columnId: string) => {
+    if (!columnId) return
+    const { cards } = columns.find(({ id }) => id === columnId)!
+    runChange("move the card", () =>
+      boards.moveCard({ ...change, columnId, index: cards.length })
     )
   }
 
   const remove = async () => {
     close()
-    await run("delete the card", async () => {
+    await runChange("delete the card", async () => {
       await boards.removeCard(change)
       const undo = () =>
-        run("bring the card back", () =>
+        runChange("bring the card back", () =>
           boards.bringBackCard({ ...change, card })
         )
       toast(`Deleted "${card.title}"`, {
@@ -134,7 +133,7 @@ function Content({
             disabled={!canWrite}
             value={card.who ?? ""}
             onValueChange={(who) =>
-              run("save the card", () =>
+              runChange("save the card", () =>
                 boards.assign({ ...change, who: who || undefined })
               )
             }

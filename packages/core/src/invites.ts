@@ -3,7 +3,7 @@ import {
   type LocalKeyhive,
 } from "@automerge/automerge-repo-keyhive";
 import type { NetworkAdapter } from "@automerge/automerge-repo-subduction";
-import { MemberedId, type Power } from "@keyhive/keyhive/slim";
+import { type ContactCard, MemberedId, type Power } from "@keyhive/keyhive/slim";
 import type { AccountService } from "./accounts.js";
 import { toHex } from "./bytes.js";
 import { delegations } from "./delegations.js";
@@ -57,24 +57,8 @@ export class InviteService {
     );
     await backend.close();
 
-    // The export is a count byte and entries of a public and a secret key;
-    // the invite needs only the ones its contact card announces
-    const cardHex = toHex(card.toBytes());
-    const entries: Uint8Array[] = [];
-    for (let at = 1; at < exported.length; at += PREKEY_ENTRY_LENGTH) {
-      const entry = exported.slice(at, at + PREKEY_ENTRY_LENGTH);
-      if (cardHex.includes(toHex(entry.slice(0, 32)))) entries.push(entry);
-    }
+    const secret = packSecret(key, announcedPrekeys(card, exported));
     exported.fill(0);
-
-    const secret = new Uint8Array(
-      KEY_LENGTH + 1 + entries.length * PREKEY_ENTRY_LENGTH,
-    );
-    secret.set(key, 0);
-    secret[KEY_LENGTH] = entries.length;
-    for (const [i, entry] of entries.entries()) {
-      secret.set(entry, KEY_LENGTH + 1 + i * PREKEY_ENTRY_LENGTH);
-    }
 
     await this.local.receiveContactCard(card);
     await this.local.addMember(
@@ -154,15 +138,41 @@ export class InviteService {
   }
 }
 
+/** Those that the contact card announces, the invite needs no others */
+function announcedPrekeys(
+  card: ContactCard,
+  exported: Uint8Array /* A count byte, then public and secret keys */,
+): Uint8Array[] {
+  const cardHex = toHex(card.toBytes());
+  const entries: Uint8Array[] = [];
+  for (let at = 1; at < exported.length; at += PREKEY_ENTRY_LENGTH) {
+    const entry = exported.slice(at, at + PREKEY_ENTRY_LENGTH);
+    const publicKey = toHex(entry.slice(0, KEY_LENGTH));
+    if (cardHex.includes(publicKey)) entries.push(entry);
+  }
+  return entries;
+}
+
+/** The signing key, then the prekeys the way keyhive exports them */
+function packSecret(key: Uint8Array, prekeys: Uint8Array[]): Uint8Array {
+  const secret = new Uint8Array(
+    KEY_LENGTH + 1 + prekeys.length * PREKEY_ENTRY_LENGTH,
+  );
+  secret.set(key, 0);
+  secret[KEY_LENGTH] = prekeys.length;
+  for (const [i, prekey] of prekeys.entries()) {
+    secret.set(prekey, KEY_LENGTH + 1 + i * PREKEY_ENTRY_LENGTH);
+  }
+  return secret;
+}
+
 async function joinedBy(
   local: LocalKeyhive,
   group: string,
   invite: string,
 ): Promise<string | undefined> {
-  for (const { issuer, delegate } of await delegations(
-    local,
-    toIdentifier(group),
-  )) {
+  const found = await delegations(local, toIdentifier(group));
+  for (const { issuer, delegate } of found) {
     if (issuer === invite && delegate !== invite) return delegate;
   }
   return undefined;

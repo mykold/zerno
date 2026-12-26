@@ -3,7 +3,7 @@
  * `goneMs` is forgotten, so it has to repeat its signal more often than that.
  */
 export class SignalPeers<State> {
-  private readonly states = new Map<string /* Identity */, State>();
+  private readonly states = new Map<string /* Device id */, State>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(

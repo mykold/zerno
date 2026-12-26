@@ -57,31 +57,28 @@ export class NoteService {
     author: string
     note?: ZernoNote
   }): Promise<AutomergeUrl> {
-    const { group } = args.channel.fullDoc()
-    const note = await this.zerno.documents.create<ZernoNote>(
-      args.note ?? { title: "", text: "" },
-      { group, power: Power.edit() }
-    )
-    await this.put({
-      channel: args.channel,
-      note: note.url,
-      info: {
-        ...(args.note && isBoard(args.note) && { kind: "board" }),
-        author: args.author,
-        created: Date.now(),
-      },
+    const { channel, author, note = { title: "", text: "" } } = args
+    const { group } = channel.fullDoc()
+    const { url } = await this.zerno.documents.create(note, {
+      group,
+      power: Power.edit(),
     })
-    return note.url
+
+    const info: ZernoNoteInfo = { author, created: Date.now() }
+    if (isBoard(note)) info.kind = "board"
+    const shared = await this.contents.shared(channel)
+    await shared.change((d) => (d.notes[url] = info))
+    return url
   }
 
   async pin(args: {
     channel: DocHandle<ZernoChannel>
-    note: AutomergeUrl
+    noteUrl: AutomergeUrl
     pinned: boolean
   }) {
     const shared = await this.contents.shared(args.channel)
     await shared.change((d) => {
-      const info = d.notes[args.note]
+      const info = d.notes[args.noteUrl]
       if (!info) return
       if (args.pinned) info.pinned = true
       else delete info.pinned
@@ -89,21 +86,24 @@ export class NoteService {
   }
 
   /** Deletes the note for everyone, {@link bringBack} undoes it */
-  async remove(args: { channel: DocHandle<ZernoChannel>; note: AutomergeUrl }) {
+  async remove(args: {
+    channel: DocHandle<ZernoChannel>
+    noteUrl: AutomergeUrl
+  }) {
     const shared = await this.contents.shared(args.channel)
     await shared.change((d) => {
-      const info = d.notes[args.note]
+      const info = d.notes[args.noteUrl]
       if (info) info.removed = Date.now()
     })
   }
 
   async bringBack(args: {
     channel: DocHandle<ZernoChannel>
-    note: AutomergeUrl
+    noteUrl: AutomergeUrl
   }) {
     const shared = await this.contents.shared(args.channel)
     await shared.change((d) => {
-      delete d.notes[args.note]?.removed
+      delete d.notes[args.noteUrl]?.removed
     })
   }
 
@@ -130,17 +130,6 @@ export class NoteService {
       }
     }
     localStorage.setItem(SEEN_KEY, JSON.stringify(seen))
-  }
-
-  private async put(args: {
-    channel: DocHandle<ZernoChannel>
-    note: AutomergeUrl
-    info: ZernoNoteInfo
-  }) {
-    const shared = await this.contents.shared(args.channel)
-    await shared.change((d) => {
-      d.notes[args.note] = args.info
-    })
   }
 
   /** Writes an older version of the note as a new change */

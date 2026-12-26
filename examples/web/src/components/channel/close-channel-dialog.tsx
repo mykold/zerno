@@ -16,14 +16,14 @@ import { useAppContext } from "@/app-context"
 import { useSelectedChannelUrl } from "@/hooks/navigation"
 
 export interface CloseChannelDialogProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   name: string
   open: boolean
   setOpen: (open: boolean) => void
 }
 
 export function CloseChannelDialog({
-  url,
+  channelUrl,
   name,
   open,
   setOpen,
@@ -33,8 +33,8 @@ export function CloseChannelDialog({
   const selectedChannelUrl = useSelectedChannelUrl()
 
   const close = async () => {
-    await service.channelList.close({ workspace, channelUrl: url })
-    if (selectedChannelUrl === url) navigate("/")
+    await service.channelList.close({ workspace, channelUrl })
+    if (selectedChannelUrl === channelUrl) navigate("/")
   }
 
   return (
@@ -50,7 +50,7 @@ export function CloseChannelDialog({
           </DialogTitle>
           <DialogDescription>
             The channel leaves your sidebar, but you stay a member. Open it
-            again by its URL at any time, as long as you still have power over
+            again by its link at any time, as long as you still have power over
             it.
           </DialogDescription>
         </DialogHeader>

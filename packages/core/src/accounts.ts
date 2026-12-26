@@ -298,10 +298,7 @@ export class AccountService {
     for (const { subject, delegate } of found) {
       if (delegate !== device || mine.has(subject)) continue;
       // The others are documents that it made
-      const group = await this.local.queue.run(() =>
-        this.local.keyhive().getGroup(toGroupId(subject)),
-      );
-      if (group) mine.add(subject);
+      if (await this.isGroup(subject)) mine.add(subject);
     }
     return [...mine];
   }

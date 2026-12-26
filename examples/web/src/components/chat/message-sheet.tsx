@@ -6,27 +6,29 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { cn } from "cn"
 import { ActionIcon, type MessageAction } from "./actions"
 import { EmojiPopover } from "./emoji-popover"
-import { useQuickReactions } from "./reactions"
+import { useQuickReactions } from "@/hooks/reactions"
+import type { ZernoMessage } from "@/service"
+import { useChat } from "./chat-provider"
 
 export interface MessageSheetProps {
+  message: ZernoMessage
+  actions: MessageAction[]
   open: boolean
   setOpen: (open: boolean) => void
-  actions: MessageAction[]
-  canReact: boolean
-  onReact: (emoji: string) => void
 }
 
+/** The menu of a message on a phone */
 export function MessageSheet({
+  message,
+  actions,
   open,
   setOpen,
-  actions,
-  canReact,
-  onReact,
 }: MessageSheetProps) {
+  const chat = useChat()
   const [quick, rememberRecentEmoji] = useQuickReactions()
 
   const react = (emoji: string) => {
-    onReact(emoji)
+    chat.react(message, emoji)
     setOpen(false)
   }
 
@@ -39,7 +41,7 @@ export function MessageSheet({
         className="gap-1 rounded-t-xl p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         <SheetTitle className="sr-only">Message</SheetTitle>
-        {canReact && (
+        {chat.canWrite && (
           <div className="mb-1 flex justify-between border-b pr-10 pb-2">
             {quick.map((emoji) => (
               <Button

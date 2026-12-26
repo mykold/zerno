@@ -64,7 +64,7 @@ export class Service {
   /** Frees the place of what was deleted long ago */
   async eraseRemoved(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
     const channels: DocHandle<ZernoChannel>[] = []
-    for (const url of workspace.fullDoc().channels) {
+    for (const url of workspace.fullDoc().channelUrls) {
       const channel = this.zerno.documents.get<ZernoChannel>(url)
       if (channel) channels.push(channel)
     }
@@ -73,7 +73,7 @@ export class Service {
 
   /** Why the account cannot open on this device, if it cannot */
   async accountProblem(
-    workspace: AutomergeUrl
+    workspaceUrl: AutomergeUrl
   ): Promise<AccountProblem | undefined> {
     const { accounts, identity } = this.zerno
     const mine = await accounts.mine()
@@ -81,14 +81,15 @@ export class Service {
       if ((await accounts.devices(account)).includes(identity.id)) return
     }
     if (mine.length > 0) return "removed"
-    const { pieces } = await this.stored.measureDocument(workspace)
+    const { pieces } = await this.stored.measureDocument(workspaceUrl)
     return pieces === 0 ? "lost" : undefined
   }
 
-  /** Brings the data of this account to the version of this build */
-  async migrate(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
-    await this.workspaces.documents.migrate(workspace)
-    const { account, channels } = workspace.fullDoc()
-    for (const url of channels) await this.channels.migrate(url, account)
+  /** Upgrades the channels that this account administers */
+  async migrateChannels(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    const { account, channelUrls } = workspace.fullDoc()
+    for (const channelUrl of channelUrls) {
+      await this.channels.migrate(channelUrl, account)
+    }
   }
 }

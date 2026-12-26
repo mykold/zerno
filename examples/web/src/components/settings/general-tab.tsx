@@ -32,10 +32,8 @@ const THEME_ICONS = {
 const SCALES = [80, 90, 100, 110, 120]
 
 export function GeneralTab() {
-  const { sound, notifications, scale, loadLimit } = useSyncExternalStore(
-    onSettingsChange,
-    () => settings
-  )
+  const { sound, notifications, isMuted, scale, loadLimit } =
+    useSyncExternalStore(onSettingsChange, () => settings)
   const { theme, setTheme } = useTheme()
   const install = useInstall()
   const isComputer = detectDevice().kind === "desktop"
@@ -108,6 +106,18 @@ export function GeneralTab() {
       </Setting>
 
       <Setting
+        title="Mute"
+        about="No notifications and no sound until you turn it off"
+        htmlFor="settings-mute"
+      >
+        <Switch
+          id="settings-mute"
+          checked={isMuted}
+          onCheckedChange={(isMuted) => changeSettings({ isMuted })}
+        />
+      </Setting>
+
+      <Setting
         title="Load files automatically"
         about="Photos and files up to this size, larger ones wait for a tap"
         wraps
@@ -141,6 +151,7 @@ function AutostartSetting() {
 
   useEffect(() => {
     desktop.opensAtLogin().then(setIsOn, console.error)
+    return desktop.on("autostart", setIsOn)
   }, [])
 
   const turn = async (on: boolean) => {

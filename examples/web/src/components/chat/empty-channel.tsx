@@ -18,24 +18,24 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
 import { useChannelPane } from "@/hooks/navigation"
 import { useCanWrite, useSavedUrl } from "@/hooks/channels"
-import { useChannelClock } from "@/hooks/messages"
+import { useSend } from "@/hooks/messages"
 import type { ZernoChannel } from "@/service"
 
 const SHOWN_MEMBERS = 5
 const GREETINGS = ["👋 Hi everyone", "🎉"]
 
 export interface EmptyChannelProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   channel: ZernoChannel
 }
 
 /** A channel without messages: invite someone, or say hi */
-export function EmptyChannel({ url, channel }: EmptyChannelProps) {
+export function EmptyChannel({ channelUrl, channel }: EmptyChannelProps) {
   const { account } = useAppContext()
   const members = useGroupMembers(channel.group)
-  const canWrite = useCanWrite(url)
+  const canWrite = useCanWrite(channelUrl)
   const pane = useChannelPane()
-  const isSaved = useSavedUrl() === url
+  const isSaved = useSavedUrl() === channelUrl
 
   const name = <EmojiText text={channel.name} />
   const others = members.filter((member) => member.id !== account)
@@ -113,7 +113,7 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Greetings url={url} />
+        <Greetings channelUrl={channelUrl} />
       </EmptyContent>
     </Empty>
   )
@@ -121,21 +121,15 @@ export function EmptyChannel({ url, channel }: EmptyChannelProps) {
 
 // MARK: Greetings
 
-function Greetings({ url }: { url: AutomergeUrl }) {
-  const { service, account } = useAppContext()
-  const handle = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const clock = useChannelClock(url)
+function Greetings({ channelUrl }: { channelUrl: AutomergeUrl }) {
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
+  const send = useSend(channel)
   const [isSending, setIsSending] = useState(false)
 
-  const send = async (content: string) => {
+  const greet = async (content: string) => {
     setIsSending(true)
     try {
-      await service.messages.send({
-        channel: handle,
-        author: account,
-        content,
-        after: clock,
-      })
+      await send({ content })
     } catch (e) {
       toast.error("Could not send message", {
         description: (e as Error).message,
@@ -151,7 +145,7 @@ function Greetings({ url }: { url: AutomergeUrl }) {
           key={greeting}
           variant="outline"
           disabled={isSending}
-          onClick={() => send(greeting)}
+          onClick={() => greet(greeting)}
         >
           <EmojiText text={greeting} />
         </Button>

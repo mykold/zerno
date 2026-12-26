@@ -10,13 +10,14 @@ import {
   UserCheckIcon,
 } from "lucide-react"
 import { toast } from "sonner"
-import { useDocHandle, useDocSelector } from "zerno-react"
+import { useDocHandle, useDocSelector, type DocHandle } from "zerno-react"
 
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useCopied } from "@/hooks/browser"
 import { QrCode } from "@/components/qr-code"
 import {
   AccountName,
@@ -27,8 +28,9 @@ import { Timestamp } from "@/components/timestamp"
 import { PowerBadge } from "@/components/member-row"
 import { PowerSelect } from "@/components/power-select"
 import { useAppContext } from "@/app-context"
-import { useChannelContent } from "@/hooks/channels"
+import { usePickedPower } from "@/hooks/channels"
 import { askToNotify, notifyPermission } from "@/hooks/notifications"
+import { hasExpired } from "@/lib/invite-link"
 import type { ZernoChannel, ZernoInvite } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -50,8 +52,9 @@ const LIFETIMES = [
   { value: "week", label: "7 days", ms: 7 * 24 * HOUR },
 ]
 
-function isExpired(invite: ZernoInvite): boolean {
-  return !invite.joined && !!invite.expires && invite.expires <= Date.now()
+function isPendingInviteExpired(invite: ZernoInvite): boolean {
+  if (invite.joined) return false
+  return hasExpired(invite)
 }
 
 // MARK: InviteStatus
@@ -65,7 +68,7 @@ function InviteStatus({ invite }: { invite: ZernoInvite }) {
       </span>
     )
   }
-  if (isExpired(invite)) {
+  if (isPendingInviteExpired(invite)) {
     return (
       <span className="flex items-center gap-1.5">
         <TimerOffIcon className="size-4 text-muted-foreground" />
@@ -83,21 +86,20 @@ function InviteStatus({ invite }: { invite: ZernoInvite }) {
 
 // MARK: InvitesView
 
-export function InvitesView({ url, setView }: ViewProps) {
-  const content = useChannelContent(url)
-  const invites = Object.entries(content?.invites ?? {}).sort(
+export function InvitesView({ invites, setView }: ViewProps) {
+  const newest = Object.entries(invites).sort(
     ([, a], [, b]) => b.created - a.created
   )
 
   return (
     <>
       <PaneBody>
-        {invites.length === 0 && (
+        {newest.length === 0 && (
           <p className="text-sm text-muted-foreground">No invite links yet.</p>
         )}
-        {invites.length > 0 && (
+        {newest.length > 0 && (
           <List>
-            {invites.map(([id, invite]) => (
+            {newest.map(([id, invite]) => (
               <ListButton
                 key={id}
                 onClick={() => setView({ name: "invite", id })}
@@ -134,10 +136,10 @@ export function InvitesView({ url, setView }: ViewProps) {
 
 // MARK: NewInviteView
 
-export function NewInviteView({ url, setView }: ViewProps) {
+export function NewInviteView({ channelUrl, setView }: ViewProps) {
   const { workspace, service } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const [power, setPower] = useState<string | undefined>()
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
+  const [power, setPower] = usePickedPower(channelUrl, { withoutAdmin: true })
   const [lifetime, setLifetime] = useState("week")
   const [note, setNote] = useState("")
   const [creating, setCreating] = useState(false)
@@ -171,7 +173,7 @@ export function NewInviteView({ url, setView }: ViewProps) {
         <div className="grid gap-2">
           <Label>Power</Label>
           <PowerSelect
-            url={url}
+            channelUrl={channelUrl}
             value={power}
             onValueChange={setPower}
             forPerson
@@ -222,36 +224,79 @@ export function NewInviteView({ url, setView }: ViewProps) {
   )
 }
 
-// MARK: InviteView
+// MARK: InviteLink
 
-export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
-  const { account, workspace, service } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const content = useChannelContent(url)
-  const link = useDocSelector(workspace, (d) => d.invites?.[id])
-  const [revoking, setRevoking] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const invite = content?.invites[id]
-  const [note, setNote] = useState(invite?.note ?? "")
+interface InviteLinkProps {
+  link: string
+  channelName: string
+}
 
-  // Revoked here or on another device
-  useEffect(() => {
-    if (content && !invite) setView({ name: "invites" })
-  }, [content, invite, setView])
+function InviteLink({ link, channelName }: InviteLinkProps) {
+  const [copied, showCopied] = useCopied()
 
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 2000)
-    return () => clearTimeout(timer)
-  }, [copied])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+    } catch (e) {
+      toast.error("Could not copy the link", {
+        description: (e as Error).message,
+      })
+      return
+    }
+    showCopied()
+  }
 
-  if (!invite) return null
+  const share = async () => {
+    try {
+      await navigator.share({ title: `Join #${channelName}`, url: link })
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return
+      toast.error("Could not share the link", {
+        description: (e as Error).message,
+      })
+    }
+  }
 
-  const canRevoke =
-    invite.creator === account || channel.fullDoc().owner === account
-  const isUsable = !invite.joined && !isExpired(invite)
+  return (
+    <div className="grid justify-items-center gap-3">
+      <QrCode
+        value={link}
+        label="Invite link"
+        className="aspect-square w-full max-w-64"
+      />
+      <div className="grid w-full grid-cols-2 gap-2">
+        <Button variant="outline" size="sm" onClick={copy}>
+          {copied ? <CheckIcon /> : <CopyIcon />}
+          {copied ? "Copied" : "Copy link"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={share}
+          disabled={!("share" in navigator)}
+        >
+          <Share2Icon />
+          Share
+        </Button>
+      </div>
+    </div>
+  )
+}
 
-  const saveNote = async () => {
+// MARK: InviteNote
+
+interface InviteNoteProps {
+  channel: DocHandle<ZernoChannel>
+  id: string
+  invite: ZernoInvite
+}
+
+function InviteNote({ channel, id, invite }: InviteNoteProps) {
+  const { service } = useAppContext()
+  const saved = invite.note ?? ""
+  const [note, setNote] = useState(saved)
+
+  const save = async () => {
     try {
       await service.channels.editInviteNote({ channel, id, note })
     } catch (e) {
@@ -263,31 +308,57 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
     toast.success("Note saved")
   }
 
-  const copy = async (link: string) => {
-    try {
-      await navigator.clipboard.writeText(link)
-    } catch (e) {
-      toast.error("Could not copy the link", {
-        description: (e as Error).message,
-      })
-      return
-    }
-    setCopied(true)
-  }
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="invite-note">Note</Label>
+      <Textarea
+        id="invite-note"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="e.g. For Bob from work"
+        className="min-h-16"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          Everyone in the channel sees it.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={save}
+          disabled={note.trim() === saved}
+        >
+          Save
+        </Button>
+      </div>
+    </div>
+  )
+}
 
-  const share = async (link: string) => {
-    try {
-      await navigator.share({
-        title: `Join #${channel.fullDoc().name}`,
-        url: link,
-      })
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return
-      toast.error("Could not share the link", {
-        description: (e as Error).message,
-      })
-    }
-  }
+// MARK: InviteView
+
+export function InviteView({
+  channelUrl,
+  invites,
+  id,
+  setView,
+}: ViewProps & { id: string }) {
+  const { account, workspace, service } = useAppContext()
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
+  const link = useDocSelector(workspace, (d) => d.invites[id])
+  const [revoking, setRevoking] = useState(false)
+  const invite = invites[id]
+
+  // Revoked here or on another device
+  useEffect(() => {
+    if (!invite) setView({ name: "invites" })
+  }, [invite, setView])
+
+  if (!invite) return null
+
+  const canRevoke =
+    invite.creator === account || channel.fullDoc().owner === account
+  const isUsable = !invite.joined && !isPendingInviteExpired(invite)
 
   const revoke = async () => {
     setRevoking(true)
@@ -307,28 +378,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
     <>
       <PaneBody>
         {isUsable && link && (
-          <div className="grid justify-items-center gap-3">
-            <QrCode
-              value={link}
-              label="Invite link"
-              className="aspect-square w-full max-w-64"
-            />
-            <div className="grid w-full grid-cols-2 gap-2">
-              <Button variant="outline" size="sm" onClick={() => copy(link)}>
-                {copied ? <CheckIcon /> : <CopyIcon />}
-                {copied ? "Copied" : "Copy link"}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => share(link)}
-                disabled={!("share" in navigator)}
-              >
-                <Share2Icon />
-                Share
-              </Button>
-            </div>
-          </div>
+          <InviteLink link={link} channelName={channel.fullDoc().name} />
         )}
 
         {isUsable && !link && (
@@ -373,31 +423,7 @@ export function InviteView({ url, id, setView }: ViewProps & { id: string }) {
           </Detail>
         </Details>
 
-        {canRevoke && (
-          <div className="grid gap-2">
-            <Label htmlFor="invite-note">Note</Label>
-            <Textarea
-              id="invite-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. For Bob from work"
-              className="min-h-16"
-            />
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">
-                Everyone in the channel sees it.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={saveNote}
-                disabled={note.trim() === (invite.note ?? "")}
-              >
-                Save
-              </Button>
-            </div>
-          </div>
-        )}
+        {canRevoke && <InviteNote channel={channel} id={id} invite={invite} />}
       </PaneBody>
       {canRevoke && (
         <PaneFooter>

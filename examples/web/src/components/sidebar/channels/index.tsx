@@ -28,6 +28,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAppContext } from "@/app-context"
 import { useSelectedChannelUrl } from "@/hooks/navigation"
+import { channelPath } from "@/lib/channel-link"
 import { cn } from "cn"
 import { Channel } from "./channel"
 
@@ -45,14 +46,14 @@ export function ChannelItemSkeleton() {
 // MARK: ChannelRow
 
 interface ChannelRowProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   onMove: (by: number) => void
   children: React.ReactNode
 }
 
-function ChannelRow({ url, onMove, children }: ChannelRowProps) {
+function ChannelRow({ channelUrl, onMove, children }: ChannelRowProps) {
   const { setNodeRef, listeners, transform, transition, isDragging } =
-    useSortable({ id: url })
+    useSortable({ id: channelUrl })
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!e.altKey) return
@@ -86,25 +87,25 @@ function ChannelRow({ url, onMove, children }: ChannelRowProps) {
 const onlyVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
 export interface ChannelsProps {
-  urls: AutomergeUrl[]
+  channelUrls: AutomergeUrl[]
 }
 
-export function Channels({ urls }: ChannelsProps) {
+export function Channels({ channelUrls }: ChannelsProps) {
   const navigate = useNavigate()
 
   const { workspace, service } = useAppContext()
   const selectedChannelUrl = useSelectedChannelUrl()
 
   // The dropped row stays in its new place while the change is written
-  const [shown, setShown] = useOptimistic(urls)
+  const [shownUrls, setShownUrls] = useOptimistic(channelUrls)
   const move = (from: number, to: number) => {
-    if (to < 0 || to >= shown.length || from === to) return
+    if (to < 0 || to >= shownUrls.length || from === to) return
     startTransition(async () => {
-      setShown(arrayMove(shown, from, to))
+      setShownUrls(arrayMove(shownUrls, from, to))
       try {
         await service.channelList.move({
           workspace,
-          channelUrl: shown[from],
+          channelUrl: shownUrls[from],
           index: to,
         })
       } catch (e) {
@@ -125,8 +126,8 @@ export function Channels({ urls }: ChannelsProps) {
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over) return
     move(
-      shown.indexOf(active.id as AutomergeUrl),
-      shown.indexOf(over.id as AutomergeUrl)
+      shownUrls.indexOf(active.id as AutomergeUrl),
+      shownUrls.indexOf(over.id as AutomergeUrl)
     )
   }
 
@@ -134,7 +135,7 @@ export function Channels({ urls }: ChannelsProps) {
     <>
       <SidebarGroup>
         <SidebarGroupLabel>Channels</SidebarGroupLabel>
-        {urls.length === 0 && (
+        {channelUrls.length === 0 && (
           <p className="px-2 py-1 text-xs whitespace-normal text-muted-foreground md:hidden">
             No channels yet. Create or open one above.
           </p>
@@ -145,27 +146,31 @@ export function Channels({ urls }: ChannelsProps) {
           modifiers={[onlyVertical]}
           onDragEnd={handleDragEnd}
         >
-          <SortableContext items={shown} strategy={verticalListSortingStrategy}>
+          <SortableContext
+            items={shownUrls}
+            strategy={verticalListSortingStrategy}
+          >
             <SidebarMenu>
-              {shown.map((url, index) => {
-                const onChannelSelect = () => navigate(`/channels/${url}`)
+              {shownUrls.map((channelUrl, index) => {
+                const onChannelSelect = () =>
+                  navigate(channelPath({ channelUrl }))
                 const onChannelClose = async () => {
                   await service.channelList.close({
                     workspace,
-                    channelUrl: url,
+                    channelUrl,
                   })
-                  if (selectedChannelUrl === url) navigate("/")
+                  if (selectedChannelUrl === channelUrl) navigate("/")
                 }
 
                 return (
                   <ChannelRow
-                    key={url}
-                    url={url}
+                    key={channelUrl}
+                    channelUrl={channelUrl}
                     onMove={(by) => move(index, index + by)}
                   >
                     <Channel
-                      url={url}
-                      isSelected={selectedChannelUrl === url}
+                      channelUrl={channelUrl}
+                      isSelected={selectedChannelUrl === channelUrl}
                       onChannelSelect={onChannelSelect}
                       onChannelClose={onChannelClose}
                     />

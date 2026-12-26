@@ -7,13 +7,13 @@ import type { ZernoWorkspace } from "./workspaces.js"
 /** Your channels: only which ones, their order and what you have read there */
 export interface ZernoChannelList {
   // TODO: Consider replacing with a map-based set (`Record<AutomergeUrl, true>`) for O(1) lookups
-  channels: AutomergeUrl[]
+  channelUrls: AutomergeUrl[]
   // Sorts the channels: moving one writes only its own key, so two devices can
   // move channels at the same time
-  order?: Record<AutomergeUrl /* channel */, string>
-  // The channel for what you save, only you are in it. Also in `channels`, so
+  order: Record<AutomergeUrl /* channel */, string>
+  // The channel for what you save, only you are in it. Also in `channelUrls`, so
   // one that another device made at the same time stays an ordinary channel
-  saved?: AutomergeUrl /* ZernoChannel */
+  savedUrl?: AutomergeUrl /* ZernoChannel */
   lastRead: Record<AutomergeUrl, Record<string /* Account id */, number>>
 }
 
@@ -22,10 +22,10 @@ export interface ZernoChannelList {
  * before there was an order, they come last
  */
 export function orderedChannels(
-  channels: AutomergeUrl[],
-  order: ZernoChannelList["order"] = {}
+  channelUrls: AutomergeUrl[],
+  order: ZernoChannelList["order"]
 ): AutomergeUrl[] {
-  return [...new Set(channels)].sort((a, b) => {
+  return [...new Set(channelUrls)].sort((a, b) => {
     const [keyA, keyB] = [order[a], order[b]]
     if (!keyA && !keyB) return 0
     if (!keyA) return 1
@@ -37,11 +37,10 @@ export function orderedChannels(
 }
 
 /** Adds the channel above the others */
-export function addToList(d: ZernoChannelList, channel: AutomergeUrl): void {
-  const first = orderedChannels(d.channels, d.order).at(0)
-  d.channels.push(channel)
-  d.order ??= {}
-  d.order[channel] = generateKeyBetween(null, first && d.order[first])
+export function addToList(d: ZernoChannelList, channelUrl: AutomergeUrl): void {
+  const firstUrl = orderedChannels(d.channelUrls, d.order).at(0)
+  d.channelUrls.push(channelUrl)
+  d.order[channelUrl] = generateKeyBetween(null, firstUrl && d.order[firstUrl])
 }
 
 export class ChannelListService {
@@ -49,7 +48,7 @@ export class ChannelListService {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
-    if (args.workspace.fullDoc().channels.some((c) => c === args.channel.url)) {
+    if (args.workspace.fullDoc().channelUrls.includes(args.channel.url)) {
       throw new Error("Channel already opened in your workspace")
     }
     await args.workspace.change((d) => addToList(d, args.channel.url))
@@ -61,9 +60,9 @@ export class ChannelListService {
     channelUrl: AutomergeUrl
     index: number
   }): Promise<void> {
-    const { channels, order = {}, saved } = args.workspace.fullDoc()
-    const urls = orderedChannels(channels, order).filter(
-      (url) => url !== args.channelUrl && url !== saved
+    const { channelUrls, order, savedUrl } = args.workspace.fullDoc()
+    const urls = orderedChannels(channelUrls, order).filter(
+      (url) => url !== args.channelUrl && url !== savedUrl
     )
     urls.splice(args.index, 0, args.channelUrl)
 
@@ -73,7 +72,6 @@ export class ChannelListService {
     const to = isLast ? null : order[urls[args.index + 1]]
 
     await args.workspace.change((d) => {
-      d.order ??= {}
       const fits =
         from !== undefined && to !== undefined && (!from || !to || from < to)
       if (fits) {
@@ -108,24 +106,24 @@ export class ChannelListService {
   /** The channel has another address since it was upgraded */
   async replace(args: {
     workspace: DocHandle<ZernoWorkspace>
-    from: AutomergeUrl
-    to: AutomergeUrl
+    fromUrl: AutomergeUrl
+    toUrl: AutomergeUrl
   }): Promise<void> {
-    const { from, to } = args
+    const { fromUrl, toUrl } = args
     await args.workspace.change((d) => {
       const before = args.workspace.fullDoc()
-      const index = d.channels.indexOf(from)
+      const index = d.channelUrls.indexOf(fromUrl)
       if (index === -1) return
       // Set in place: two devices that do it at once do not add it twice
-      if (d.channels.includes(to)) d.channels.splice(index, 1)
-      else d.channels[index] = to
-      if (d.saved === from) d.saved = to
+      if (d.channelUrls.includes(toUrl)) d.channelUrls.splice(index, 1)
+      else d.channelUrls[index] = toUrl
+      if (d.savedUrl === fromUrl) d.savedUrl = toUrl
       for (const field of ["order", "lastRead", "drafts"] as const) {
         const map = d[field]
-        if (!map?.[from]) continue
+        if (!map[fromUrl]) continue
         // An object that is in a document already cannot be put there again
-        map[to] ??= structuredClone(before[field]![from])
-        delete map[from]
+        map[toUrl] ??= structuredClone(before[field][fromUrl])
+        delete map[fromUrl]
       }
     })
   }
@@ -136,10 +134,10 @@ export class ChannelListService {
   }): Promise<void> {
     await args.workspace.change((d) => {
       // Two devices that added it at the same time left it here twice
-      for (let i = d.channels.length - 1; i >= 0; i--) {
-        if (d.channels[i] === args.channelUrl) d.channels.splice(i, 1)
+      for (let i = d.channelUrls.length - 1; i >= 0; i--) {
+        if (d.channelUrls[i] === args.channelUrl) d.channelUrls.splice(i, 1)
       }
-      delete d.order?.[args.channelUrl]
+      delete d.order[args.channelUrl]
     })
   }
 }

@@ -1,24 +1,12 @@
-import { useEffect } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useChannelPower } from "@/hooks/channels"
+import { useAllowedPowers } from "@/hooks/channels"
+import { POWERS } from "@/lib/powers"
 import { cn } from "cn"
 
-// Every power includes the ones before it
-const POWERS = [
-  {
-    value: "relay",
-    level: 0,
-    about: "Keeps and forwards the channel without reading it",
-  },
-  { value: "read", level: 1, about: "Relay, plus reads messages" },
-  { value: "edit", level: 2, about: "Read, plus sends messages" },
-  { value: "admin", level: 3, about: "Edit, plus gives and takes away powers" },
-]
-
 export interface PowerSelectProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   value?: string
   onValueChange: (v: string) => void
   // A person needs at least read, and rarely more than edit
@@ -26,26 +14,13 @@ export interface PowerSelectProps {
 }
 
 export function PowerSelect({
-  url,
+  channelUrl,
   value,
   onValueChange,
   forPerson,
 }: PowerSelectProps) {
-  const myPower = useChannelPower(url)
-
+  const allowed = useAllowedPowers(channelUrl)
   const powers = forPerson ? POWERS.filter((p) => p.value !== "relay") : POWERS
-  const allowed = powers.filter(
-    (power) => myPower && myPower.level >= power.level
-  )
-  const presetValue = allowed.findLast(
-    (power) => !forPerson || power.value !== "admin"
-  )?.value
-
-  useEffect(() => {
-    if (!presetValue || value) return
-    onValueChange(presetValue)
-  }, [presetValue, value, onValueChange])
-
   const selected = POWERS.find((power) => power.value === value)
 
   return (

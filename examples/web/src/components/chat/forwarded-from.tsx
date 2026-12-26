@@ -30,7 +30,7 @@ export function ForwardedAuthor({ forwarded }: { forwarded: ZernoForwarded }) {
 export function ForwardedSource({ forwarded }: { forwarded: ZernoForwarded }) {
   const { workspace } = useAppContext()
   const isMine = useDocSelector(workspace, (d) =>
-    d.channels.includes(forwarded.channel)
+    d.channelUrls.includes(forwarded.channel)
   )
   const { date, time } = formatTimestamp(forwarded.createdAt)
 
@@ -41,8 +41,8 @@ export function ForwardedSource({ forwarded }: { forwarded: ZernoForwarded }) {
         Forwarded
         {isMine && (
           <SourceChannel
-            channel={forwarded.channel}
-            message={forwarded.message}
+            channelUrl={forwarded.channel}
+            messageId={forwarded.message}
           />
         )}
       </span>
@@ -54,18 +54,18 @@ export function ForwardedSource({ forwarded }: { forwarded: ZernoForwarded }) {
 }
 
 interface SourceChannelProps {
-  channel: AutomergeUrl
-  message: string
+  channelUrl: AutomergeUrl
+  messageId: string
 }
 
-function SourceChannel({ channel: url, message }: SourceChannelProps) {
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
+function SourceChannel({ channelUrl, messageId }: SourceChannelProps) {
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
   if (!channel) return null
   return (
     <>
       {" from "}
       <span className="underline-offset-2 hover:underline">
-        <MessageLink href={channelLink({ channel: url, message })}>
+        <MessageLink href={channelLink({ channelUrl, messageId })}>
           #<EmojiText text={channel.name} />
         </MessageLink>
       </span>

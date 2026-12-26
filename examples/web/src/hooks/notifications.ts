@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import { useDocSelector, useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { desktop, isDesktopApp } from "@/lib/desktop"
+import { channelPath } from "@/lib/channel-link"
 import { previewOf } from "@/lib/mentions"
 import { useNames } from "@/hooks/accounts"
-import { useChannelContent } from "@/hooks/channels"
+import { openSettings } from "@/hooks/navigation"
 import { useLatestLists, useMessages } from "@/hooks/messages"
 import {
   messageText,
@@ -15,7 +16,7 @@ import {
   type ZernoMessage,
   type ZernoShared,
 } from "@/service"
-import { settings } from "@/settings"
+import { changeSettings, onSettingsChange, settings } from "@/settings"
 
 /** iOS Safari has no Notification outside an installed app */
 export const canNotify = isDesktopApp || "Notification" in window
@@ -50,11 +51,36 @@ async function notify(title: string, options: NotificationOptions = {}) {
   else new Notification(title, options)
 }
 
+// MARK: Mute
+
+export function useIsMuted(): boolean {
+  return useSyncExternalStore(onSettingsChange, () => settings.isMuted)
+}
+
+/** The menu of the desktop app in the tray, its check mark follows ours */
+export function useTrayMenu() {
+  const isMuted = useIsMuted()
+
+  useEffect(() => {
+    if (isDesktopApp) desktop.showMuted(isMuted).catch(console.error)
+  }, [isMuted])
+
+  useEffect(() => {
+    const stops = [
+      desktop.on("muted", (isMuted) => changeSettings({ isMuted })),
+      desktop.on("settings", () => openSettings("general")),
+    ]
+    return () => {
+      for (const stop of stops) stop()
+    }
+  }, [])
+}
+
 // MARK: New messages
 
 function useNewMessage(
   messages: ZernoMessage[],
-  myId: string,
+  account: string,
   onNewMessage: (message: ZernoMessage) => void
 ) {
   const latestRef = useRef<{ id: string; clock: number } | null>(null)
@@ -72,17 +98,17 @@ function useNewMessage(
     if (latest.id === previous.id || latest.clock <= previous.clock) {
       return
     }
-    if (latest.author === myId) return
+    if (latest.author === account) return
 
     onNewMessage(latest)
-  }, [messages, myId, onNewMessage])
+  }, [messages, account, onNewMessage])
 }
 
-export function useNewMessageTitle(messages: ZernoMessage[], myId: string) {
+export function useNewMessageTitle(messages: ZernoMessage[], account: string) {
   const unreadsRef = useRef(0)
   const baseTitleRef = useRef(document.title)
 
-  useNewMessage(messages, myId, () => {
+  useNewMessage(messages, account, () => {
     if (!isAway()) return
 
     unreadsRef.current += 1
@@ -113,27 +139,31 @@ export function useNewMessageTitle(messages: ZernoMessage[], myId: string) {
 }
 
 /** Tells about a message from someone else while the app is not in focus */
-export function useMessageNotifications(url: AutomergeUrl, play: () => void) {
-  const { account: myId } = useAppContext()
+export function useMessageNotifications(
+  channelUrl: AutomergeUrl,
+  play: () => void
+) {
+  const { account } = useAppContext()
   const nameOf = useNames()
-  const [channel] = useDocument<ZernoChannel>(url, { suspense: false })
-  const messages = useMessages(useLatestLists(useChannelContent(url)?.messages))
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
+  const messages = useMessages(useLatestLists(channelUrl))
 
   const onNewMessage = useCallback(
     (message: ZernoMessage) => {
       if (!isAway()) return
-      if (settings.sound) play()
       if (isDesktopApp) desktop.markUnread().catch(console.error)
+      if (settings.isMuted) return
+      if (settings.sound) play()
       if (!settings.notifications || notifyPermission() !== "granted") return
       notify(`#${channel?.name}`, {
         body: `${nameOf(message.author)}: ${previewOf(messageText(message), nameOf)}`,
-        tag: url,
-        data: { path: `/channels/${url}` },
+        tag: channelUrl,
+        data: { path: channelPath({ channelUrl }) },
       }).catch(console.error)
     },
-    [channel?.name, nameOf, url, play]
+    [channel?.name, nameOf, channelUrl, play]
   )
-  useNewMessage(messages, myId, onNewMessage)
+  useNewMessage(messages, account, onNewMessage)
 }
 
 // MARK: New members
@@ -153,7 +183,7 @@ function joinedThrough(shared: ZernoShared, creator: string): Set<string> {
 export function useJoinNotifications() {
   const { workspace, account, service } = useAppContext()
   // A string, so typing a draft does not watch the channels again
-  const urls = useDocSelector(workspace, (d) => d.channels.join(" "))
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls.join(" "))
   const nameOf = useNames()
   const nameOfRef = useRef(nameOf)
   useEffect(() => {
@@ -164,9 +194,9 @@ export function useJoinNotifications() {
     let isMounted = true
     const stops: (() => void)[] = []
 
-    for (const url of urls.split(" ").filter(Boolean)) {
+    for (const channelUrl of channelUrls.split(" ").filter(Boolean)) {
       service.channels
-        .find(url as AutomergeUrl)
+        .find(channelUrl as AutomergeUrl)
         .then(async (channel) => {
           if (!service.channels.isCurrent(channel.fullDoc())) return
           const shared = await service.contents.shared(channel)
@@ -177,7 +207,7 @@ export function useJoinNotifications() {
             const joined = joinedThrough(doc, account)
             for (const id of joined) {
               if (seen.has(id)) continue
-              const member = doc.invites[id]!.joined!
+              const member = doc.invites[id].joined!
               const { name } = channel.fullDoc()
               notifyJoined(`${nameOfRef.current(member)} joined #${name}`)
             }
@@ -193,10 +223,11 @@ export function useJoinNotifications() {
       isMounted = false
       for (const stop of stops) stop()
     }
-  }, [service, account, urls])
+  }, [service, account, channelUrls])
 }
 
 function notifyJoined(text: string) {
+  if (settings.isMuted) return
   if (document.hidden && notifyPermission() === "granted") {
     notify(text, { silent: !settings.sound }).catch(console.error)
     return

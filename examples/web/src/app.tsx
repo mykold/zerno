@@ -24,7 +24,8 @@ import {
   ChannelMessageList,
   ChannelMessageListSkeleton,
 } from "@/components/chat/list"
-import { ChannelInput, ChannelInputSkeleton } from "@/components/channel/input"
+import { ComposerSkeleton } from "@/components/channel/composer"
+import { ChannelInput } from "@/components/channel/input"
 import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
@@ -58,17 +59,30 @@ export function ChannelSkeleton() {
         <SidebarTrigger className="md:hidden" />
       </div>
       <ChannelMessageListSkeleton />
-      <ChannelInputSkeleton />
+      <ComposerSkeleton />
     </div>
   )
 }
 
-function ChannelUnavailable({ url }: { url: AutomergeUrl }) {
+interface ChannelClosedProps {
+  channelUrl: AutomergeUrl
+  icon: React.ReactNode
+  title: string
+  description: string
+}
+
+/** For a channel in the sidebar that does not open */
+function ChannelClosed({
+  channelUrl,
+  icon,
+  title,
+  description,
+}: ChannelClosedProps) {
   const { service, workspace } = useAppContext()
   const navigate = useNavigate()
 
   const close = async () => {
-    await service.channelList.close({ workspace, channelUrl: url })
+    await service.channelList.close({ workspace, channelUrl })
     navigate("/")
   }
 
@@ -79,48 +93,11 @@ function ChannelUnavailable({ url }: { url: AutomergeUrl }) {
       </div>
       <Empty className="w-full flex-1">
         <EmptyHeader className="max-w-md">
-          <EmptyMedia variant="icon" className="size-10">
-            <ShieldQuestionIcon className="size-5" />
+          <EmptyMedia variant="icon" className="size-10 [&_svg]:size-5">
+            {icon}
           </EmptyMedia>
-          <EmptyTitle className="text-lg">Channel unavailable</EmptyTitle>
-          <EmptyDescription className="text-sm">
-            It appears once it syncs and you have power over it.
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button variant="destructive" size="sm" onClick={close}>
-          <XIcon />
-          Close
-        </Button>
-      </Empty>
-    </div>
-  )
-}
-
-// A removed member's device cannot open the channel again after a reload
-function ChannelNoAccess({ url }: { url: AutomergeUrl }) {
-  const { service, workspace } = useAppContext()
-  const navigate = useNavigate()
-
-  const close = async () => {
-    await service.channelList.close({ workspace, channelUrl: url })
-    navigate("/")
-  }
-
-  return (
-    <div className="flex h-dvh w-full flex-col bg-background">
-      <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
-        <SidebarTrigger className="md:hidden" />
-      </div>
-      <Empty className="w-full flex-1">
-        <EmptyHeader className="max-w-md">
-          <EmptyMedia variant="icon" className="size-10">
-            <ShieldOffIcon className="size-5" />
-          </EmptyMedia>
-          <EmptyTitle className="text-lg">No access</EmptyTitle>
-          <EmptyDescription className="text-sm">
-            You have no power over this channel. If you were removed from it,
-            this device can no longer open its messages.
-          </EmptyDescription>
+          <EmptyTitle className="text-lg">{title}</EmptyTitle>
+          <EmptyDescription className="text-sm">{description}</EmptyDescription>
         </EmptyHeader>
         <Button variant="destructive" size="sm" onClick={close}>
           <XIcon />
@@ -132,10 +109,12 @@ function ChannelNoAccess({ url }: { url: AutomergeUrl }) {
 }
 
 /** For a channel opened by its link that is not in the sidebar */
-function AddChannelBar({ url }: { url: AutomergeUrl }) {
+function AddChannelBar({ channelUrl }: { channelUrl: AutomergeUrl }) {
   const { service, workspace } = useAppContext()
-  const channel = useDocHandle<ZernoChannel>(url, { suspense: true })
-  const isMine = useDocSelector(workspace, (d) => d.channels.includes(url))
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
+  const isMine = useDocSelector(workspace, (d) =>
+    d.channelUrls.includes(channelUrl)
+  )
   if (isMine) return null
 
   return (
@@ -155,17 +134,17 @@ function AddChannelBar({ url }: { url: AutomergeUrl }) {
 }
 
 interface ChannelPageProps {
-  url: AutomergeUrl
+  channelUrl: AutomergeUrl
   channel: ZernoChannel
   content: ChannelContent
 }
 
 /** The chat, and the notes or the channel itself next to it */
-function ChannelPage({ url, channel, content }: ChannelPageProps) {
+function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
   const { ref, hasRoom } = useHasRoom<HTMLDivElement>()
   const { view: notesView } = useNotesView()
   const pane = useChannelPane()
-  const isSaved = useSavedUrl() === url
+  const isSaved = useSavedUrl() === channelUrl
   let channelView = pane.view
   if (!channelView && !notesView && hasRoom && pane.staysOpen) {
     channelView = { name: "channel" }
@@ -192,18 +171,18 @@ function ChannelPage({ url, channel, content }: ChannelPageProps) {
           isSaved={isSaved}
           isPaneOpen={!!channelView}
         />
-        <AddChannelBar url={url} />
+        <AddChannelBar channelUrl={channelUrl} />
         {/* Keyed so the refs never carry one channel's state into another */}
-        <MessageEditingProvider key={url} channelUrl={url}>
+        <MessageEditingProvider key={channelUrl} channelUrl={channelUrl}>
           <MessageSelectionProvider>
             <ChannelMessageList
-              selectedChannelUrl={url}
-              selectedChannel={channel}
+              channelUrl={channelUrl}
+              channel={channel}
               content={content}
             />
-            <SelectionBar url={url}>
-              <Suspense fallback={<ChannelInputSkeleton />}>
-                <ChannelInput selectedChannelUrl={url} />
+            <SelectionBar channelUrl={channelUrl}>
+              <Suspense fallback={<ComposerSkeleton />}>
+                <ChannelInput channelUrl={channelUrl} />
               </Suspense>
             </SelectionBar>
           </MessageSelectionProvider>
@@ -211,50 +190,73 @@ function ChannelPage({ url, channel, content }: ChannelPageProps) {
       </div>
       {notesView && (
         <NotesPane
-          key={`notes-${url}`}
-          channelUrl={url}
+          key={`notes-${channelUrl}`}
+          channelUrl={channelUrl}
           notes={content.notes}
           view={notesView}
         />
       )}
       {channelView && (
-        <ChannelPane key={`channel-${url}`} url={url} view={channelView} />
+        <ChannelPane
+          key={`channel-${channelUrl}`}
+          channelUrl={channelUrl}
+          invites={content.invites}
+          view={channelView}
+        />
       )}
     </div>
   )
 }
 
-export function App() {
+/** The channel, or why it does not show yet */
+function Channel({ channelUrl }: { channelUrl: AutomergeUrl }) {
   const { service } = useAppContext()
+  const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
+  const state = useDocumentProgress(channelUrl)
+  const power = usePower(channelUrl)
+  const content = useChannelContent(channelUrl)
+
+  if (!channel && power === null) {
+    // A removed member's device cannot open it again after a reload
+    return (
+      <ChannelClosed
+        channelUrl={channelUrl}
+        icon={<ShieldOffIcon />}
+        title="No access"
+        description="You have no power over this channel. If you were removed from it, this device can no longer open its messages."
+      />
+    )
+  }
+  if (!channel && state === "unavailable") {
+    return (
+      <ChannelClosed
+        channelUrl={channelUrl}
+        icon={<ShieldQuestionIcon />}
+        title="Channel unavailable"
+        description="It appears once it syncs and you have power over it."
+      />
+    )
+  }
+  if (!channel) return <ChannelSkeleton />
+  if (service.channels.documents.status(channel) === "newer") {
+    return <UpdateToOpenChannel />
+  }
+  if (!content) return <ChannelSkeleton />
+  return (
+    <ChannelPage channelUrl={channelUrl} channel={channel} content={content} />
+  )
+}
+
+export function App() {
   const selectedChannelUrl = useSelectedChannelUrl()
-  const [selectedChannel] = useDocument<ZernoChannel>(selectedChannelUrl, {
-    suspense: false,
-  })
-  const state = useDocumentProgress(selectedChannelUrl)
-  const power = usePower(selectedChannelUrl)
-  const content = useChannelContent(selectedChannelUrl)
   useFollowLink(selectedChannelUrl)
 
   return (
     <Layout sidebar={<AppSidebar />}>
-      {!selectedChannelUrl ? (
-        <Home />
-      ) : !selectedChannel && power === null ? (
-        <ChannelNoAccess url={selectedChannelUrl} />
-      ) : !selectedChannel && state === "unavailable" ? (
-        <ChannelUnavailable url={selectedChannelUrl} />
-      ) : !selectedChannel ? (
-        <ChannelSkeleton />
-      ) : service.channels.documents.status(selectedChannel) === "newer" ? (
-        <UpdateToOpenChannel />
-      ) : !content ? (
-        <ChannelSkeleton />
+      {selectedChannelUrl ? (
+        <Channel channelUrl={selectedChannelUrl} />
       ) : (
-        <ChannelPage
-          url={selectedChannelUrl}
-          channel={selectedChannel}
-          content={content}
-        />
+        <Home />
       )}
     </Layout>
   )

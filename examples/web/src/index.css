@@ -280,6 +280,17 @@
 
 @theme {
   --animate-jump-flash: jump-flash 1.5s ease-out;
+  --animate-fill: fill linear both;
+
+  /* Not full, something still comes after it */
+  @keyframes fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(0.95);
+    }
+  }
 
   /* Blinks twice on the message a reply jumped to */
   @keyframes jump-flash {
