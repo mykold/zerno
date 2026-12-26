@@ -7,6 +7,18 @@ import type { UseDocHandlesParams } from "./use-doc-handles.js";
 
 export type DocMap<T> = Map<AutomergeUrl, Doc<T>>;
 
+const numbers = new WeakMap<object, number>();
+let lastNumber = 0;
+
+function numberOf(doc: object): number {
+  let number = numbers.get(doc);
+  if (number === undefined) {
+    number = ++lastNumber;
+    numbers.set(doc, number);
+  }
+  return number;
+}
+
 /**
  * Batch version of `useDocument` — subscribes to a set of documents at
  * once, e.g. rendering a channel list from an array of channel urls.
@@ -23,7 +35,8 @@ export function useDocuments<T>(
 ): [DocMap<T>] {
   const handles = useDocHandles<T>(ids, options);
 
-  // A document's heads change with every change, so they identify the map
+  // A document is a new object after every change, so their numbers identify
+  // the map
   const version = useSyncExternalStore(
     (onChange) => {
       for (const handle of handles.values()) handle?.on("change", onChange);
@@ -36,7 +49,7 @@ export function useDocuments<T>(
     () => {
       let version = "";
       for (const handle of handles.values()) {
-        version += `${handle?.heads().join(",") ?? ""}|`;
+        version += `${handle ? numberOf(handle.fullDoc()) : ""}|`;
       }
       return version;
     },

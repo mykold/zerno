@@ -1,75 +1,23 @@
-import type { ZernoPhoto, ZernoUnsentFile } from "@/service"
+import type { ZernoUnsentFile } from "@/service"
 
-const MAX_SIDE = 2048
-const PREVIEW_SIDE = 24
+export type Prepared = { file: ZernoUnsentFile } | { error: Error }
 
-async function draw(bitmap: ImageBitmap, maxSide: number, quality: number) {
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
-  const canvas = new OffscreenCanvas(
-    Math.max(1, Math.round(bitmap.width * scale)),
-    Math.max(1, Math.round(bitmap.height * scale))
-  )
-  const context = canvas.getContext("2d")!
-  context.imageSmoothingQuality = "high"
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const { width, height } = canvas
-  const blob = await canvas.convertToBlob({ type: "image/webp", quality })
-  return { canvas, blob, width, height }
-}
-
-async function bytesOf(blob: Blob) {
-  return new Uint8Array(await blob.arrayBuffer())
-}
-
-/**
- * Shrinks a photo and drops its metadata, such as where it was taken. Other
- * files, and photos this browser cannot decode, go as they are.
- */
+/** In a worker: shrinking a large photo stops the page, longest on a phone */
 export async function prepareFile(file: File): Promise<ZernoUnsentFile> {
-  const original = {
-    id: crypto.randomUUID(),
-    name: file.name,
-    type: file.type || "application/octet-stream",
-    bytes: await bytesOf(file),
-  }
-  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
-    return original
-  }
-
-  let bitmap: ImageBitmap
+  // Vite finds the worker only by the address written in the call
+  const worker = new Worker(
+    new URL("./prepare-file.worker.ts", import.meta.url),
+    { type: "module" }
+  )
   try {
-    bitmap = await createImageBitmap(file)
-  } catch {
-    return original
-  }
-
-  try {
-    const preview = await draw(bitmap, PREVIEW_SIDE, 0.5)
-    const photo: ZernoPhoto = {
-      width: bitmap.width,
-      height: bitmap.height,
-      preview: await bytesOf(preview.blob),
-    }
-    // Drawing it would keep only the first frame
-    if (file.type === "image/gif") return { ...original, photo }
-
-    const drawn = await draw(bitmap, MAX_SIDE, 0.85)
-    let { blob } = drawn
-    // Safari cannot write WebP and gives a PNG, far too big for a photo
-    if (blob.type !== "image/webp" && file.type !== "image/png") {
-      blob = await drawn.canvas.convertToBlob({
-        type: "image/jpeg",
-        quality: 0.85,
-      })
-    }
-    return {
-      id: original.id,
-      name: file.name.replace(/\.\w+$/, "") + "." + blob.type.slice(6),
-      type: blob.type,
-      bytes: await bytesOf(blob),
-      photo: { ...photo, width: drawn.width, height: drawn.height },
-    }
+    const answer = await new Promise<Prepared>((resolve, reject) => {
+      worker.onmessage = ({ data }) => resolve(data)
+      worker.onerror = ({ message }) => reject(new Error(message))
+      worker.postMessage(file)
+    })
+    if ("error" in answer) throw answer.error
+    return answer.file
   } finally {
-    bitmap.close()
+    worker.terminate()
   }
 }

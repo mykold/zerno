@@ -235,11 +235,22 @@ export function noteVersions(note: Note): NoteVersion[] {
   return versions
 }
 
+interface NoteEdit {
+  author?: string
+  time: number /* ms */
+}
+
+// Reading a change is slow, and a list asks for every note each time it renders
+const lastEdits = new WeakMap<Note, NoteEdit | undefined>()
+
 /** `undefined` until someone changes the note after it was created */
-export function lastEdit(
-  note: Note
-): { author?: string; time: number } | undefined {
-  let last: { author?: string; time: number } | undefined
+export function lastEdit(note: Note): NoteEdit | undefined {
+  if (!lastEdits.has(note)) lastEdits.set(note, readLastEdit(note))
+  return lastEdits.get(note)
+}
+
+function readLastEdit(note: Note): NoteEdit | undefined {
+  let last: NoteEdit | undefined
   for (const head of Automerge.getHeads(note)) {
     const change = Automerge.inspectChange(note, head)
     if (!change || change.deps.length === 0) continue
