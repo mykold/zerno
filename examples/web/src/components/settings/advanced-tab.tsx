@@ -87,9 +87,11 @@ function isRelayKey(key: string) {
   }
 }
 
-export function AdvancedTab() {
-  const { account } = useAppContext()
-  const devices = useDevices(account)
+export interface AdvancedTabProps {
+  hasAccount?: boolean
+}
+
+export function AdvancedTab({ hasAccount = true }: AdvancedTabProps) {
   const saved: Form = {
     endpoints: settings.relay.endpoints,
     key: settings.relay.key,
@@ -99,10 +101,6 @@ export function AdvancedTab() {
   const [form, setForm] = useState(saved)
   const [errors, setErrors] = useState<FormErrors>({})
   const isChanged = JSON.stringify(form) !== JSON.stringify(saved)
-
-  let deleteAbout =
-    "This is the only device of your account, so the account is deleted too. Link another device first to keep it."
-  if (devices.length > 1) deleteAbout = "Your other devices keep the account."
 
   const update = (changes: Partial<Form>) => {
     setForm({ ...form, ...changes })
@@ -127,7 +125,12 @@ export function AdvancedTab() {
 
   return (
     <div className="grid gap-6">
-      <RelaySection form={form} errors={errors} onChange={update} />
+      <RelaySection
+        form={form}
+        errors={errors}
+        hasAccount={hasAccount}
+        onChange={update}
+      />
 
       <section className="grid gap-3" aria-label="Logs">
         <h4 className="text-sm font-medium">Logs</h4>
@@ -184,26 +187,51 @@ export function AdvancedTab() {
         </div>
       )}
 
-      <div className="grid gap-1">
-        <Setting
-          title="Database"
-          about="See what is stored on this device and how much it takes"
-        >
-          <DatabaseDialog>
-            <Button variant="outline" size="sm">
-              Open
-            </Button>
-          </DatabaseDialog>
-        </Setting>
-        <Setting title="Delete all data">
-          <DeleteDataDialog about={deleteAbout}>
-            <Button variant="destructive" size="sm">
-              Delete
-            </Button>
-          </DeleteDataDialog>
-        </Setting>
-      </div>
+      {hasAccount ? (
+        <AccountData />
+      ) : (
+        <DeleteData about="Your account stays only if another device is linked to it." />
+      )}
     </div>
+  )
+}
+
+// MARK: AccountData
+
+function AccountData() {
+  const { account } = useAppContext()
+  const devices = useDevices(account)
+
+  let about =
+    "This is the only device of your account, so the account is deleted too. Link another device first to keep it."
+  if (devices.length > 1) about = "Your other devices keep the account."
+
+  return (
+    <div className="grid gap-1">
+      <Setting
+        title="Database"
+        about="See what is stored on this device and how much it takes"
+      >
+        <DatabaseDialog>
+          <Button variant="outline" size="sm">
+            Open
+          </Button>
+        </DatabaseDialog>
+      </Setting>
+      <DeleteData about={about} />
+    </div>
+  )
+}
+
+function DeleteData({ about }: { about: string }) {
+  return (
+    <Setting title="Delete all data">
+      <DeleteDataDialog about={about}>
+        <Button variant="destructive" size="sm">
+          Delete
+        </Button>
+      </DeleteDataDialog>
+    </Setting>
   )
 }
 
@@ -212,11 +240,16 @@ export function AdvancedTab() {
 interface RelaySectionProps {
   form: Form
   errors: FormErrors
+  hasAccount: boolean
   onChange: (changes: Partial<Form>) => void
 }
 
-function RelaySection({ form, errors, onChange }: RelaySectionProps) {
-  const connected = useRelayConnected()
+function RelaySection({
+  form,
+  errors,
+  hasAccount,
+  onChange,
+}: RelaySectionProps) {
   const defaults = defaultSettings.relay
 
   let isDefault = form.key === defaults.key
@@ -226,12 +259,6 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
 
   let name = "Custom"
   if (isDefault) name = "Default"
-
-  let status = "reconnecting"
-  if (connected) status = "connected"
-  if (settings.relay.endpoints.length === 0) {
-    status = "offline"
-  }
 
   const changeEndpoint = (index: number, url: string) => {
     const endpoints = [...form.endpoints]
@@ -256,7 +283,8 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
       <div className="flex items-baseline justify-between gap-2">
         <h4 className="text-sm font-medium">Relay</h4>
         <span aria-live="polite" className="text-xs text-muted-foreground">
-          {name}, {status}
+          {name}
+          {hasAccount && <RelayStatus />}
         </span>
       </div>
       <div className="flex flex-col gap-4">
@@ -343,6 +371,15 @@ function RelaySection({ form, errors, onChange }: RelaySectionProps) {
       </div>
     </section>
   )
+}
+
+function RelayStatus() {
+  const connected = useRelayConnected()
+
+  let status = "reconnecting"
+  if (connected) status = "connected"
+  if (settings.relay.endpoints.length === 0) status = "offline"
+  return `, ${status}`
 }
 
 // MARK: KeyField

@@ -4,17 +4,19 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 export interface LayoutProps {
   sidebar: React.ReactNode
+  /** Not while it still loads */
+  hasAccount?: boolean
   children: React.ReactNode
 }
 
-export default function Layout({ sidebar, children }: LayoutProps) {
+export default function Layout({ sidebar, hasAccount, children }: LayoutProps) {
   return (
     <TooltipProvider delayDuration={300}>
       <SidebarProvider>
         {sidebar}
         <main className="w-full min-w-0 flex-1">{children}</main>
       </SidebarProvider>
-      <SettingsDialog />
+      <SettingsDialog hasAccount={hasAccount} />
     </TooltipProvider>
   )
 }

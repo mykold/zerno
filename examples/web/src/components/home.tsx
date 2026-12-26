@@ -1,8 +1,15 @@
 import { Link } from "react-router"
-import { Link2Icon, PencilLineIcon, SquarePenIcon } from "lucide-react"
+import {
+  Columns3Icon,
+  Link2Icon,
+  NotebookPenIcon,
+  PencilLineIcon,
+  SquarePenIcon,
+} from "lucide-react"
 import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { AccountAvatar } from "@/components/account-avatar"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { MentionLabels } from "@/components/mention"
@@ -26,13 +33,20 @@ import {
   useUnread,
   type RecentChannel,
 } from "@/hooks/messages"
+import { useRecentNotes, type RecentNote } from "@/hooks/notes"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { channelPath } from "@/lib/channel-link"
-import { messageText } from "@/service"
+import { isBoard, messageText, noteSummary, type ZernoMessage } from "@/service"
 import { formatTimestamp } from "@/utilities"
 import { cn } from "cn"
 
 const SHOWN_CHANNELS = 6
+const SHOWN_LINES = 3
+const SHOWN_NOTES = 6
+
+const GRID = "grid gap-3 @2xl/home:grid-cols-2"
+const CARD =
+  "flex h-full flex-col gap-3 rounded-xl border p-4 outline-none [a]:hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
 
 /** What is on the screen until a channel is picked */
 export function Home() {
@@ -82,60 +96,103 @@ function NoChannels() {
 
 function RecentChannels() {
   const channels = useRecentChannels()
-  // The order comes from the messages, so the rows wait for the first of them
-  const isKnown = channels.some(({ message }) => message)
+  const notes = useRecentNotes(channels)
+  // The order comes from the messages, so the cards wait for the first of them
+  const isKnown = channels.some(({ messages }) => messages.length > 0)
   const isLoading = channels.some(({ isLoading }) => isLoading)
   if (channels.length === 0 || (isLoading && !isKnown)) return <HomeSkeleton />
 
   return (
     <HomeFrame>
-      <ul className="flex flex-col gap-0.5">
+      <ul className={GRID}>
         {channels.slice(0, SHOWN_CHANNELS).map((recent) => (
-          <li key={recent.channelUrl}>
-            <RecentRow {...recent} />
+          <li key={recent.channelUrl} className="min-w-0">
+            <ChannelCard {...recent} />
           </li>
         ))}
       </ul>
+      {notes.length > 0 && (
+        <section aria-labelledby="home-notes">
+          <h2 id="home-notes" className="pt-8 pb-3 text-lg font-semibold">
+            Notes
+          </h2>
+          <ul className={GRID}>
+            {notes.slice(0, SHOWN_NOTES).map((recent) => (
+              <li key={recent.noteUrl} className="min-w-0">
+                <NoteRow {...recent} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </HomeFrame>
   )
 }
 
-function RecentRow({ channelUrl, channel, message, isLoading }: RecentChannel) {
+// MARK: ChannelCard
+
+function ChannelCard({
+  channelUrl,
+  channel,
+  messages,
+  isLoading,
+}: RecentChannel) {
+  const { workspace } = useAppContext()
   const unread = useUnread(channelUrl)
-  const hasUnread = unread.count > 0
+  const draft = useDocSelector(workspace, (d) =>
+    d.drafts[channelUrl]?.content.trim()
+  )
+  const last = messages.at(-1)
+  const isEmpty = !last && !draft && !isLoading
 
   return (
-    <Link
-      to={channelPath({ channelUrl })}
-      className="flex items-center gap-3 rounded-lg px-3 py-2.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-        <ChannelIcon icon={channel.icon} className="size-5" />
+    <Link to={channelPath({ channelUrl })} className={CARD}>
+      <span className="flex h-5 items-center gap-2">
+        <ChannelIcon
+          icon={channel.icon}
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+          <EmojiText text={channel.name} />
+        </span>
+        {unread.count > 0 && <UnreadBadge {...unread} />}
+        {last && <RecentTime timestamp={last.createdAt} />}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-baseline gap-3">
-          <span
-            className={cn(
-              "min-w-0 flex-1 truncate text-sm",
-              hasUnread ? "font-semibold" : "font-medium"
-            )}
-          >
-            <EmojiText text={channel.name} />
+      <span className="flex flex-col gap-2 text-sm text-muted-foreground">
+        {isLoading && <LineSkeletons />}
+        {isEmpty && "No messages yet"}
+        {messages.slice(draft ? 1 - SHOWN_LINES : 0).map((message) => (
+          <MessageLine key={message.id} message={message} />
+        ))}
+        {draft && (
+          <span className="flex h-5 items-center gap-2">
+            <PencilLineIcon aria-label="Draft" className="mx-0.5 size-4" />
+            <span className="min-w-0 flex-1 truncate">
+              <EmojiText text={draft} />
+            </span>
           </span>
-          {message && <RecentTime timestamp={message.createdAt} />}
-        </span>
-        <span className="flex h-5 items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            <Preview
-              channelUrl={channelUrl}
-              message={message}
-              isLoading={isLoading}
-            />
-          </span>
-          {hasUnread && <UnreadBadge {...unread} />}
-        </span>
+        )}
       </span>
     </Link>
+  )
+}
+
+function MessageLine({ message }: { message: ZernoMessage }) {
+  const { account } = useAppContext()
+  const nameOf = useNames()
+  let author = nameOf(message.author)
+  if (message.author === account) author = "You"
+
+  return (
+    <span className="flex h-5 items-center gap-2">
+      <AccountAvatar id={message.author} className="size-5 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-medium text-foreground">
+          <EmojiText text={author} />
+        </span>{" "}
+        <MentionLabels content={messageText(message)} />
+      </span>
+    </span>
   )
 }
 
@@ -148,37 +205,30 @@ function RecentTime({ timestamp }: { timestamp: number }) {
   )
 }
 
-type PreviewProps = Omit<RecentChannel, "channel">
+// MARK: NoteRow
 
-function Preview({ channelUrl, message, isLoading }: PreviewProps) {
-  const { workspace, account } = useAppContext()
-  const nameOf = useNames()
-  const draft = useDocSelector(workspace, (d) =>
-    d.drafts[channelUrl]?.content.trim()
-  )
+function NoteRow({ noteUrl, note, channelUrl, channel, editedAt }: RecentNote) {
+  const { done, tasks } = noteSummary(note)
+  let Icon = NotebookPenIcon
+  if (isBoard(note)) Icon = Columns3Icon
 
-  if (draft) {
-    return (
-      <>
-        <PencilLineIcon
-          aria-label="Draft"
-          className="mr-1.5 inline size-3.5 align-[-2px]"
-        />
-        <EmojiText text={draft} />
-      </>
-    )
-  }
-  if (isLoading) return <Skeleton className="inline-block h-3.5 w-2/3" />
-  if (!message) return "No messages yet"
-
-  let author = nameOf(message.author)
-  if (message.author === account) author = "You"
   return (
-    <>
-      <EmojiText text={author} />
-      {": "}
-      <MentionLabels content={messageText(message)} />
-    </>
+    <Link
+      to={channelPath({ channelUrl, noteUrl })}
+      className={cn(CARD, "flex-row items-center py-3")}
+    >
+      <Icon className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">
+          <EmojiText text={note.title || "Untitled"} />
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">
+          <EmojiText text={channel.name} />
+          {tasks > 0 && `, ${done} of ${tasks} done`}
+        </span>
+      </span>
+      <RecentTime timestamp={editedAt} />
+    </Link>
   )
 }
 
@@ -186,26 +236,36 @@ function Preview({ channelUrl, message, isLoading }: PreviewProps) {
 
 function HomeFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="h-dvh w-full overflow-y-auto bg-background px-6 pt-[18dvh] pb-6 max-md:hidden">
-      <div className="mx-auto max-w-lg">
-        <h1 className="px-3 pb-3 text-lg font-semibold">Recent</h1>
+    <div className="@container/home h-dvh w-full overflow-y-auto bg-background px-6 py-10 max-md:hidden">
+      <div className="mx-auto max-w-4xl">
+        <h1 className="pb-3 text-lg font-semibold">Recent</h1>
         {children}
       </div>
     </div>
   )
 }
 
+function LineSkeletons() {
+  return ["w-2/3", "w-1/2", "w-3/5"].map((width) => (
+    <span key={width} className="flex h-5 items-center gap-2">
+      <Skeleton className="size-5 rounded-full" />
+      <Skeleton className={cn("h-3.5", width)} />
+    </span>
+  ))
+}
+
 export function HomeSkeleton() {
   return (
     <HomeFrame>
-      <div className="flex flex-col gap-0.5">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-            <Skeleton className="size-10 rounded-lg" />
-            <div className="flex h-10.5 flex-1 flex-col justify-center gap-2">
+      <div className={GRID}>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={CARD}>
+            <span className="flex h-5 items-center">
               <Skeleton className="h-3.5 w-1/3" />
-              <Skeleton className="h-3.5 w-2/3" />
-            </div>
+            </span>
+            <span className="flex flex-col gap-2">
+              <LineSkeletons />
+            </span>
           </div>
         ))}
       </div>

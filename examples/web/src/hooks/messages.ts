@@ -238,11 +238,14 @@ export function useSeen(args: {
 export interface RecentChannel {
   channelUrl: AutomergeUrl
   channel: ZernoChannel
-  /** The newest one, missing until someone writes */
-  message?: ZernoMessage
+  content: ChannelContent
+  /** The last few, oldest first */
+  messages: ZernoMessage[]
   /** Not all that others wrote there is here yet */
   isLoading: boolean
 }
+
+const RECENT_MESSAGES = 3
 
 /** Your channels, with the newest list of everyone in them */
 function useNewestLists() {
@@ -268,28 +271,29 @@ export function useRecentChannels(): RecentChannel[] {
 
   return useMemo(() => {
     const recent: RecentChannel[] = []
-    for (const [channelUrl, { messages, missing }] of contents) {
+    for (const [channelUrl, content] of contents) {
       const channel = channels.get(channelUrl)
       if (!channel) continue
-      const listUrls = Object.values(messages)
-      let newest: ZernoMessage | undefined
+      const listUrls = Object.values(content.messages)
+      const messages: ZernoMessage[] = []
       for (const listUrl of listUrls) {
-        const message = lists.get(listUrl)?.messages.at(-1)
-        if (!message) continue
-        if (!newest || compareMessages(message, newest) > 0) newest = message
+        const list = lists.get(listUrl)
+        if (list) messages.push(...list.messages.slice(-RECENT_MESSAGES))
       }
+      messages.sort(compareMessages)
       const isPending =
-        missing > 0 || listUrls.some((listUrl) => !lists.has(listUrl))
+        content.missing > 0 || listUrls.some((listUrl) => !lists.has(listUrl))
       recent.push({
         channelUrl,
         channel,
-        message: newest,
-        isLoading: !newest && isPending,
+        content,
+        messages: messages.slice(-RECENT_MESSAGES),
+        isLoading: messages.length === 0 && isPending,
       })
     }
-    return recent.sort(
-      (a, b) => (b.message?.createdAt ?? 0) - (a.message?.createdAt ?? 0)
-    )
+    const lastAt = ({ messages }: RecentChannel) =>
+      messages.at(-1)?.createdAt ?? 0
+    return recent.sort((a, b) => lastAt(b) - lastAt(a))
   }, [channels, contents, lists])
 }
 

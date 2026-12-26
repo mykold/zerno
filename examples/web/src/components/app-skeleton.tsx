@@ -4,12 +4,16 @@ import Layout from "@/components/layout"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { ChannelItemSkeleton } from "@/components/sidebar/channels"
+import { SettingsItem } from "@/components/sidebar/settings-item"
+import { Skeleton } from "@/components/ui/skeleton"
 
 // Mirrors AppSidebar, so the layout does not jump once the app is ready
 function SidebarSkeleton({ isChannel }: { isChannel: boolean }) {
@@ -35,6 +39,16 @@ function SidebarSkeleton({ isChannel }: { isChannel: boolean }) {
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
+      {/* The settings can fix what keeps the app from loading */}
+      <SidebarFooter className="bg-sidebar-accent/50 p-2">
+        <SidebarMenu className="flex-row items-center gap-1 group-data-[collapsible=icon]:flex-col">
+          <SidebarMenuItem className="flex h-11 min-w-0 flex-1 items-center gap-2.5 px-2 group-data-[collapsible=icon]:p-1">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <Skeleton className="h-3.5 w-24 group-data-[collapsible=icon]:hidden" />
+          </SidebarMenuItem>
+          <SettingsItem />
+        </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   )
 }
@@ -48,6 +62,11 @@ export function AppSkeleton() {
   if (isChannel) main = <ChannelSkeleton />
 
   return (
-    <Layout sidebar={<SidebarSkeleton isChannel={isChannel} />}>{main}</Layout>
+    <Layout
+      sidebar={<SidebarSkeleton isChannel={isChannel} />}
+      hasAccount={false}
+    >
+      {main}
+    </Layout>
   )
 }

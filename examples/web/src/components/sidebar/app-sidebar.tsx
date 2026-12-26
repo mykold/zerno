@@ -1,11 +1,6 @@
 import { useEffect } from "react"
 import { useLocation, useNavigate } from "react-router"
-import {
-  BellOffIcon,
-  Link2Icon,
-  SettingsIcon,
-  SquarePenIcon,
-} from "lucide-react"
+import { BellOffIcon, Link2Icon, SquarePenIcon } from "lucide-react"
 
 import {
   SidebarTrigger,
@@ -34,6 +29,7 @@ import { channelPath } from "@/lib/channel-link"
 import { changeSettings } from "@/settings"
 import { OpenChannelPopover } from "./open-channel-popover"
 import { CreateChannelPopover } from "./create-channel-popover"
+import { SettingsItem } from "./settings-item"
 
 // MARK: AppSidebarFooter
 
@@ -74,17 +70,7 @@ function AppSidebarFooter() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         )}
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            tooltip="Settings"
-            aria-label="Settings"
-            data-tour="settings"
-            className="size-11 justify-center [&_svg]:size-5"
-            onClick={() => openSettings("general")}
-          >
-            <SettingsIcon />
-          </SidebarMenuButton>
-        </SidebarMenuItem>
+        <SettingsItem />
       </SidebarMenu>
     </SidebarFooter>
   )

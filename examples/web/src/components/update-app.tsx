@@ -1,6 +1,7 @@
 import { DownloadIcon, RotateCwIcon } from "lucide-react"
 
 import { ErrorScreen } from "@/components/error-screen"
+import { SettingsButton } from "@/components/settings/settings-button"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -28,7 +29,12 @@ export function UpdateApp() {
       icon={<DownloadIcon />}
       title="Update Zerno"
       description="Your account was opened in a newer version. Update this device to keep using it, nothing is lost."
-      actions={<UpdateButton />}
+      actions={
+        <>
+          <UpdateButton />
+          <SettingsButton />
+        </>
+      }
     />
   )
 }

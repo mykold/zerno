@@ -64,11 +64,22 @@ const TABS: Tab[] = [
   },
 ]
 
+// What works before the account is open, and helps when it does not open
+const START_TABS: Tab[] = [
+  TABS[0],
+  { ...TABS[TABS.length - 1], content: <AdvancedTab hasAccount={false} /> },
+]
+
+export interface SettingsDialogProps {
+  hasAccount?: boolean
+}
+
 /** Opened with {@link openSettings} from anywhere */
-export function SettingsDialog() {
+export function SettingsDialog({ hasAccount = true }: SettingsDialogProps) {
   const { isOpen, tab } = useSettingsDialog()
   const isTouring = useTour() !== undefined
   const isMobile = useIsMobile()
+  const tabs = hasAccount ? TABS : START_TABS
 
   const onOpenChange = (open: boolean) => {
     if (open) return
@@ -111,7 +122,7 @@ export function SettingsDialog() {
               aria-label="Settings"
               className="w-full justify-start p-0 max-md:h-auto! max-md:gap-0"
             >
-              {TABS.map(({ value, title, icon: Icon }) => (
+              {tabs.map(({ value, title, icon: Icon }) => (
                 <TabsTrigger
                   key={value}
                   value={value}
@@ -124,7 +135,7 @@ export function SettingsDialog() {
               ))}
             </TabsList>
           </div>
-          {TABS.map(({ value, title, content }) => (
+          {tabs.map(({ value, title, content }) => (
             <TabsContent
               key={value}
               value={value}

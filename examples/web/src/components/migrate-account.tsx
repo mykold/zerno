@@ -2,6 +2,7 @@ import { CloudOffIcon, DatabaseIcon, RotateCwIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { ErrorScreen } from "@/components/error-screen"
+import { SettingsButton } from "@/components/settings/settings-button"
 import { Button } from "@/components/ui/button"
 import { SYNC_MS, useMigrateWorkspace } from "@/hooks/database"
 
@@ -16,10 +17,13 @@ export function MigrateAccount() {
         title="Your account could not be updated"
         description="Nothing is lost, it stays as it was. Reload to try again."
         actions={
-          <Button onClick={() => location.reload()}>
-            <RotateCwIcon />
-            Reload
-          </Button>
+          <>
+            <Button onClick={() => location.reload()}>
+              <RotateCwIcon />
+              Reload
+            </Button>
+            <SettingsButton />
+          </>
         }
         error={error}
       />
@@ -31,6 +35,7 @@ export function MigrateAccount() {
         icon={<CloudOffIcon />}
         title="Connect to update your account"
         description="The new version needs the latest changes from your other devices. It goes on by itself once you are online."
+        actions={<SettingsButton />}
       />
     )
   }
@@ -38,7 +43,8 @@ export function MigrateAccount() {
     <ErrorScreen
       icon={<DatabaseIcon />}
       title="Updating your account"
-      description="It takes about 10 seconds and happens once. Keep Zerno open."
+      description="It takes about 10 seconds and happens once. If you close Zerno, it starts again the next time."
+      actions={<SettingsButton />}
     >
       <Progress isMigrating={isMigrating} />
     </ErrorScreen>
