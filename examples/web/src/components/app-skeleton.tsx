@@ -1,4 +1,5 @@
-import { ChannelSkeleton, NoChannelSelected } from "@/app"
+import { ChannelSkeleton } from "@/app"
+import { HomeSkeleton } from "@/components/home"
 import Layout from "@/components/layout"
 import {
   Sidebar,
@@ -43,7 +44,7 @@ export function AppSkeleton() {
   // No router yet, so the location is read directly
   const isChannel = location.pathname.startsWith("/channels/")
 
-  let main = <NoChannelSelected />
+  let main = <HomeSkeleton />
   if (isChannel) main = <ChannelSkeleton />
 
   return (

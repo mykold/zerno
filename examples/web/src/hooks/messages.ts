@@ -13,7 +13,12 @@ import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
 import { mentionsIn } from "@/lib/mentions"
 import { useDeviceOwners, useProfiles } from "@/hooks/accounts"
-import { useChannelContent, useSavedUrl } from "@/hooks/channels"
+import {
+  useChannelContent,
+  useChannelContents,
+  useChannelUrls,
+  useSavedUrl,
+} from "@/hooks/channels"
 import { useOpenPath } from "@/hooks/links"
 import { saveFiles } from "@/lib/save-files"
 import {
@@ -126,6 +131,57 @@ export function useUnread(url: AutomergeUrl) {
       isMentioned: unread.some((message) => mentionsIn(message).includes(myId)),
     }
   }, [messages, messageLists, myId, readUntil])
+}
+
+// MARK: useRecentChannels
+
+export interface RecentChannel {
+  url: AutomergeUrl
+  channel: ZernoChannel
+  /** The newest one, missing until someone writes */
+  message?: ZernoMessage
+  /** Not all that others wrote there is here yet */
+  isLoading: boolean
+}
+
+/** Your channels that are known, those with the newest messages first */
+export function useRecentChannels(): RecentChannel[] {
+  const urls = useChannelUrls()
+  const [channels] = useDocuments<ZernoChannel>(urls, { suspense: false })
+  const contents = useChannelContents(urls)
+  const listUrls = useMemo(() => {
+    const listUrls: AutomergeUrl[] = []
+    for (const { messages } of contents.values()) {
+      listUrls.push(...Object.values(messages))
+    }
+    return listUrls
+  }, [contents])
+  const lists = useMessageLists(listUrls)
+
+  return useMemo(() => {
+    const recent: RecentChannel[] = []
+    for (const [url, { messages, missing }] of contents) {
+      const channel = channels.get(url)
+      if (!channel) continue
+      const listUrls = Object.values(messages)
+      let newest: ZernoMessage | undefined
+      for (const listUrl of listUrls) {
+        const message = lists.get(listUrl)?.messages.at(-1)
+        if (!message) continue
+        if (!newest || compareMessages(message, newest) > 0) newest = message
+      }
+      const isPending = missing > 0 || listUrls.some((url) => !lists.has(url))
+      recent.push({
+        url,
+        channel,
+        message: newest,
+        isLoading: !newest && isPending,
+      })
+    }
+    return recent.sort(
+      (a, b) => (b.message?.createdAt ?? 0) - (a.message?.createdAt ?? 0)
+    )
+  }, [channels, contents, lists])
 }
 
 // MARK: useMessagePages

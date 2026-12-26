@@ -27,6 +27,7 @@ import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
+import { UnreadBadge } from "@/components/unread-badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Tooltip,
@@ -172,21 +173,7 @@ function LoadedChannel({
                 className="size-3.5 text-muted-foreground"
               />
             )}
-            {hasUnread && (
-              <span
-                aria-label={`${unread.count}${unread.hasMore ? "+" : ""} unread`}
-                className={cn(
-                  "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums",
-                  unread.isMentioned
-                    ? "bg-red-500 text-white"
-                    : "bg-sidebar-accent text-sidebar-foreground"
-                )}
-              >
-                {unread.isMentioned && "@"}
-                {unread.count > 99 ? 99 : unread.count}
-                {(unread.count > 99 || unread.hasMore) && "+"}
-              </span>
-            )}
+            {hasUnread && <UnreadBadge {...unread} />}
           </span>
         )}
       </SidebarMenuButton>

@@ -16,6 +16,7 @@ import {
   useNotesView,
   useSelectedChannelUrl,
 } from "@/hooks/navigation"
+import { Home } from "@/components/home"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { ChannelHeader } from "@/components/channel/header"
 import { ChannelPane } from "@/components/channel/channel-pane"
@@ -42,7 +43,6 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { useAppContext } from "@/app-context"
 import {
-  MessageCircleIcon,
   PlusIcon,
   ShieldOffIcon,
   XIcon,
@@ -50,22 +50,6 @@ import {
 } from "lucide-react"
 import { Suspense } from "react"
 import { cn } from "cn"
-
-export function NoChannelSelected() {
-  return (
-    <Empty className="h-dvh w-full max-md:hidden">
-      <EmptyHeader className="max-w-md">
-        <EmptyMedia variant="icon" className="size-10">
-          <MessageCircleIcon className="size-5" />
-        </EmptyMedia>
-        <EmptyTitle className="text-lg">No channel selected</EmptyTitle>
-        <EmptyDescription className="text-sm">
-          Select a channel from the sidebar to start messaging.
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  )
-}
 
 export function ChannelSkeleton() {
   return (
@@ -254,7 +238,7 @@ export function App() {
   return (
     <Layout sidebar={<AppSidebar />}>
       {!selectedChannelUrl ? (
-        <NoChannelSelected />
+        <Home />
       ) : !selectedChannel && power === null ? (
         <ChannelNoAccess url={selectedChannelUrl} />
       ) : !selectedChannel && state === "unavailable" ? (
