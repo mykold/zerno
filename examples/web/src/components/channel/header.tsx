@@ -107,17 +107,22 @@ export function ChannelHeader({
           )}
         </Button>
       )}
-      <Button
-        variant={notes.view ? "secondary" : "ghost"}
-        size="icon-sm"
-        aria-label="Notes"
-        aria-expanded={!!notes.view}
-        data-tour="notes"
-        className="text-muted-foreground"
-        onClick={() => (notes.view ? notes.close() : notes.open("list"))}
-      >
-        <NotebookPenIcon />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant={notes.view ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label="Notes"
+            aria-expanded={!!notes.view}
+            data-tour="notes"
+            className="text-muted-foreground"
+            onClick={() => (notes.view ? notes.close() : notes.open("list"))}
+          >
+            <NotebookPenIcon />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Notes</TooltipContent>
+      </Tooltip>
       <ChannelSearch channelUrl={channelUrl} />
     </header>
   )

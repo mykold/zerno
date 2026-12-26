@@ -41,7 +41,7 @@ export function ReactionPicker({ message }: { message: ZernoMessage }) {
         variant="ghost"
         size="icon-xs"
         aria-label="React"
-        className="text-muted-foreground"
+        className="hint text-muted-foreground"
       >
         <SmilePlusIcon strokeWidth={1.5} />
       </Button>

@@ -63,14 +63,10 @@ function ProfileForm({ id, profile }: { id: string; profile: ZernoProfile }) {
   const saveName = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!isChanged) return
-    if (!(await save({ name }))) return
-    toast.success("Name saved")
+    await save({ name })
   }
 
-  const savePhoto = async (avatar: ZernoAvatar | undefined) => {
-    if (!(await save({ avatar }))) return
-    toast.success(avatar ? "Photo saved" : "Photo removed")
-  }
+  const savePhoto = (avatar: ZernoAvatar | undefined) => save({ avatar })
 
   return (
     <form onSubmit={saveName} className="grid gap-4">

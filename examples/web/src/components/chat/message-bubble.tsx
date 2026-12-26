@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { ReplyIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { MentionMarkdown } from "@/components/mention"
@@ -12,7 +13,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { useLongPress } from "@/hooks/browser"
+import { useTouchGestures } from "@/hooks/browser"
 import type { Votes } from "@/hooks/polls"
 import { sharedNote } from "@/lib/channel-link"
 import type { ZernoMessage } from "@/service"
@@ -31,6 +32,8 @@ import { QuickReactionItems, ReactionPicker } from "./reactions"
 
 // TODO: Make this configurable
 const MESSAGE_PREVIEW_LENGTH = 2000
+
+const LIKE = "👍"
 
 // MARK: MessageExpandableContent
 
@@ -82,25 +85,29 @@ export function MessageBubble({
   isAuthorLead,
   isRunTail,
 }: MessageBubbleProps) {
-  const { canWrite } = useChat()
+  const { canWrite, react, reply } = useChat()
   const actions = useMessageActions(message, listUrl)
   const note = sharedNote(message.content.val)
   const [isSheetOpen, setIsSheetOpen] = useState(false)
-  const longPress = useLongPress(() => setIsSheetOpen(true))
+  const { swipe, handlers } = useTouchGestures({
+    onLongPress: () => setIsSheetOpen(true),
+    onDoubleTap: canWrite ? () => react(message, LIKE) : undefined,
+    onSwipeLeft: canWrite ? () => reply(message) : undefined,
+  })
 
   return (
     <ContextMenu>
       <ContextMenuTrigger
         asChild
-        {...longPress}
-        className="select-text pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
+        {...handlers}
+        className="touch-pan-y touch-pinch-zoom select-text pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
       >
         <Bubble variant="chat" className="max-w-[min(80%,40rem)]">
           {!isAuthorLead && (
             <span
               className={cn(
                 "absolute top-0 right-full mt-1.5 mr-2 text-xs whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:right-auto pointer-coarse:left-full pointer-coarse:mr-0 pointer-coarse:ml-2",
-                isRunTail && "pointer-coarse:opacity-100"
+                isRunTail && !swipe && "pointer-coarse:opacity-100"
               )}
             >
               {formatTimestamp(message.createdAt).time}
@@ -161,6 +168,16 @@ export function MessageBubble({
               </div>
             )}
           </BubbleContent>
+          {swipe && (
+            <span
+              className={cn(
+                "absolute top-1/2 left-full z-10 ml-2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-secondary text-muted-foreground",
+                swipe === "reached" && "bg-primary text-primary-foreground"
+              )}
+            >
+              <ReplyIcon className="size-4" />
+            </span>
+          )}
           <MessageActionButtons actions={actions}>
             {canWrite && <ReactionPicker message={message} />}
           </MessageActionButtons>

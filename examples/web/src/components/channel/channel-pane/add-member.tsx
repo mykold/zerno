@@ -44,7 +44,6 @@ function useAddMember({ channelUrl, setView }: ViewProps) {
       setAdding(false)
       return
     }
-    toast.success("Member added")
     setView({ name: "channel" })
   }
 

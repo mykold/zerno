@@ -3,6 +3,7 @@ import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { SearchIcon } from "lucide-react"
 
 import { MessageResult } from "@/components/message-result"
+import { ShortcutKeys } from "@/components/shortcut-keys"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -17,6 +18,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useShortcut } from "@/hooks/browser"
 import { useOpenMessage } from "@/hooks/navigation"
 import {
@@ -32,17 +38,26 @@ export function ChannelSearch({ channelUrl }: { channelUrl: AutomergeUrl }) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Search messages"
-          data-tour="search"
-          className="text-muted-foreground"
-        >
-          <SearchIcon />
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        {/* Not on focus, which comes back here once the search is closed */}
+        <TooltipTrigger asChild onFocus={(e) => e.preventDefault()}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Search messages"
+              data-tour="search"
+              className="text-muted-foreground"
+            >
+              <SearchIcon />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          Search messages
+          <ShortcutKeys name="searchChannel" />
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent
         align="end"
         className="w-96 max-w-(--radix-popover-content-available-width) p-0 font-normal"

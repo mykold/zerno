@@ -326,9 +326,7 @@ function InviteNote({ channel, id, invite }: InviteNoteProps) {
       toast.error("Could not save the note", {
         description: (e as Error).message,
       })
-      return
     }
-    toast.success("Note saved")
   }
 
   return (

@@ -73,25 +73,70 @@ export function useCopied(): [boolean, () => void] {
   return [isCopied, showCopied]
 }
 
-// MARK: useLongPress
+// MARK: useTouchGestures
 
 const LONG_PRESS_MS = 350
 const MOVE_TOLERANCE_PX = 10
+const DOUBLE_TAP_MS = 300
+const SWIPE_PX = 56
+const LONGEST_SWIPE_PX = 72
 
-export function useLongPress(onLongPress: () => void) {
+/** Code and tables that are wider than the message move under the finger */
+function scrollsSideways(target: Element, within: Element): boolean {
+  for (let el = target; el !== within; el = el.parentElement!) {
+    if (!el.parentElement) return false
+    if (el.scrollWidth <= el.clientWidth) continue
+    if (/auto|scroll/.test(getComputedStyle(el).overflowX)) return true
+  }
+  return false
+}
+
+export interface TouchGestures {
+  onLongPress: () => void
+  onDoubleTap?: () => void
+  onSwipeLeft?: () => void
+}
+
+/**
+ * What a finger does on an element that has `touch-pan-y`. The element follows
+ * a swipe; letting go does it once `swipe` is `"reached"`
+ */
+export function useTouchGestures({
+  onLongPress,
+  onDoubleTap,
+  onSwipeLeft,
+}: TouchGestures) {
+  const [swipe, setSwipe] = useState<"started" | "reached">()
   const timer = useRef(0)
-  const start = useRef<{ x: number; y: number }>(undefined)
+  const start = useRef<{ x: number; y: number; canSwipe: boolean }>(undefined)
+  const swiped = useRef<number>(undefined)
+  const lastTap = useRef(0)
   const isFired = useRef(false)
 
-  const cancel = () => {
+  const end = (e: React.PointerEvent<HTMLElement>) => {
     clearTimeout(timer.current)
     start.current = undefined
+    if (swiped.current === undefined) return
+    swiped.current = undefined
+    setSwipe(undefined)
+    e.currentTarget.style.transition = "transform 150ms ease-out"
+    e.currentTarget.style.transform = ""
   }
 
-  const onPointerDown = (e: React.PointerEvent) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === "mouse") return
     e.preventDefault()
-    start.current = { x: e.clientX, y: e.clientY }
+    // A second finger zooms
+    if (!e.isPrimary) {
+      end(e)
+      return
+    }
+    start.current = {
+      x: e.clientX,
+      y: e.clientY,
+      canSwipe:
+        !!onSwipeLeft && !scrollsSideways(e.target as Element, e.currentTarget),
+    }
     isFired.current = false
     timer.current = window.setTimeout(() => {
       isFired.current = true
@@ -100,13 +145,45 @@ export function useLongPress(onLongPress: () => void) {
     }, LONG_PRESS_MS)
   }
 
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!start.current) return
-    const distance = Math.hypot(
-      e.clientX - start.current.x,
-      e.clientY - start.current.y
-    )
-    if (distance > MOVE_TOLERANCE_PX) cancel()
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!start.current || isFired.current) return
+    const x = e.clientX - start.current.x
+    const y = e.clientY - start.current.y
+    if (swiped.current === undefined) {
+      if (Math.hypot(x, y) <= MOVE_TOLERANCE_PX) return
+      if (!start.current.canSwipe || -x < 2 * Math.abs(y)) {
+        end(e)
+        return
+      }
+      clearTimeout(timer.current)
+      e.currentTarget.style.transition = "none"
+    }
+    const distance = Math.min(Math.max(-x, 0), LONGEST_SWIPE_PX)
+    const wasReached = (swiped.current ?? 0) >= SWIPE_PX
+    const isReached = distance >= SWIPE_PX
+    if (isReached && !wasReached) navigator.vibrate?.(10)
+    swiped.current = distance
+    setSwipe(isReached ? "reached" : "started")
+    e.currentTarget.style.transform = `translateX(${-distance}px)`
+  }
+
+  const onPointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    const distance = swiped.current
+    const isTap = start.current && !isFired.current && distance === undefined
+    end(e)
+    if (distance !== undefined && distance >= SWIPE_PX) onSwipeLeft?.()
+
+    // Links, photos and polls have a tap of their own
+    if (!isTap || (e.target as Element).closest("a, button, input, video")) {
+      lastTap.current = 0
+      return
+    }
+    if (e.timeStamp - lastTap.current > DOUBLE_TAP_MS) {
+      lastTap.current = e.timeStamp
+      return
+    }
+    lastTap.current = 0
+    onDoubleTap?.()
   }
 
   // Lifting the finger would click whatever has opened under it
@@ -118,14 +195,15 @@ export function useLongPress(onLongPress: () => void) {
     if (start.current) e.preventDefault()
   }
 
-  return {
+  const handlers = {
     onPointerDown,
     onPointerMove,
-    onPointerUp: cancel,
-    onPointerCancel: cancel,
+    onPointerUp,
+    onPointerCancel: end,
     onTouchEnd,
     onContextMenu,
   }
+  return { swipe, handlers }
 }
 
 // MARK: useShortcut
@@ -133,8 +211,14 @@ export function useLongPress(onLongPress: () => void) {
 const OPEN_OVERLAY =
   "[role=dialog]:not([data-state=closed]), [role=menu]:not([data-state=closed])"
 
-/** Unless something on the page took the keys, or a dialog or menu is open */
-export function useShortcut(name: ShortcutName, onPress: () => void) {
+/**
+ * Unless something on the page took the keys, or a dialog or menu is open.
+ * Without `onPress` the keys are left to others
+ */
+export function useShortcut(
+  name: ShortcutName,
+  onPress: (() => void) | undefined
+) {
   const onPressRef = useRef(onPress)
   useEffect(() => {
     onPressRef.current = onPress
@@ -143,7 +227,7 @@ export function useShortcut(name: ShortcutName, onPress: () => void) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return
-      if (!isPressed(e, SHORTCUTS[name])) return
+      if (!onPressRef.current || !isPressed(e, SHORTCUTS[name])) return
       // One that fades out is closed already
       if (document.querySelector(OPEN_OVERLAY)) return
       e.preventDefault()

@@ -215,7 +215,7 @@ export function ChannelMessageList({
   })
 
   // Escape while selecting clears the selection
-  useShortcut("toNewest", () => !isSelecting && stick())
+  useShortcut("toNewest", isSelecting ? undefined : stick)
 
   const { blinkingId, blink } = useBlink(endJump)
   const entriesRef = useRef(entries)

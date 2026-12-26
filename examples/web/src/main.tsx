@@ -102,7 +102,7 @@ function renderApp(service: Service, problem: AccountProblem | undefined) {
           <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
             {/* Clear of the header and of the bar at the bottom */}
             <Toaster
-              position="top-right"
+              position="top-center"
               offset={{ top: "3.5rem" }}
               mobileOffset={{ top: "3.5rem", bottom: "4.75rem" }}
             />

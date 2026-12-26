@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import {
   BookmarkIcon,
   CircleCheckIcon,
@@ -115,20 +116,24 @@ export function MessageActionButtons({
     >
       {children}
       {buttons.map((action) => (
-        <Button
-          key={action.label}
-          variant="ghost"
-          size="icon-xs"
-          aria-label={action.label}
-          onClick={action.onSelect}
-          disabled={action.disabled}
-          className={cn(
-            "text-muted-foreground",
-            action.variant === "destructive" && "hover:text-destructive"
+        <Fragment key={action.label}>
+          {action.variant === "destructive" && (
+            <span className="mx-1.5 h-4 w-px bg-border" />
           )}
-        >
-          <ActionIcon action={action} />
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={action.label}
+            onClick={action.onSelect}
+            disabled={action.disabled}
+            className={cn(
+              "hint text-muted-foreground",
+              action.variant === "destructive" && "hover:text-destructive"
+            )}
+          >
+            <ActionIcon action={action} />
+          </Button>
+        </Fragment>
       ))}
     </div>
   )

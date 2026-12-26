@@ -64,7 +64,6 @@ export function MemberView({
       setSaving(false)
       return
     }
-    toast.success("Power changed")
     setView({ name: "channel" })
   }
 
