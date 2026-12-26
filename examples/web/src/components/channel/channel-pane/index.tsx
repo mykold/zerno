@@ -13,7 +13,7 @@ import { changeSettings, settings } from "@/settings"
 import { ChannelView } from "./channel"
 import { EditView } from "./edit"
 import { MemberView } from "./member"
-import { InvitesView, InviteView, NewInviteView } from "./invites"
+import { InvitesView, InviteView } from "./invites"
 import { AddView, AddByCodeView, AddFromContactsView } from "./add-member"
 
 export interface ViewProps {
@@ -34,7 +34,7 @@ const HEADERS: Record<
   },
   add: {
     title: "Add people",
-    description: "Pick how they join",
+    description: "Send a link to one person. It stops working once they join.",
     parent: { name: "channel" },
   },
   member: {
@@ -46,11 +46,6 @@ const HEADERS: Record<
     title: "Invite links",
     description: "Each link lets one person join",
     parent: { name: "add" },
-  },
-  "new-invite": {
-    title: "New invite link",
-    description: "Send it to one person. It stops working once they join.",
-    parent: { name: "invites" },
   },
   invite: {
     title: "Invite link",
@@ -162,8 +157,6 @@ function ViewBody({ view, ...props }: ViewProps & { view: ChannelPaneView }) {
       return <MemberView key={view.id} {...props} id={view.id} />
     case "invites":
       return <InvitesView {...props} />
-    case "new-invite":
-      return <NewInviteView {...props} />
     case "invite":
       return <InviteView key={view.id} {...props} id={view.id} />
     case "add-by-code":

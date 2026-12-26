@@ -6,7 +6,6 @@ import {
   useDocumentProgress,
   usePower,
 } from "zerno-react"
-import { useNavigate } from "react-router"
 
 import Layout from "@/components/layout"
 import {
@@ -31,7 +30,12 @@ import { ChannelInput } from "@/components/channel/input"
 import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NotesPane } from "@/components/notes/notes-pane"
-import { useChannelContent, useFollowLink, useSavedUrl } from "@/hooks/channels"
+import {
+  useChannelContent,
+  useCloseChannel,
+  useFollowLink,
+  useSavedUrl,
+} from "@/hooks/channels"
 import { MessageEditingProvider } from "@/hooks/message-editing"
 import { MessageSelectionProvider } from "@/hooks/message-selection"
 import type { ChannelContent, ZernoChannel } from "@/service"
@@ -80,13 +84,7 @@ function ChannelClosed({
   title,
   description,
 }: ChannelClosedProps) {
-  const { service, workspace } = useAppContext()
-  const navigate = useNavigate()
-
-  const close = async () => {
-    await service.channelList.close({ workspace, channelUrl })
-    navigate("/")
-  }
+  const closeChannel = useCloseChannel()
 
   return (
     <div className="flex h-dvh w-full flex-col bg-background">
@@ -101,7 +99,11 @@ function ChannelClosed({
           <EmptyTitle className="text-lg">{title}</EmptyTitle>
           <EmptyDescription className="text-sm">{description}</EmptyDescription>
         </EmptyHeader>
-        <Button variant="destructive" size="sm" onClick={close}>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => closeChannel({ channelUrl })}
+        >
           <XIcon />
           Close
         </Button>

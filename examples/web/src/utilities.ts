@@ -38,9 +38,9 @@ function dayDiff(timestamp: number): number {
 
 export function formatDay(timestamp: number): string {
   const days = dayDiff(timestamp)
-  if (days <= 0) return "Today"
+  if (days === 0) return "Today"
   if (days === 1) return "Yesterday"
-  if (days < 7) return formats.weekday.format(timestamp)
+  if (days > 1 && days < 7) return formats.weekday.format(timestamp)
   if (new Date(timestamp).getFullYear() === new Date().getFullYear())
     return formats.day.format(timestamp)
   return formats.dayYear.format(timestamp)
@@ -88,7 +88,7 @@ export function formatTimestamp(timestamp: number): {
   date?: string
   time: string
 } {
-  if (dayDiff(timestamp) <= 0) return { time: formats.time.format(timestamp) }
+  if (dayDiff(timestamp) === 0) return { time: formats.time.format(timestamp) }
   return { date: formatDay(timestamp), time: formats.time.format(timestamp) }
 }
 

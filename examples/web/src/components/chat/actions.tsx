@@ -8,10 +8,10 @@ import {
   ReplyIcon,
   Trash2Icon,
 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 
 import { useAppContext } from "@/app-context"
+import { ActionIcon, type MenuAction } from "@/components/action-sheet"
 import { Button } from "@/components/ui/button"
 import { ContextMenuItem } from "@/components/ui/context-menu"
 import { useMessageSelection } from "@/hooks/message-selection"
@@ -19,14 +19,7 @@ import { canEditMessage, type ZernoMessage } from "@/service"
 import { cn } from "cn"
 import { useChat } from "./chat-provider"
 
-export interface MessageAction {
-  label: string
-  icon: LucideIcon
-  onSelect: () => void
-  variant?: "default" | "destructive"
-  disabled?: boolean
-  /** Already done, picking it again takes it back */
-  isDone?: boolean
+export interface MessageAction extends MenuAction {
   isInMenuOnly?: boolean
 }
 
@@ -98,11 +91,6 @@ export function useMessageActions(
     })
   }
   return actions
-}
-
-export function ActionIcon({ action }: { action: MessageAction }) {
-  const { icon: Icon, isDone } = action
-  return <Icon strokeWidth={1.5} className={cn(isDone && "fill-current")} />
 }
 
 const messageActionsClass =

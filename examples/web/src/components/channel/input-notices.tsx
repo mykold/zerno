@@ -1,9 +1,9 @@
 import { XIcon } from "lucide-react"
-import { useNavigate } from "react-router"
 import { cn } from "cn"
 import { Power, useGroupMembers, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { useCloseChannel } from "@/hooks/channels"
 import { EmojiText } from "@/components/emoji"
 import { Button } from "@/components/ui/button"
 import { useDroppedFiles } from "@/hooks/files"
@@ -31,20 +31,15 @@ interface NoticeProps {
 }
 
 export function NoAccessNotice({ channel }: NoticeProps) {
-  const { service, workspace } = useAppContext()
-  const navigate = useNavigate()
-
-  const close = async () => {
-    await service.channelList.close({ workspace, channelUrl: channel.url })
-    navigate("/")
-  }
+  const closeChannel = useCloseChannel()
+  const { name } = channel.fullDoc()
 
   return (
     <Notice className="flex flex-col items-center gap-2">
       <p>
         You no longer have access to{" "}
         <span className="font-medium">
-          #<EmojiText text={channel.fullDoc().name} />
+          #<EmojiText text={name} />
         </span>
         .
       </p>
@@ -52,7 +47,11 @@ export function NoAccessNotice({ channel }: NoticeProps) {
         You see the messages loaded now until you reload. New ones no longer
         reach you.
       </p>
-      <Button variant="destructive" size="sm" onClick={close}>
+      <Button
+        variant="destructive"
+        size="sm"
+        onClick={() => closeChannel({ channelUrl: channel.url, name })}
+      >
         <XIcon />
         Close
       </Button>

@@ -46,7 +46,6 @@ const VIEWS = [
   "edit",
   "add",
   "invites",
-  "new-invite",
   "add-by-code",
   "add-from-contacts",
 ] as const

@@ -84,7 +84,6 @@ function AppSidebarFooter() {
 // MARK: SavedItem
 
 function SavedItem() {
-  const { service, workspace } = useAppContext()
   const navigate = useNavigate()
   const channelUrl = useSavedUrl()
   const isSelected = useSelectedChannelUrl() === channelUrl
@@ -94,12 +93,8 @@ function SavedItem() {
     <SidebarMenuItem className="group/item">
       <Channel
         channelUrl={channelUrl}
-        isSaved
         isSelected={isSelected}
         onChannelSelect={() => navigate(channelPath({ channelUrl }))}
-        onChannelClose={() =>
-          service.channelList.close({ workspace, channelUrl })
-        }
       />
     </SidebarMenuItem>
   )

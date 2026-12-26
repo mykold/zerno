@@ -1,10 +1,4 @@
-import { useNavigate } from "react-router"
-import {
-  HashIcon,
-  MoreHorizontalIcon,
-  PencilLineIcon,
-  XIcon,
-} from "lucide-react"
+import { HashIcon, PencilLineIcon, XIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import {
   useDocHandle,
@@ -13,19 +7,15 @@ import {
   useDocumentProgress,
 } from "zerno-react"
 
-import {
-  SidebarMenuButton,
-  SidebarMenuAction,
-  useSidebar,
-} from "@/components/ui/sidebar"
+import { SidebarMenuButton, SidebarMenuAction } from "@/components/ui/sidebar"
 import type { ZernoChannel } from "@/service"
-import { channelPath } from "@/lib/channel-link"
-import { changeSettings } from "@/settings"
+import { useCloseChannel } from "@/hooks/channels"
 import { useUnread } from "@/hooks/messages"
 import { useTypers } from "@/hooks/presence"
 import { useAppContext } from "@/app-context"
 import { TypingDots } from "@/components/typing-dots"
 import { cn } from "cn"
+import { ChannelMenu } from "./channel-menu"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { UnreadBadge } from "@/components/unread-badge"
@@ -40,8 +30,9 @@ export interface ChannelProps {
   channelUrl: AutomergeUrl
   isSelected: boolean
   onChannelSelect: () => void
-  onChannelClose: () => void
-  isSaved?: boolean
+  /** The menu on a phone, holding the row opens it. Saved has none */
+  isMenuOpen?: boolean
+  setMenuOpen?: (isOpen: boolean) => void
 }
 
 // A channel can come from the network, so it is never waited for: the row
@@ -61,11 +52,12 @@ interface PendingChannelProps extends ChannelProps {
 }
 
 function PendingChannel({
+  channelUrl,
   isSelected,
   isUnavailable,
   onChannelSelect,
-  onChannelClose,
 }: PendingChannelProps) {
+  const closeChannel = useCloseChannel()
   let name = (
     <>
       <Skeleton className="h-4 w-3/5" />
@@ -87,7 +79,7 @@ function PendingChannel({
           <SidebarMenuAction
             showOnHover
             aria-label="Close"
-            onClick={onChannelClose}
+            onClick={() => closeChannel({ channelUrl })}
           >
             <XIcon />
           </SidebarMenuAction>
@@ -115,69 +107,76 @@ function LoadedChannel({
   channelUrl,
   channel,
   isSelected,
-  isSaved,
+  isMenuOpen = false,
+  setMenuOpen,
   onChannelSelect,
 }: LoadedChannelProps) {
   const { workspace } = useAppContext()
-  const navigate = useNavigate()
-  const { setOpenMobile } = useSidebar()
   const unread = useUnread(channelUrl)
   const typers = useTypers(useDocHandle<ZernoChannel>(channelUrl))
   const hasDraft = useDocSelector(workspace, (d) =>
     Boolean(d.drafts[channelUrl]?.content.trim())
   )
-  const openDetails = () => {
-    navigate(`${channelPath({ channelUrl })}?channel=channel`)
-    changeSettings({ isChannelPaneOpen: true })
-    setOpenMobile(false)
-  }
   const isTyping = !isSelected && typers.length > 0
   const hasUnread = !isSelected && unread.count > 0
   const showsDraft = !isSelected && hasDraft
 
+  const row = (
+    <SidebarMenuButton
+      isActive={isSelected}
+      aria-current={isSelected ? "page" : undefined}
+      className="group-hover/item:bg-sidebar-accent group-hover/item:text-sidebar-accent-foreground group-has-data-[state=open]/item:bg-sidebar-accent group-has-data-[state=open]/item:text-sidebar-accent-foreground"
+      onClick={onChannelSelect}
+      tooltip={channel.name}
+    >
+      <ChannelIcon
+        icon={channel.icon}
+        className={cn(!channel.icon && "group-data-[collapsible=icon]:hidden")}
+      />
+      {!channel.icon && (
+        <span className="hidden size-4 shrink-0 items-center justify-center font-semibold group-data-[collapsible=icon]:flex">
+          <EmojiText text={initialOf(channel.name)} />
+        </span>
+      )}
+      <span className={cn("truncate", hasUnread && "font-semibold")}>
+        <EmojiText text={channel.name} />
+      </span>
+      {(isTyping || showsDraft || hasUnread) && (
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 group-data-[collapsible=icon]:hidden">
+          {isTyping && (
+            <span
+              role="img"
+              aria-label={`${typers.length === 1 ? "Someone is" : `${typers.length} people are`} typing`}
+            >
+              <TypingDots />
+            </span>
+          )}
+          {showsDraft && (
+            <PencilLineIcon
+              aria-label="Draft"
+              className="size-3.5 text-muted-foreground"
+            />
+          )}
+          {hasUnread && <UnreadBadge {...unread} />}
+        </span>
+      )}
+    </SidebarMenuButton>
+  )
+
   return (
     <>
-      <SidebarMenuButton
-        isActive={isSelected}
-        aria-current={isSelected ? "page" : undefined}
-        className="group-hover/item:bg-sidebar-accent group-hover/item:text-sidebar-accent-foreground group-has-data-[state=open]/item:bg-sidebar-accent group-has-data-[state=open]/item:text-sidebar-accent-foreground"
-        onClick={onChannelSelect}
-        tooltip={channel.name}
-      >
-        <ChannelIcon
-          icon={channel.icon}
-          className={cn(
-            !channel.icon && "group-data-[collapsible=icon]:hidden"
-          )}
-        />
-        {!channel.icon && (
-          <span className="hidden size-4 shrink-0 items-center justify-center font-semibold group-data-[collapsible=icon]:flex">
-            <EmojiText text={initialOf(channel.name)} />
-          </span>
-        )}
-        <span className={cn("truncate", hasUnread && "font-semibold")}>
-          <EmojiText text={channel.name} />
-        </span>
-        {(isTyping || showsDraft || hasUnread) && (
-          <span className="ml-auto flex shrink-0 items-center gap-1.5 group-hover/item:opacity-0 group-has-data-[state=open]/item:opacity-0 group-data-[collapsible=icon]:hidden">
-            {isTyping && (
-              <span
-                role="img"
-                aria-label={`${typers.length === 1 ? "Someone is" : `${typers.length} people are`} typing`}
-              >
-                <TypingDots />
-              </span>
-            )}
-            {showsDraft && (
-              <PencilLineIcon
-                aria-label="Draft"
-                className="size-3.5 text-muted-foreground"
-              />
-            )}
-            {hasUnread && <UnreadBadge {...unread} />}
-          </span>
-        )}
-      </SidebarMenuButton>
+      {!setMenuOpen && row}
+      {setMenuOpen && (
+        <ChannelMenu
+          channelUrl={channelUrl}
+          name={channel.name}
+          hasUnread={hasUnread}
+          isSheetOpen={isMenuOpen}
+          setSheetOpen={setMenuOpen}
+        >
+          {row}
+        </ChannelMenu>
+      )}
       {hasUnread && (
         <span
           className={cn(
@@ -185,16 +184,6 @@ function LoadedChannel({
             unread.isMentioned ? "bg-red-500" : "bg-sidebar-foreground"
           )}
         />
-      )}
-      {!isSaved && (
-        <SidebarMenuAction
-          showOnHover
-          aria-label="Channel details"
-          className="transition-opacity hover:bg-transparent md:after:block"
-          onClick={openDetails}
-        >
-          <MoreHorizontalIcon />
-        </SidebarMenuAction>
       )}
     </>
   )

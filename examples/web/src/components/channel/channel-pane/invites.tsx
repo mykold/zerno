@@ -12,8 +12,19 @@ import {
 import { toast } from "sonner"
 import { useDocHandle, useDocSelector, type DocHandle } from "zerno-react"
 
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -126,17 +137,24 @@ export function InvitesView({ invites, setView }: ViewProps) {
         )}
       </PaneBody>
       <PaneFooter>
-        <Button onClick={() => setView({ name: "new-invite" })}>
-          New link
-        </Button>
+        <Button onClick={() => setView({ name: "add" })}>New link</Button>
       </PaneFooter>
     </>
   )
 }
 
-// MARK: NewInviteView
+// MARK: InviteForm
 
-export function NewInviteView({ channelUrl, setView }: ViewProps) {
+/** Safari lets you copy only what was promised right at the click */
+async function copyLater(text: Promise<string>) {
+  const blob = text.then((text) => new Blob([text], { type: "text/plain" }))
+  await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })])
+}
+
+export function InviteForm({
+  channelUrl,
+  setView,
+}: Pick<ViewProps, "channelUrl" | "setView">) {
   const { workspace, service } = useAppContext()
   const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: true })
   const [power, setPower] = usePickedPower(channelUrl, { withoutAdmin: true })
@@ -147,79 +165,84 @@ export function NewInviteView({ channelUrl, setView }: ViewProps) {
   const create = async () => {
     if (!power) return
     setCreating(true)
-    // Asked here, so it shows up when someone joins while the tab is hidden
-    if (notifyPermission() === "default") askToNotify()
     const ms = LIFETIMES.find((l) => l.value === lifetime)!.ms
+    const invite = service.channels.createInvite({
+      workspace,
+      channel,
+      power,
+      note,
+      expires: ms ? Date.now() + ms : undefined,
+    })
+    const copying = copyLater(
+      invite.then((id) => workspace.fullDoc().invites[id])
+    )
+    copying.then(
+      () => toast.success("Link copied"),
+      // The link is on the screen, with its own button to copy it
+      console.warn
+    )
     try {
-      const id = await service.channels.createInvite({
-        workspace,
-        channel,
-        power,
-        note,
-        expires: ms ? Date.now() + ms : undefined,
-      })
-      setView({ name: "invite", id })
+      setView({ name: "invite", id: await invite })
     } catch (e) {
       toast.error("Could not create an invite link", {
         description: (e as Error).message,
       })
       setCreating(false)
+      return
     }
+    await copying.catch(() => {})
+    // Asked here, so it shows up when someone joins while the tab is hidden
+    if (notifyPermission() === "default") askToNotify()
   }
 
   return (
     <>
-      <PaneBody>
-        <div className="grid gap-2">
-          <Label>Power</Label>
-          <PowerSelect
-            channelUrl={channelUrl}
-            value={power}
-            onValueChange={setPower}
-            forPerson
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label>Expires after</Label>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            spacing={0}
-            value={lifetime}
-            onValueChange={(v) => v && setLifetime(v)}
-            className="w-full"
-          >
-            {LIFETIMES.map((l) => (
-              <ToggleGroupItem key={l.value} value={l.value} className="flex-1">
-                {l.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <p className="text-sm text-muted-foreground">
-            {lifetime === "never"
-              ? "The link works until someone joins or you revoke it."
-              : "Zerno revokes the link once it expires and the app is open on one of your devices. Until then it still works."}
-          </p>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="invite-note">Note</Label>
-          <Textarea
-            id="invite-note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. For Bob from work"
-            className="min-h-16"
-          />
-          <p className="text-sm text-muted-foreground">
-            Everyone in the channel sees it.
-          </p>
-        </div>
-      </PaneBody>
-      <PaneFooter>
-        <Button onClick={create} disabled={!power || creating}>
-          {creating ? "Creating..." : "Create link"}
-        </Button>
-      </PaneFooter>
+      <div className="grid gap-2">
+        <Label>Power</Label>
+        <PowerSelect
+          channelUrl={channelUrl}
+          value={power}
+          onValueChange={setPower}
+          forPerson
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label>Expires after</Label>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={lifetime}
+          onValueChange={(v) => v && setLifetime(v)}
+          className="w-full"
+        >
+          {LIFETIMES.map((l) => (
+            <ToggleGroupItem key={l.value} value={l.value} className="flex-1">
+              {l.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <p className="text-sm text-muted-foreground">
+          {lifetime === "never"
+            ? "The link works until someone joins or you revoke it."
+            : "Zerno revokes the link once it expires and the app is open on one of your devices. Until then it still works."}
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="invite-note">Note</Label>
+        <Input
+          id="invite-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="e.g. For Bob from work"
+        />
+        <p className="text-sm text-muted-foreground">
+          Everyone in the channel sees it.
+        </p>
+      </div>
+      <Button onClick={create} disabled={!power || creating}>
+        {creating ? "Creating..." : "Create and copy link"}
+      </Button>
     </>
   )
 }
@@ -335,6 +358,45 @@ function InviteNote({ channel, id, invite }: InviteNoteProps) {
   )
 }
 
+// MARK: RevokeButton
+
+interface RevokeButtonProps {
+  onRevoke: () => void
+  disabled: boolean
+}
+
+/** Asks first: a link that was revoked cannot be brought back */
+function RevokeButton({ onRevoke, disabled }: RevokeButtonProps) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="destructive" disabled={disabled}>
+          <UnlinkIcon />
+          Revoke link
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Revoke this link?</DialogTitle>
+          <DialogDescription>
+            Whoever has it can no longer join. You can make a new one.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="destructive" onClick={onRevoke}>
+              Revoke
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // MARK: InviteView
 
 export function InviteView({
@@ -427,10 +489,14 @@ export function InviteView({
       </PaneBody>
       {canRevoke && (
         <PaneFooter>
-          <Button variant="destructive" onClick={revoke} disabled={revoking}>
-            {isUsable ? <UnlinkIcon /> : <Trash2Icon />}
-            {isUsable ? "Revoke link" : "Remove from list"}
-          </Button>
+          {isUsable ? (
+            <RevokeButton onRevoke={revoke} disabled={revoking} />
+          ) : (
+            <Button variant="destructive" onClick={revoke} disabled={revoking}>
+              <Trash2Icon />
+              Remove from list
+            </Button>
+          )}
         </PaneFooter>
       )}
     </>

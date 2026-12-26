@@ -128,16 +128,33 @@ export class ChannelListService {
     })
   }
 
+  /** Returns the place that it had, for {@link reopen} */
   async close(args: {
     workspace: DocHandle<ZernoWorkspace>
     channelUrl: AutomergeUrl
-  }): Promise<void> {
+  }): Promise<string | undefined> {
+    const place = args.workspace.fullDoc().order[args.channelUrl]
     await args.workspace.change((d) => {
       // Two devices that added it at the same time left it here twice
       for (let i = d.channelUrls.length - 1; i >= 0; i--) {
         if (d.channelUrls[i] === args.channelUrl) d.channelUrls.splice(i, 1)
       }
       delete d.order[args.channelUrl]
+    })
+    return place
+  }
+
+  /** Takes back {@link close} */
+  async reopen(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    channelUrl: AutomergeUrl
+    place: string | undefined
+  }): Promise<void> {
+    const { channelUrl, place } = args
+    if (args.workspace.fullDoc().channelUrls.includes(channelUrl)) return
+    await args.workspace.change((d) => {
+      d.channelUrls.push(channelUrl)
+      if (place) d.order[channelUrl] = place
     })
   }
 }

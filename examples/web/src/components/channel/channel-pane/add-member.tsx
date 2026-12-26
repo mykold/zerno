@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ItemDescription, ItemTitle } from "@/components/ui/item"
+import { Separator } from "@/components/ui/separator"
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountName } from "@/components/account-name"
 import { PowerSelect } from "@/components/power-select"
@@ -18,6 +19,7 @@ import type { ZernoChannel } from "@/service"
 import { cn } from "cn"
 
 import type { ViewProps } from "./index"
+import { InviteForm } from "./invites"
 import { List, ListButton, PaneBody, PaneFooter } from "./layout"
 
 type Member = { code: string } | { account: string }
@@ -51,7 +53,7 @@ function useAddMember({ channelUrl, setView }: ViewProps) {
 
 // MARK: AddView
 
-export function AddView({ invites, setView }: ViewProps) {
+export function AddView({ channelUrl, invites, setView }: ViewProps) {
   let waiting = 0
   for (const invite of Object.values(invites)) {
     if (!invite.joined) waiting++
@@ -59,6 +61,8 @@ export function AddView({ invites, setView }: ViewProps) {
 
   return (
     <PaneBody>
+      <InviteForm channelUrl={channelUrl} setView={setView} />
+      <Separator />
       <List>
         <ListButton
           icon={<LinkIcon />}
@@ -67,10 +71,8 @@ export function AddView({ invites, setView }: ViewProps) {
             waiting > 0 && <Badge variant="secondary">{waiting} waiting</Badge>
           }
         >
-          <ItemTitle className="font-normal">Invite link</ItemTitle>
-          <ItemDescription>
-            Send a link to one person. They don't need an account yet.
-          </ItemDescription>
+          <ItemTitle className="font-normal">Invite links</ItemTitle>
+          <ItemDescription>The ones that you already made.</ItemDescription>
         </ListButton>
         <ListButton
           icon={<KeyRoundIcon />}

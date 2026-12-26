@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
@@ -10,7 +12,7 @@ import { toast } from "sonner"
 import { useDocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { useCanWrite, useSavedUrl } from "@/hooks/channels"
+import { UNDO_MS, useCanWrite, useSavedUrl } from "@/hooks/channels"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useCopyMessages, useMessageSelection } from "@/hooks/message-selection"
 import { originalId, useSavedMessages, useSaveMessages } from "@/hooks/messages"
@@ -69,6 +71,11 @@ export function ChatProvider({
   const canSave = useSavedUrl() !== channelUrl
   const saved = useSavedMessages()
   const saveMessages = useSaveMessages(channelUrl)
+  // Undo comes later, when it is no longer among the saved ones
+  const saveRef = useRef(saveMessages)
+  useEffect(() => {
+    saveRef.current = saveMessages
+  })
   const toggleSaved = useCallback(
     async (message: ZernoMessage) => {
       const copy = saved.get(originalId(message))
@@ -83,7 +90,10 @@ export function ChatProvider({
         toast.error("Could not remove it from Saved", { description })
         return
       }
-      toast.success("Removed from Saved")
+      toast("Removed from Saved", {
+        duration: UNDO_MS,
+        action: { label: "Undo", onClick: () => saveRef.current([message]) },
+      })
     },
     [service, saved, saveMessages]
   )

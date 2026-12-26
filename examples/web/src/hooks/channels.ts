@@ -46,6 +46,33 @@ export function useChannelUrls(): AutomergeUrl[] {
   )
 }
 
+// Longer than the others, or it is gone before you notice the mistake
+export const UNDO_MS = 8000
+
+/** Takes a channel out of the sidebar, with a way to take it back */
+export function useCloseChannel() {
+  const { service, workspace } = useAppContext()
+  const navigate = useNavigate()
+  const selectedUrl = useSelectedChannelUrl()
+
+  return async (args: { channelUrl: AutomergeUrl; name?: string }) => {
+    const { channelUrl, name } = args
+    const isOpen = selectedUrl === channelUrl
+    const place = await service.channelList.close({ workspace, channelUrl })
+    if (isOpen) navigate("/")
+
+    const undo = async () => {
+      await service.channelList.reopen({ workspace, channelUrl, place })
+      if (isOpen) navigate(channelPath({ channelUrl }))
+    }
+    toast(name === undefined ? "Channel closed" : `#${name} closed`, {
+      description: "You are still a member",
+      duration: UNDO_MS,
+      action: { label: "Undo", onClick: undo },
+    })
+  }
+}
+
 /** The keys that go from channel to channel, in the order of the sidebar */
 export function useChannelShortcuts() {
   const { service, workspace, account } = useAppContext()

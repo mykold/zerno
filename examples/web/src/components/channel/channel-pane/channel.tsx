@@ -1,16 +1,19 @@
-import { useState } from "react"
 import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import { useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
 import { ItemTitle } from "@/components/ui/item"
 import { MemberRow, type Member } from "@/components/member-row"
-import { CloseChannelDialog } from "@/components/channel/close-channel-dialog"
 import { useCopied } from "@/hooks/browser"
 import { useOnline, useSortedMembers, useTypers } from "@/hooks/presence"
 import { useRelayConnected } from "@/hooks/relay"
 import { channelLink } from "@/lib/channel-link"
-import { useCanManage, useCanWrite, useIsAdmin } from "@/hooks/channels"
+import {
+  useCanManage,
+  useCanWrite,
+  useCloseChannel,
+  useIsAdmin,
+} from "@/hooks/channels"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -45,7 +48,7 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
   const isAdmin = useIsAdmin(channelUrl)
   const canManage = useCanManage(channelUrl)
   const [copied, showCopied] = useCopied()
-  const [isClosing, setIsClosing] = useState(false)
+  const closeChannel = useCloseChannel()
 
   const copyLink = async () => {
     try {
@@ -121,19 +124,13 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
           </ListButton>
           <ListButton
             icon={<XIcon />}
-            onClick={() => setIsClosing(true)}
+            onClick={() => closeChannel({ channelUrl, name: channel.name })}
             chevron={false}
           >
             <ItemTitle className="font-normal">Close channel</ItemTitle>
           </ListButton>
         </List>
       </div>
-      <CloseChannelDialog
-        channelUrl={channelUrl}
-        name={channel.name}
-        open={isClosing}
-        setOpen={setIsClosing}
-      />
     </>
   )
 }

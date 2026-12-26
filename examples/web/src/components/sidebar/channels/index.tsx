@@ -1,4 +1,4 @@
-import { startTransition, useOptimistic } from "react"
+import { startTransition, useOptimistic, useState } from "react"
 import { useNavigate } from "react-router"
 import {
   closestCenter,
@@ -84,6 +84,8 @@ function ChannelRow({ channelUrl, onMove, children }: ChannelRowProps) {
 
 // MARK: Channels
 
+const HOLD_TOLERANCE_PX = 8
+
 const onlyVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
 export interface ChannelsProps {
@@ -120,10 +122,22 @@ export function Channels({ channelUrls }: ChannelsProps) {
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     // Held for a moment, or the list could not be scrolled
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
+      activationConstraint: { delay: 250, tolerance: HOLD_TOLERANCE_PX },
     })
   )
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const [menuUrl, setMenuUrl] = useState<AutomergeUrl>()
+  const handleDragEnd = ({
+    active,
+    over,
+    delta,
+    activatorEvent,
+  }: DragEndEvent) => {
+    // Held and let go where it was
+    const isHeld = Math.hypot(delta.x, delta.y) < HOLD_TOLERANCE_PX
+    if (isHeld && !(activatorEvent instanceof MouseEvent)) {
+      setMenuUrl(active.id as AutomergeUrl)
+      return
+    }
     if (!over) return
     move(
       shownUrls.indexOf(active.id as AutomergeUrl),
@@ -154,13 +168,6 @@ export function Channels({ channelUrls }: ChannelsProps) {
               {shownUrls.map((channelUrl, index) => {
                 const onChannelSelect = () =>
                   navigate(channelPath({ channelUrl }))
-                const onChannelClose = async () => {
-                  await service.channelList.close({
-                    workspace,
-                    channelUrl,
-                  })
-                  if (selectedChannelUrl === channelUrl) navigate("/")
-                }
 
                 return (
                   <ChannelRow
@@ -172,7 +179,10 @@ export function Channels({ channelUrls }: ChannelsProps) {
                       channelUrl={channelUrl}
                       isSelected={selectedChannelUrl === channelUrl}
                       onChannelSelect={onChannelSelect}
-                      onChannelClose={onChannelClose}
+                      isMenuOpen={menuUrl === channelUrl}
+                      setMenuOpen={(isOpen) =>
+                        setMenuUrl(isOpen ? channelUrl : undefined)
+                      }
                     />
                   </ChannelRow>
                 )
