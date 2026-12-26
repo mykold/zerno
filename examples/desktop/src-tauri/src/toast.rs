@@ -1,17 +1,33 @@
+//! Notifications of the system. A page in a hidden window cannot show its own
+
 use tauri::AppHandle;
 
-use crate::{Result, open_path};
+use crate::{error::Result, window};
 
-fn open(app: &AppHandle, path: Option<&str>) {
-    crate::show(app);
-    if let Some(path) = path {
-        open_path(app, path);
+/// A click opens the app, and `path` in it
+#[tauri::command]
+pub fn notify(app: AppHandle, title: String, body: String, path: Option<String>) -> Result {
+    show(&app, &title, &body, path)
+}
+
+/// Something that the app itself has to say
+pub fn say(app: &AppHandle, title: &str, body: &str) {
+    if let Err(error) = show(app, title, body, None) {
+        eprintln!("could not show a notification: {error}");
     }
 }
 
-/// Without a sound, the page plays its own. A click opens `path`
+fn open(app: &AppHandle, path: Option<&str>) {
+    window::show(app);
+    if let Some(path) = path {
+        window::tell(app, "open", path);
+    }
+}
+
+// Both are without a sound, the page plays its own
+
 #[cfg(windows)]
-pub fn show(app: &AppHandle, title: &str, body: &str, path: Option<String>) -> Result {
+fn show(app: &AppHandle, title: &str, body: &str, path: Option<String>) -> Result {
     use tauri_winrt_notification::Toast;
 
     // Windows shows them only for an app with a shortcut, which an installed
@@ -29,9 +45,8 @@ pub fn show(app: &AppHandle, title: &str, body: &str, path: Option<String>) -> R
     Ok(toast.show()?)
 }
 
-/// Without a sound, the page plays its own. A click opens `path`
 #[cfg(target_os = "linux")]
-pub fn show(app: &AppHandle, title: &str, body: &str, path: Option<String>) -> Result {
+fn show(app: &AppHandle, title: &str, body: &str, path: Option<String>) -> Result {
     use notify_rust::{Hint, Notification};
 
     let toast = Notification::new()

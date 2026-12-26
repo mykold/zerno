@@ -1,24 +1,28 @@
-use std::{fs, thread, time::Duration};
+//! Updates of the app itself. What it shows is the site, which has its own
+
+use std::{thread, time::Duration};
 
 use tauri::{AppHandle, async_runtime};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::UpdaterExt;
 
-use crate::{Result, mark, window};
+use crate::{error::Result, marks, toast, window};
 
 const CHECK_EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 const LOOK_EVERY: Duration = Duration::from_secs(30);
 const INSTALLED: &str = "installed-hidden";
 
+static RUNNING: async_runtime::Mutex<()> = async_runtime::Mutex::const_new(());
+
 /// Whether an update started the app again, which nobody should notice
 pub fn was_installed(app: &AppHandle) -> bool {
-    mark(app, INSTALLED).is_some_and(|mark| fs::remove_file(mark).is_ok())
+    marks::take(app, INSTALLED)
 }
 
-/// Updates the app itself. What it shows is the site, which updates on its own
-pub fn keep_updated(app: AppHandle) {
+pub fn keep_updated(app: &AppHandle) {
+    let app = app.clone();
     thread::spawn(move || {
         loop {
-            if let Err(error) = async_runtime::block_on(update(&app)) {
+            if let Err(error) = async_runtime::block_on(update(&app, |_, _| {})) {
                 eprintln!("could not update: {error}");
             }
             thread::sleep(CHECK_EVERY);
@@ -26,26 +30,37 @@ pub fn keep_updated(app: AppHandle) {
     });
 }
 
-async fn download(app: &AppHandle) -> Result<Option<(Update, Vec<u8>)>> {
-    let Some(update) = app.updater()?.check().await? else {
-        return Ok(None);
-    };
-    let bytes = update.download(|_, _| {}, || {}).await?;
-    Ok(Some((update, bytes)))
+/// From the menu, so it says what came out of it
+pub fn check_now(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        let say = |title: &str, body: &str| toast::say(&app, title, body);
+        if let Err(error) = async_runtime::block_on(update(&app, say)) {
+            say("Could not check for updates", &error.to_string());
+        }
+    });
 }
 
-async fn update(app: &AppHandle) -> Result {
-    let Some((update, bytes)) = download(app).await? else {
+async fn update(app: &AppHandle, say: impl Fn(&str, &str)) -> Result {
+    let when = "It installs by itself while the window is closed";
+    let Ok(_running) = RUNNING.try_lock() else {
+        say("A new version is on its way", when);
         return Ok(());
     };
+    let Some(update) = app.updater()?.check().await? else {
+        say("Zerno is up to date", "");
+        return Ok(());
+    };
+    say("There is a new version", when);
+    let bytes = update.download(|_, _| {}, || {}).await?;
+
     // It closes the app and starts it again
-    while window(app).is_visible()? {
+    while window::get(app).is_visible()? {
         thread::sleep(LOOK_EVERY);
     }
-    let mark = mark(app, INSTALLED).ok_or("there is no folder")?;
-    fs::write(&mark, "")?;
+    marks::add(app, INSTALLED)?;
     if let Err(error) = update.install(bytes) {
-        fs::remove_file(mark)?;
+        marks::take(app, INSTALLED);
         return Err(error.into());
     }
     Ok(())

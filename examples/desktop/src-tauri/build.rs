@@ -3,6 +3,7 @@ fn main() {
     let commands = &[
         "notify",
         "mark_unread",
+        "show_muted",
         "autostart",
         "set_autostart",
         "store_list",

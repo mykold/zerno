@@ -12,6 +12,7 @@
   "permissions": [
     "allow-notify",
     "allow-mark-unread",
+    "allow-show-muted",
     "allow-autostart",
     "allow-set-autostart",
     "allow-store-list",
