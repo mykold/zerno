@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { DownloadIcon, FileIcon, LoaderCircleIcon } from "lucide-react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 
 import { useAppContext } from "@/app-context"
@@ -167,8 +168,14 @@ export function FileCard({
 
 // MARK: Files
 
+export interface FilesProps {
+  files: ZernoFile[]
+  /** The list with the message, when you can change it */
+  ownListUrl?: AutomergeUrl
+}
+
 /** The files of a message: photos together, then the rest */
-export function Files({ files }: { files: ZernoFile[] }) {
+export function Files({ files, ownListUrl }: FilesProps) {
   const photos = files.filter(isPhoto)
   const others = files.filter((file) => !isPhoto(file))
   return (
@@ -176,7 +183,7 @@ export function Files({ files }: { files: ZernoFile[] }) {
       {photos.length > 0 && <Photos photos={photos} />}
       {others.map((file) =>
         isVoice(file) ? (
-          <VoiceMessage key={file.id} file={file} />
+          <VoiceMessage key={file.id} file={file} ownListUrl={ownListUrl} />
         ) : (
           <FileCard key={file.id} file={file} />
         )

@@ -4,7 +4,7 @@ import { ForwardedName } from "@/components/chat/forwarded-from"
 import { EmojiText } from "@/components/emoji"
 import { useNames } from "@/hooks/accounts"
 import { labelMentions } from "@/lib/mentions"
-import { messageText, type ZernoMessage } from "@/service"
+import { searchedText, type ZernoMessage } from "@/service"
 import { formatTimestamp } from "@/utilities"
 
 export interface MessageResultProps {
@@ -44,7 +44,7 @@ export function MessageResult({
         </span>
         <span className="line-clamp-2 break-words">
           <Highlight
-            text={excerpt(labelMentions(messageText(message), nameOf), query)}
+            text={excerpt(labelMentions(searchedText(message), nameOf), query)}
             query={query}
           />
         </span>

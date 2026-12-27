@@ -4,6 +4,7 @@ import type { AutomergeUrl } from "zerno-core"
 
 import { AppContextProvider } from "@/app-context"
 import { JoinChannelDialog } from "@/components/join-channel-dialog"
+import { LanguagesDialog } from "@/components/languages-dialog"
 import { LinkDeviceDialog } from "@/components/link-device-dialog"
 import { Onboarding, type AccountSetup } from "@/components/onboarding"
 import { PrivacyDefaultsToast } from "@/components/privacy-defaults-toast"
@@ -101,6 +102,7 @@ export function AppProvider({
           {children}
           <LinkDeviceDialog />
           <JoinChannelDialog />
+          <LanguagesDialog />
           <Background />
           {isNotified && <MessageNotifications />}
           {hasSkippedPrivacy && <PrivacyDefaultsToast />}

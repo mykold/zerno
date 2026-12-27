@@ -1,3 +1,4 @@
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { useState } from "react"
 import { ReplyIcon } from "lucide-react"
 import { cn } from "cn"
@@ -56,6 +57,8 @@ function MessageExpandableContent({ content }: MessageExpandableContentProps) {
 
 export interface MessageBubbleProps {
   message: ZernoMessage
+  /** The list it is in, when it is yours */
+  ownListUrl: AutomergeUrl | undefined
   votes: Votes | undefined
   actions: MessageAction[]
   /** How far the message is swiped to answer it */
@@ -67,6 +70,7 @@ export interface MessageBubbleProps {
 /** What was written */
 export function MessageBubble({
   message,
+  ownListUrl,
   votes,
   actions,
   swipe,
@@ -107,7 +111,9 @@ export function MessageBubble({
           </div>
         )}
         {/* As wide as the files, so a long caption wraps under them */}
-        {message.files && <Files files={message.files} />}
+        {message.files && (
+          <Files files={message.files} ownListUrl={ownListUrl} />
+        )}
         {(message.content.val || message.editedAt) && (
           <div
             className={cn(

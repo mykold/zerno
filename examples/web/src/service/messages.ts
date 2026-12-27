@@ -103,6 +103,15 @@ export function messageText(message: ZernoMessage): string {
   return files.length === 1 ? files[0].name : `${files.length} files`
 }
 
+/** What a search looks through: also what is said in a voice message */
+export function searchedText(message: ZernoMessage): string {
+  const texts = [messageText(message)]
+  for (const { voice } of message.files ?? []) {
+    if (voice?.text) texts.push(voice.text.val)
+  }
+  return texts.join("\n")
+}
+
 export class MessageService {
   private readonly zerno: Zerno
   private readonly files: FileService
@@ -301,6 +310,7 @@ export class MessageService {
     return messageList
   }
 
+  /** Resolves with the list that it is in */
   send(args: {
     channel: DocHandle<ZernoChannel>
     author: string
@@ -311,7 +321,7 @@ export class MessageService {
     forwarded?: ZernoForwarded
     /** The newest message it follows, by default of those on this device */
     after?: number
-  }): Promise<void> {
+  }): Promise<AutomergeUrl> {
     return this.inTurn(args.channel, () => this.append(args))
   }
 
@@ -349,6 +359,7 @@ export class MessageService {
     })
     this.outbox.add(messageList, message.id)
     await stored
+    return messageList.url
   }
 
   /** The newest message of everyone else, of what is on this device */
@@ -458,6 +469,26 @@ export class MessageService {
       if (message.content.val === content) return
       message.content = new ImmutableString(content)
       message.editedAt = Date.now()
+    })
+  }
+
+  /** What is said in your voice message */
+  async setVoiceText(args: {
+    listUrl: AutomergeUrl
+    fileId: string
+    text: string
+  }) {
+    const messageList = await this.zerno.documents.find<ZernoMessageList>(
+      args.listUrl
+    )
+    await messageList.change((d) => {
+      for (const { files = [] } of d.messages) {
+        const voice = files.find(({ id }) => id === args.fileId)?.voice
+        if (!voice) continue
+        voice.text = new ImmutableString(args.text)
+        return
+      }
+      throw new Error("Message not found")
     })
   }
 

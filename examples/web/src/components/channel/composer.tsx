@@ -35,6 +35,7 @@ import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
 import { useTyping } from "@/hooks/presence"
 import { useVoiceRecorder } from "@/hooks/voice"
+import { useAddVoiceTexts } from "@/hooks/voice-text"
 import { channelLink } from "@/lib/channel-link"
 import { createEvent } from "@/lib/create-event"
 import { saveFiles } from "@/lib/save-files"
@@ -116,6 +117,9 @@ export function Composer({ channel }: ComposerProps) {
   // Left in the middle of it, the recording waits here like a picked file
   const recorder = useVoiceRecorder((voice) => unsent.restore([voice]))
 
+  const [checkedId, setCheckedId] = useState<string>()
+  const addVoiceTexts = useAddVoiceTexts()
+
   // MARK: Sending
 
   const sendMessage = async (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -131,11 +135,12 @@ export function Composer({ channel }: ComposerProps) {
     setContent("")
     unsent.clear()
     try {
-      await send({
+      const listUrl = await send({
         content: message,
         replyTo: replyToId,
         files: await saveFiles(service, channel, account, files),
       })
+      addVoiceTexts(listUrl, files)
     } catch (e) {
       setContent(content)
       unsent.restore(files)
@@ -152,11 +157,12 @@ export function Composer({ channel }: ComposerProps) {
     service.drafts.clear(draft)
     if (!isTouch) composerRef.current?.focus()
     try {
-      await send({
+      const listUrl = await send({
         content: "",
         replyTo: replyToId,
         files: await saveFiles(service, channel, account, [voice]),
       })
+      addVoiceTexts(listUrl, [voice])
     } catch (e) {
       unsent.restore([voice])
       service.drafts.reply({ ...draft, replyTo: replyToId })
@@ -164,6 +170,14 @@ export function Composer({ channel }: ComposerProps) {
         description: (e as Error).message,
       })
     }
+  }
+
+  // It waits with the files, where its text can be corrected
+  const checkVoice = async () => {
+    const voice = await recorder.finish()
+    setCheckedId(voice.id)
+    unsent.restore([voice])
+    if (!isTouch) composerRef.current?.focus()
   }
 
   const deleteVoice = async () => {
@@ -298,12 +312,15 @@ export function Composer({ channel }: ComposerProps) {
           <UnsentFiles
             files={unsent.files}
             preparingCount={unsent.preparingCount}
+            checkedId={checkedId}
+            onChange={unsent.change}
             onRemove={unsent.remove}
           />
           {recorder.levels && (
             <RecordingBar
               levels={recorder.levels}
               onDelete={deleteVoice}
+              onCheck={checkVoice}
               onSend={sendVoice}
             />
           )}
