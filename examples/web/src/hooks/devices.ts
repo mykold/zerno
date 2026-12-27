@@ -1,8 +1,13 @@
+import { useSyncExternalStore } from "react"
 import { useDevices, useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { useOnlineDevices } from "@/hooks/presence"
 import type { ZernoDevice } from "@/service"
+import { changeSettings, onSettingsChange, settings } from "@/settings"
+
+const DAY_MS = 86_400_000
+const LATER_MS = 14 * DAY_MS
 
 export interface OwnDevice {
   id: string
@@ -43,4 +48,25 @@ export function useOwnDevices(): { current?: OwnDevice; others: OwnDevice[] } {
   }
   others.sort(compareDevices)
   return { current, others }
+}
+
+// MARK: useIsTimeToLink
+
+/** The account is a day old and has no other device, so it can get lost */
+export function useIsTimeToLink(): boolean {
+  const { workspace, account, service } = useAppContext()
+  const ids = useDevices(account)
+  const added = useDocSelector(
+    workspace,
+    (d) => d.devices[service.zerno.identity.id]?.added ?? 0
+  )
+  const isTime = useSyncExternalStore(
+    onSettingsChange,
+    () => Date.now() > Math.max(added + DAY_MS, settings.linkDeviceAfter)
+  )
+  return isTime && ids.length === 1
+}
+
+export function remindToLinkLater() {
+  changeSettings({ linkDeviceAfter: Date.now() + LATER_MS })
 }

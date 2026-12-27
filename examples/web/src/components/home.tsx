@@ -13,6 +13,7 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { MentionLabels } from "@/components/mention"
+import { OnlyDevice } from "@/components/only-device"
 import { CreateChannelPopover } from "@/components/sidebar/create-channel-popover"
 import { OpenChannelPopover } from "@/components/sidebar/open-channel-popover"
 import { Button } from "@/components/ui/button"
@@ -104,6 +105,7 @@ function RecentChannels() {
 
   return (
     <HomeFrame>
+      <OnlyDevice className="mb-3" />
       <ul className={GRID}>
         {channels.slice(0, SHOWN_CHANNELS).map((recent) => (
           <li key={recent.channelUrl} className="min-w-0">

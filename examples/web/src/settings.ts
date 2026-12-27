@@ -40,6 +40,8 @@ export interface Settings {
   /** In pixels, when the notes are next to the chat */
   notesWidth: number
   notesSort: NotesSort
+  /** When to ask again to link a second device, ms */
+  linkDeviceAfter: number
   isChannelPaneOpen: boolean
   channelPaneWidth: number
 }
@@ -59,6 +61,7 @@ export const defaultSettings: Settings = {
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
   notesWidth: 480,
   notesSort: "edited",
+  linkDeviceAfter: 0,
   isChannelPaneOpen: false,
   channelPaneWidth: 320,
 }
@@ -100,6 +103,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "loadLimit",
   "notesWidth",
   "notesSort",
+  "linkDeviceAfter",
   "isChannelPaneOpen",
   "channelPaneWidth",
 ]

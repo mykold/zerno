@@ -20,6 +20,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Channels } from "@/components/sidebar/channels"
 import { Channel } from "@/components/sidebar/channels/channel"
 import { AccountName } from "@/components/account-name"
+import { OnlyDevice } from "@/components/only-device"
 import { OwnStatus } from "@/components/own-status"
 import { ShortcutKeys } from "@/components/shortcut-keys"
 import { useProfile } from "@/hooks/accounts"
@@ -132,6 +133,9 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <ScrollArea className="min-h-0 flex-1">
+          {isInline && channelUrls.length > 0 && (
+            <OnlyDevice className="m-2 mb-0" />
+          )}
           <SidebarGroup>
             <SidebarMenu>
               <SidebarMenuItem>
