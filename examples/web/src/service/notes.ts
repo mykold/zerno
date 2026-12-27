@@ -3,6 +3,7 @@ import { updateText } from "@automerge/automerge-repo"
 import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
+import { embedsIn } from "../lib/note-embeds.js"
 import { boardProgress, boardText, isBoard } from "./boards.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService, ZernoShared } from "./contents.js"
@@ -192,6 +193,22 @@ export class NoteService {
     localStorage.setItem(SEEN_KEY, JSON.stringify(seen))
   }
 
+  /** Puts `text` in a line after the rest */
+  async append(args: {
+    note: DocHandle<ZernoNote>
+    text: string
+    author: string
+  }): Promise<void> {
+    await args.note.change(
+      (d) => {
+        const { length } = d.text
+        const text = length > 0 ? `\n${args.text}` : args.text
+        Automerge.splice(d, ["text"], length, 0, text)
+      },
+      { message: args.author }
+    )
+  }
+
   /** Writes an older version of the note as a new change */
   async restore(args: {
     note: DocHandle<ZernoNote>
@@ -229,10 +246,21 @@ export function noteSummary(note: ZernoNote): {
       tasks++
       if (/x/i.test(task[1])) done++
     }
+    if (start || embedsIn(line).length > 0) continue
     // Without the marks of a heading, a list or a quote
-    start ||= line.replace(/^\s*(#+|[-*+]|>|\d+\.)\s+/, "").trim()
+    start = line.replace(/^\s*(#+|[-*+]|>|\d+\.)\s+/, "").trim()
   }
   return { done, tasks, start: start.slice(0, 200) }
+}
+
+/** Without the notes and files that are inserted in it */
+export function countWords(text: string): number {
+  let count = 0
+  for (const line of text.split("\n")) {
+    if (embedsIn(line).length > 0) continue
+    count += line.match(/\S+/g)?.length ?? 0
+  }
+  return count
 }
 
 /** All of it as plain text */

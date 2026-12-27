@@ -30,6 +30,8 @@ import {
   type MarkdownConfig,
 } from "@lezer/markdown"
 
+import { isEmbed } from "@/lib/editor/embeds"
+
 // The text stays Markdown. It is shown the way it looks, and the marks appear
 // where the caret is.
 
@@ -177,6 +179,10 @@ function look(view: EditorView): DecorationSet {
           found.push(STYLES[name].range(from, to))
           return
         }
+
+        // Its card is there instead
+        const isLink = /^(Link|Image|URL|Autolink)$/.test(name)
+        if (isLink && isEmbed(state, doc.lineAt(from))) return false
 
         const parent = node.parent
         switch (name) {

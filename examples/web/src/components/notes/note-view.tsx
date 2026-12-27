@@ -7,7 +7,7 @@ import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
 import { BoardView } from "@/components/boards/board-view"
 import { EventCard } from "@/components/events/event-card"
-import { Happened } from "@/components/happened"
+import { NoteDetails } from "@/components/notes/note-details"
 import { NoteHistory } from "@/components/notes/note-history"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
@@ -26,7 +26,7 @@ import { useNames } from "@/hooks/accounts"
 import { useReadNote } from "@/hooks/notes"
 import {
   isBoard,
-  lastTouch,
+  type ChannelContent,
   type ZernoBoard,
   type ZernoChannel,
   type ZernoNote,
@@ -39,6 +39,7 @@ const NoteEditor = lazy(() => import("@/components/notes/note-editor"))
 export interface NoteViewProps {
   channel: DocHandle<ZernoChannel>
   noteUrl: AutomergeUrl
+  notes: ChannelContent["notes"]
   /** `undefined` for a note that is not in the channel */
   info: ZernoNoteInfo | undefined
   canWrite: boolean
@@ -49,6 +50,7 @@ export interface NoteViewProps {
 export function NoteView({
   channel,
   noteUrl,
+  notes,
   info,
   canWrite,
   people,
@@ -116,19 +118,26 @@ export function NoteView({
       )
     }
     return (
-      <>
-        <Suspense fallback={<Loading />}>
-          <NoteEditor
-            key={noteUrl}
-            note={note}
-            doc={doc}
-            canWrite={canWrite}
-            people={people}
-            onShare={onShare}
-          />
-        </Suspense>
-        <Details info={info} note={doc} />
-      </>
+      <Suspense
+        fallback={
+          <>
+            <Loading />
+            <NoteDetails info={info} note={doc} />
+          </>
+        }
+      >
+        <NoteEditor
+          key={noteUrl}
+          channel={channel}
+          notes={notes}
+          info={info}
+          note={note}
+          doc={doc}
+          canWrite={canWrite}
+          people={people}
+          onShare={onShare}
+        />
+      </Suspense>
     )
   }
 
@@ -145,7 +154,7 @@ export function NoteView({
             onClick={() => open("list")}
           >
             <ChevronLeftIcon />
-            All notes
+            All pages
           </Button>
         )}
         <div className="flex min-w-0 flex-1 justify-end px-1">
@@ -175,7 +184,7 @@ export function NoteView({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={what === "event" ? "Close event" : "Close notes"}
+          aria-label={what === "event" ? "Close event" : "Close pages"}
           onClick={close}
         >
           <XIcon />
@@ -229,31 +238,5 @@ function People({ people }: { people: NotePresence[] }) {
         </button>
       ))}
     </div>
-  )
-}
-
-// MARK: Details
-
-function Details({ info, note }: { info: ZernoNoteInfo; note: ZernoNote }) {
-  const words = note.text.match(/\S+/g)?.length ?? 0
-  const touch = lastTouch(info, note)
-
-  return (
-    <footer className="flex shrink-0 items-end gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
-      <div className="min-w-0 flex-1">
-        {touch.what === "Edited" && (
-          <p className="truncate">
-            <Happened what="Edited" at={touch.time} by={touch.author} />
-          </p>
-        )}
-        <p className="truncate">
-          <Happened what="Created" at={info.created} by={info.author} />
-        </p>
-      </div>
-      <span className="shrink-0 tabular-nums">
-        <span className="text-foreground">{words}</span>{" "}
-        {words === 1 ? "word" : "words"}
-      </span>
-    </footer>
   )
 }

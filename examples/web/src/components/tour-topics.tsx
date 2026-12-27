@@ -54,7 +54,7 @@ export const BASICS: Topic = {
     {
       target: "search-everywhere",
       title: "Search",
-      text: "Finds channels, people, notes and messages, also without a connection.",
+      text: "Finds channels, people, pages and messages, also without a connection.",
     },
     {
       target: "profile",
@@ -181,8 +181,8 @@ export const TOPICS: Topic[] = [
       },
       {
         target: "notes",
-        title: "Notes",
-        text: "Texts that the whole channel writes together, also offline. You see where others are, and can go back to any earlier version.",
+        title: "Pages",
+        text: "Notes and kanban boards that the whole channel writes together, also offline. You see where others are, and can go back to any earlier version.",
       },
       {
         title: "Powers",

@@ -33,11 +33,11 @@ import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
 import { useTyping } from "@/hooks/presence"
 import { channelLink } from "@/lib/channel-link"
-import { saveFiles, savePhoto } from "@/lib/save-files"
+import { createEvent } from "@/lib/create-event"
+import { saveFiles } from "@/lib/save-files"
 import {
   DRAFT_PAUSE_MS,
   newBoard,
-  newEvent,
   type ZernoBoard,
   type ZernoChannel,
   type ZernoPoll,
@@ -171,13 +171,7 @@ export function Composer({ channel }: ComposerProps) {
 
   const sendEvent = async (draft: EventDraft) => {
     try {
-      const details = await savePhoto(service, channel, account, draft)
-      const eventUrl = await service.notes.create({
-        channel,
-        author: account,
-        note: newEvent(details),
-        when: details.when,
-      })
+      const eventUrl = await createEvent(service, channel, account, draft)
       await send({
         content: channelLink({ channelUrl: channel.url, notes: eventUrl }),
       })

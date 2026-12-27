@@ -32,11 +32,15 @@ export function Photo({ file, fit, className }: PhotoProps) {
 
   return (
     <>
-      <img
-        src={preview}
-        alt=""
-        className="absolute inset-0 size-full scale-110 object-cover blur-lg"
-      />
+      {photo.preview.length > 0 ? (
+        <img
+          src={preview}
+          alt=""
+          className="absolute inset-0 size-full scale-110 object-cover blur-lg"
+        />
+      ) : (
+        !isLoaded && <span className="absolute inset-0 bg-muted" />
+      )}
       {isBroken && (
         <ImageOffIcon className="absolute inset-0 m-auto size-6 text-white drop-shadow" />
       )}

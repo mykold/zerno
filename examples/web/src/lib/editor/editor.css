@@ -140,6 +140,47 @@
   }
 }
 
+/* MARK: Embeds */
+
+/* Beside it is room for the caret */
+.note-text .note-embed {
+  display: inline-block;
+  width: calc(100% - 4px);
+  padding-block: 0.375rem;
+  line-height: 1.25rem;
+  vertical-align: middle;
+}
+
+.note-text .note-embed-half {
+  width: calc(50% - 5px);
+}
+
+.note-text .note-embed-picked .note-embed > * {
+  border-color: var(--ring);
+}
+
+/* MARK: History */
+
+.note-text .note-added {
+  border-radius: 0.125rem;
+  background: color-mix(in oklab, var(--online) 20%, transparent);
+  text-decoration: none;
+}
+
+.note-text .note-removed {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.note-text .note-line-added .note-embed > * {
+  border-color: var(--online);
+  background: color-mix(in oklab, var(--online) 12%, transparent);
+}
+
+.note-text .note-line-removed .note-embed {
+  opacity: 0.45;
+}
+
 /* MARK: The others */
 
 /* Comes half transparent in the color of who wrote it, and turns into text */

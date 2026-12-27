@@ -64,7 +64,7 @@ export function RemoveDeviceDialog({
             <DialogTitle>Remove {device.name}?</DialogTitle>
             <DialogDescription>
               It stops getting new messages. What it already has stays on it,
-              and notes created on it stay open there.
+              and pages created on it stay open there.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -12,6 +12,7 @@ import type { AutomergeUrl } from "zerno-core"
 import { useDocSelector, useKeyhiveVersion } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { pathInApp } from "@/lib/channel-link"
 import { desktop } from "@/lib/desktop"
 import { linkedCode } from "@/lib/device-link"
 import { openedInvite, type InviteLink } from "@/lib/invite-link"
@@ -39,6 +40,19 @@ export function useOpenPath() {
       window.dispatchEvent(new HashChangeEvent("hashchange"))
     },
     [navigate]
+  )
+}
+
+/** Opens a link in place, or in a new tab when it leads elsewhere */
+export function useOpenLink() {
+  const openPath = useOpenPath()
+  return useCallback(
+    (href: string) => {
+      const path = pathInApp(href)
+      if (path) openPath(path)
+      else window.open(href, "_blank", "noopener,noreferrer")
+    },
+    [openPath]
   )
 }
 

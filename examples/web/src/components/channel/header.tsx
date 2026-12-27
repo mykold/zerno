@@ -34,7 +34,7 @@ export function ChannelHeader({
   const notes = useNotesView()
   const details = useDetails(channelUrl)
   const detailsLabel = details.view ? "Close details" : "Open details"
-  const notesLabel = notes.view ? "Close notes" : "Open notes"
+  const notesLabel = notes.view ? "Close pages" : "Open pages"
   const online = useOnline()
   const onlineCount = members.filter((member) => online.has(member.id)).length
   let about = `${members.length} ${members.length === 1 ? "member" : "members"}`

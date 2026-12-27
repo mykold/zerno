@@ -39,9 +39,19 @@ interface PhotoTileProps {
   /** An odd album starts with a wide one */
   isWide: boolean
   onOpen: () => void
+  /** Its size, when it is not in a message */
+  style?: React.CSSProperties
+  className?: string
 }
 
-export function PhotoTile({ file, isAlbum, isWide, onOpen }: PhotoTileProps) {
+export function PhotoTile({
+  file,
+  isAlbum,
+  isWide,
+  onOpen,
+  style = isAlbum ? undefined : photoSize(file.photo),
+  className,
+}: PhotoTileProps) {
   const [state, request] = useFile(file)
   const isWaiting = state.status === "waiting"
 
@@ -54,12 +64,13 @@ export function PhotoTile({ file, isAlbum, isWide, onOpen }: PhotoTileProps) {
           : `Open ${file.name}`
       }
       onClick={isWaiting ? request : onOpen}
-      style={isAlbum ? undefined : photoSize(file.photo)}
+      style={style}
       className={cn(
         "relative max-w-full overflow-hidden outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring focus-visible:after:ring-inset",
         !isWaiting && "cursor-zoom-in",
         isWide && "col-span-2",
-        isAlbum && (isWide ? "aspect-video" : "aspect-4/3")
+        isAlbum && (isWide ? "aspect-video" : "aspect-4/3"),
+        className
       )}
     >
       <Photo file={file} fit={isAlbum ? "cover" : "contain"} />
@@ -96,7 +107,13 @@ function Photos({ photos }: { photos: ZernoPhotoFile[] }) {
 
 // MARK: FileCard
 
-function FileCard({ file }: { file: ZernoFile }) {
+export function FileCard({
+  file,
+  className,
+}: {
+  file: ZernoFile
+  className?: string
+}) {
   const { service } = useAppContext()
   const [state] = useFile(file)
   const [isDownloading, setIsDownloading] = useState(false)
@@ -125,7 +142,10 @@ function FileCard({ file }: { file: ZernoFile }) {
       disabled={isDownloading}
       aria-label={`Download ${file.name}`}
       onClick={download}
-      className="h-auto w-72 max-w-full justify-start gap-2.5 rounded-none px-2.5 py-2 text-left font-normal disabled:opacity-100"
+      className={cn(
+        "h-auto w-72 max-w-full justify-start gap-2.5 rounded-none px-2.5 py-2 text-left font-normal disabled:opacity-100",
+        className
+      )}
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/10">
         <FileIcon className="size-4.5" />

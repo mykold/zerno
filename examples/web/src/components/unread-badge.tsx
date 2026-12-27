@@ -28,8 +28,11 @@ export function UnreadBadge({ count, hasMore, isMentioned }: UnreadBadgeProps) {
 /** The same mark for a note, which has nothing to count */
 export function NewsBadge({ news }: { news: NoteNews }) {
   return (
-    <span className="flex h-5 shrink-0 items-center rounded-full bg-foreground/15 px-2 text-xs font-medium text-foreground">
-      {news}
-    </span>
+    <span
+      role="img"
+      aria-label={news}
+      title={news}
+      className="size-2 shrink-0 rounded-full bg-foreground"
+    />
   )
 }

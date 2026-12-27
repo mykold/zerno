@@ -118,7 +118,7 @@ function RecentChannels() {
       {notes.length > 0 && (
         <section aria-labelledby="home-notes">
           <h2 id="home-notes" className="pt-8 pb-3 text-lg font-semibold">
-            Notes
+            Pages
           </h2>
           <ul className={GRID}>
             {notes.slice(0, SHOWN_NOTES).map((recent) => (
