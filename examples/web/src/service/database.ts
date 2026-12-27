@@ -16,7 +16,7 @@ import {
 } from "./contents.js"
 import type { ZernoFile } from "./files.js"
 import type { ZernoMessageList } from "./messages.js"
-import type { ZernoNote } from "./notes.js"
+import type { NoteKind, ZernoNote } from "./notes.js"
 import type { ZernoProfile } from "./profiles.js"
 import { storedId, type StorageService, type StoredSize } from "./storage.js"
 import type { ZernoWorkspace } from "./workspaces.js"
@@ -43,7 +43,7 @@ export type DatabaseEntry = EntryBase &
     | { kind: "messages"; url: AutomergeUrl; author: string; count: number }
     | { kind: "files"; url: AutomergeUrl; files: ZernoFile[] }
     | { kind: "channel"; url: AutomergeUrl }
-    | { kind: "note" | "board"; url: AutomergeUrl; title: string }
+    | { kind: NoteKind; url: AutomergeUrl; title: string }
     | { kind: "workspace"; url: AutomergeUrl }
     | { kind: "profile"; url: AutomergeUrl; account: string }
     | { kind: "unknown"; url: AutomergeUrl }

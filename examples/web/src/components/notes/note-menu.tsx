@@ -49,7 +49,7 @@ export function NoteMenu({
 }: NoteMenuProps) {
   const { service, account } = useAppContext()
   const { notes } = service
-  const { view, open } = useNotesView()
+  const { view, open, close } = useNotesView()
   const title = note.title || "Untitled"
   const what = info.kind ?? "note"
 
@@ -98,7 +98,8 @@ export function NoteMenu({
 
   const remove = () =>
     run(`delete the ${what}`, async () => {
-      if (view !== "list") open("list")
+      if (what === "event") close()
+      else if (view !== "list") open("list")
       await notes.remove({ channel, noteUrl })
       const undo = () =>
         run(`bring the ${what} back`, () =>
@@ -120,7 +121,7 @@ export function NoteMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        {canWrite && (
+        {canWrite && what !== "event" && (
           <DropdownMenuItem onSelect={pin}>
             {info.pinned ? <PinOffIcon /> : <PinIcon />}
             {info.pinned ? "Unpin" : "Pin"}
@@ -142,10 +143,12 @@ export function NoteMenu({
         </DropdownMenuItem>
         {canWrite && (
           <>
-            <DropdownMenuItem onSelect={duplicate}>
-              <CopyPlusIcon />
-              Duplicate
-            </DropdownMenuItem>
+            {what !== "event" && (
+              <DropdownMenuItem onSelect={duplicate}>
+                <CopyPlusIcon />
+                Duplicate
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={remove}>
               <Trash2Icon />

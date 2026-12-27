@@ -1,8 +1,14 @@
-import { sharedNote } from "@/lib/channel-link"
-import type { ZernoMessage } from "@/service"
+import { sharedNote, type NoteLink } from "@/lib/channel-link"
+import type { NoteKind, ZernoMessage } from "@/service"
 
 // Messages store mentions as `@<account id>`, names are only yours
 export const MENTION_PATTERN = /@([0-9a-f]{64})\b/g
+
+const NOTE_KINDS: Record<NoteKind, string> = {
+  note: "a note",
+  board: "a board",
+  event: "an event",
+}
 
 export const MENTION_HREF = "#mention-"
 
@@ -22,9 +28,11 @@ export function labelMentions(
 /** The same for where a message is only mentioned */
 export function previewOf(
   content: string,
-  nameOf: (id: string) => string
+  nameOf: (id: string) => string,
+  kindOf: (link: NoteLink) => NoteKind
 ): string {
-  if (sharedNote(content)) return "Shared a note"
+  const note = sharedNote(content)
+  if (note) return `Shared ${NOTE_KINDS[kindOf(note)]}`
   return labelMentions(content, nameOf)
 }
 

@@ -6,6 +6,7 @@ import { useDocHandle, useDocument, type DocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
 import { BoardView } from "@/components/boards/board-view"
+import { EventCard } from "@/components/events/event-card"
 import { NoteHistory } from "@/components/notes/note-history"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
@@ -78,6 +79,17 @@ export function NoteView({
       )
     }
     if (!note || !doc) return <Loading />
+    if (info.when) {
+      return (
+        <div className="flex-1 overflow-y-auto p-4">
+          <EventCard
+            channelUrl={channel.url}
+            eventUrl={noteUrl}
+            when={info.when}
+          />
+        </div>
+      )
+    }
     if (isBoard(doc)) {
       return (
         <BoardView
@@ -119,15 +131,19 @@ export function NoteView({
   return (
     <>
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground"
-          onClick={() => open("list")}
-        >
-          <ChevronLeftIcon />
-          All notes
-        </Button>
+        {what === "event" ? (
+          <h2 className="px-2 text-base font-semibold">Event</h2>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => open("list")}
+          >
+            <ChevronLeftIcon />
+            All notes
+          </Button>
+        )}
         <div className="flex min-w-0 flex-1 justify-end px-1">
           <People people={people} />
         </div>
@@ -155,7 +171,7 @@ export function NoteView({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close notes"
+          aria-label={what === "event" ? "Close event" : "Close notes"}
           onClick={close}
         >
           <XIcon />

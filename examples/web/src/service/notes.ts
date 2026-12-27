@@ -5,7 +5,8 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import { boardProgress, boardText, isBoard } from "./boards.js"
 import type { ZernoChannel } from "./channels.js"
-import type { ContentService } from "./contents.js"
+import type { ContentService, ZernoShared } from "./contents.js"
+import type { ZernoWhen } from "./events.js"
 import type { StorageService } from "./storage.js"
 
 /** A text that the members of a channel write together */
@@ -16,12 +17,15 @@ export interface ZernoNote {
 
 /** What the channel keeps about a note, the rest is in the note's history */
 export interface ZernoNoteInfo {
-  kind?: "board" /* ZernoBoard */
+  kind?: "board" /* ZernoBoard */ | "event" /* ZernoEvent */
+  when?: ZernoWhen /* Of an event */
   author: string /* Account id */
   created: number /* ms */
   pinned?: boolean
   removed?: number /* ms */
 }
+
+export type NoteKind = "note" | NonNullable<ZernoNoteInfo["kind"]>
 
 /** A deleted note can be brought back for this long */
 export const KEEP_REMOVED_MS = 30 * 24 * 60 * 60 * 1000
@@ -56,8 +60,10 @@ export class NoteService {
     channel: DocHandle<ZernoChannel>
     author: string
     note?: ZernoNote
+    /** Makes it an event */
+    when?: ZernoWhen
   }): Promise<AutomergeUrl> {
-    const { channel, author, note = { title: "", text: "" } } = args
+    const { channel, author, note = { title: "", text: "" }, when } = args
     const { group } = channel.fullDoc()
     const { url } = await this.zerno.documents.create(note, {
       group,
@@ -66,9 +72,22 @@ export class NoteService {
 
     const info: ZernoNoteInfo = { author, created: Date.now() }
     if (isBoard(note)) info.kind = "board"
+    if (when) {
+      info.kind = "event"
+      info.when = when
+    }
     const shared = await this.contents.shared(channel)
     await shared.change((d) => (d.notes[url] = info))
     return url
+  }
+
+  /** What a link leads to, as far as this device knows */
+  kindOf(link: { channelUrl: AutomergeUrl; noteUrl: AutomergeUrl }): NoteKind {
+    const { documents } = this.zerno
+    const channel = documents.get<ZernoChannel>(link.channelUrl)?.fullDoc()
+    if (!channel?.shared) return "note"
+    const shared = documents.get<ZernoShared>(channel.shared)?.fullDoc()
+    return shared?.notes[link.noteUrl]?.kind ?? "note"
   }
 
   async pin(args: {

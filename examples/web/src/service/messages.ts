@@ -102,11 +102,6 @@ export function messageText(message: ZernoMessage): string {
   return files.length === 1 ? files[0].name : `${files.length} files`
 }
 
-/** Not someone else's words, nor a question that people voted on */
-export function canEditMessage(message: ZernoMessage): boolean {
-  return !message.forwarded && !message.poll
-}
-
 export class MessageService {
   private readonly zerno: Zerno
   private readonly files: FileService

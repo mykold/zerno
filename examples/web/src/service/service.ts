@@ -7,6 +7,7 @@ import { ChannelService, type ZernoChannel } from "./channels.js"
 import { ContentService } from "./contents.js"
 import { DatabaseService } from "./database.js"
 import { DraftService } from "./drafts.js"
+import { EventService } from "./events.js"
 import { FileService } from "./files.js"
 import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
@@ -43,6 +44,7 @@ export class Service {
   public readonly messages: MessageService
   public readonly notes: NoteService
   public readonly boards: BoardService
+  public readonly events: EventService
   public readonly database: DatabaseService
   private readonly stored: StorageService
 
@@ -66,6 +68,7 @@ export class Service {
     )
     this.notes = new NoteService(zerno, this.contents, this.stored)
     this.boards = new BoardService()
+    this.events = new EventService(zerno, this.contents)
     this.database = new DatabaseService(zerno, this.stored, this.contents)
   }
 

@@ -27,6 +27,7 @@ import { ComposerSkeleton } from "@/components/channel/composer"
 import { ChannelInput } from "@/components/channel/input"
 import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
+import { NextEvent } from "@/components/events/next-event"
 import { NotesPane } from "@/components/notes/notes-pane"
 import {
   useChannelContent,
@@ -162,6 +163,7 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
           isSaved={isSaved}
         />
         <AddChannelBar channelUrl={channelUrl} />
+        <NextEvent notes={content.notes} />
         {/* Keyed so the refs never carry one channel's state into another */}
         <MessageEditingProvider key={channelUrl} channelUrl={channelUrl}>
           <MessageSelectionProvider>

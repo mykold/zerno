@@ -170,7 +170,7 @@ export function useMessageNotifications(
   channelUrl: AutomergeUrl,
   play: () => void
 ) {
-  const { account } = useAppContext()
+  const { service, account } = useAppContext()
   const nameOf = useNames()
   const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
   const isForTwo = useGroupMembers(channel?.group).length === 2
@@ -195,7 +195,10 @@ export function useMessageNotifications(
     if (!settings.notifications || notifyPermission() !== "granted") return
 
     const [message] = fresh
-    let body = `${nameOf(message.author)}: ${previewOf(messageText(message), nameOf)}`
+    const text = previewOf(messageText(message), nameOf, (link) =>
+      service.notes.kindOf(link)
+    )
+    let body = `${nameOf(message.author)}: ${text}`
     if (fresh.length > 1) body = `${fresh.length} new messages`
     notify(`#${channel?.name}`, {
       body,

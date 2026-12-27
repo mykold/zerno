@@ -4,6 +4,7 @@ import { useDocuments } from "zerno-react"
 
 import type { RecentChannel } from "@/hooks/messages"
 import {
+  isOver,
   lastEdit,
   type ZernoChannel,
   type ZernoNote,
@@ -24,7 +25,10 @@ const OPENED_NOTES = 24
 
 type Listed = Omit<RecentNote, "note" | "editedAt">
 
-/** The notes and boards of the channels, those edited last come first */
+/**
+ * The notes, boards and events of the channels, those edited last come first.
+ * Events that are over only with `all`
+ */
 export function useRecentNotes(
   channels: RecentChannel[],
   { all = false } = {}
@@ -34,6 +38,7 @@ export function useRecentNotes(
     for (const { channelUrl, channel, content } of channels) {
       for (const [url, info] of Object.entries(content.notes)) {
         if (info.removed) continue
+        if (!all && info.when && isOver(info.when)) continue
         const noteUrl = url as AutomergeUrl
         listed.push({ noteUrl, info, channelUrl, channel })
       }

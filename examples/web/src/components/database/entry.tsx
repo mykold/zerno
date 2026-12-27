@@ -1,4 +1,5 @@
 import {
+  CalendarIcon,
   CircleUserRoundIcon,
   FileIcon,
   FileQuestionMarkIcon,
@@ -23,6 +24,7 @@ const ICONS: Record<DatabaseEntry["kind"], LucideIcon> = {
   channel: HashIcon,
   note: NotebookPenIcon,
   board: Columns3Icon,
+  event: CalendarIcon,
   workspace: UserIcon,
   profile: CircleUserRoundIcon,
   access: KeyRoundIcon,
@@ -55,6 +57,8 @@ export function EntryName({ entry }: { entry: DatabaseEntry }) {
       return <EmojiText text={`Note ${entry.title}`.trim()} />
     case "board":
       return <EmojiText text={`Board ${entry.title}`.trim()} />
+    case "event":
+      return <EmojiText text={`Event ${entry.title}`.trim()} />
     case "profile":
       return (
         <>

@@ -38,11 +38,8 @@ import { useBlink, useStickToBottom } from "@/hooks/message-scroll"
 import { Skeleton } from "@/components/ui/skeleton"
 import { VirtuosoScroller } from "@/components/virtuoso-scroller"
 import { cn } from "cn"
-import {
-  canEditMessage,
-  type ChannelContent,
-  type ZernoChannel,
-} from "@/service"
+import { canEditMessage } from "@/lib/can-edit-message"
+import { type ChannelContent, type ZernoChannel } from "@/service"
 import { ChatProvider } from "./chat-provider"
 import { buildTimelineEntries } from "./timeline"
 import { ChatMessageEntry } from "./message"

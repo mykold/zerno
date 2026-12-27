@@ -97,7 +97,10 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
 
   const noteUrls = useMemo(() => {
     const noteUrls = Object.keys(notes) as AutomergeUrl[]
-    return noteUrls.filter((noteUrl) => !notes[noteUrl].removed)
+    // Events are in the chat, and the next one is over it
+    return noteUrls.filter(
+      (noteUrl) => !notes[noteUrl].removed && notes[noteUrl].kind !== "event"
+    )
   }, [notes])
   const deletedCount = removedNotes(notes).length
   const [docs] = useDocuments<ZernoNote>(noteUrls, { suspense: false })

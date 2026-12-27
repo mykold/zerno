@@ -1,5 +1,6 @@
 import { useRef } from "react"
 import {
+  CalendarIcon,
   ChartBarIcon,
   Columns3Icon,
   FileIcon,
@@ -25,10 +26,17 @@ export interface AddMenuProps {
   onNote: () => void
   onBoard: () => void
   onPoll?: () => void
+  onEvent?: () => void
 }
 
 /** What a message can have besides text */
-export function AddMenu({ onFiles, onNote, onBoard, onPoll }: AddMenuProps) {
+export function AddMenu({
+  onFiles,
+  onNote,
+  onBoard,
+  onPoll,
+  onEvent,
+}: AddMenuProps) {
   // What was picked takes the focus, without a pick it goes back to the button
   const isPickedRef = useRef(false)
   const pick = (action: () => void) => () => {
@@ -81,6 +89,12 @@ export function AddMenu({ onFiles, onNote, onBoard, onPoll }: AddMenuProps) {
           <DropdownMenuItem onSelect={pick(onPoll)}>
             <ChartBarIcon />
             Poll
+          </DropdownMenuItem>
+        )}
+        {onEvent && (
+          <DropdownMenuItem onSelect={pick(onEvent)}>
+            <CalendarIcon />
+            Event
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

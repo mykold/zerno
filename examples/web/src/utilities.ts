@@ -1,5 +1,7 @@
 import { fromHex } from "zerno-core"
 
+import { startOf, type ZernoWhen } from "@/service"
+
 // MARK: formatTimestamp
 
 const formats = {
@@ -9,6 +11,11 @@ const formats = {
     hourCycle: "h23",
   }),
   weekday: new Intl.DateTimeFormat("en", { weekday: "long" }),
+  weekdayDay: new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }),
   day: new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
@@ -44,6 +51,24 @@ export function formatDay(timestamp: number): string {
   if (new Date(timestamp).getFullYear() === new Date().getFullYear())
     return formats.day.format(timestamp)
   return formats.dayYear.format(timestamp)
+}
+
+// A date closer than that is of the only year that it can be
+const CLEAR_YEAR_DAYS = 180
+
+/** The day of an event and its time, if it has one */
+export function formatWhen(when: ZernoWhen, { long = false } = {}): string {
+  const start = startOf(when).getTime()
+  const days = dayDiff(start)
+  let day = formats.weekdayDay.format(start)
+  if (long) day = formats.weekday.format(start)
+  if (Math.abs(days) > CLEAR_YEAR_DAYS) {
+    day += ` ${new Date(start).getFullYear()}`
+  }
+  if (days === 0) day = "Today"
+  if (days === -1) day = "Tomorrow"
+  if ("day" in when) return day
+  return `${day}, ${formats.time.format(start)}`
 }
 
 /** `seen` is the start of an hour, so nothing here is more exact */

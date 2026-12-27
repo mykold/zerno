@@ -1,11 +1,6 @@
 import { useMemo, useState } from "react"
 import { useNavigate } from "react-router"
-import {
-  Columns3Icon,
-  Link2Icon,
-  NotebookPenIcon,
-  SquarePenIcon,
-} from "lucide-react"
+import { Link2Icon, SquarePenIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { AutomergeUrl } from "zerno-core"
 
@@ -15,6 +10,7 @@ import { ProfileContent } from "@/components/account-name"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { Highlight, MessageResult } from "@/components/message-result"
+import { NoteIcon } from "@/components/notes/note-icon"
 import {
   Command,
   CommandGroup,
@@ -35,7 +31,7 @@ import { closeSearch, openSettings, useSearchDialog } from "@/hooks/navigation"
 import { useRecentNotes, type RecentNote } from "@/hooks/notes"
 import { rankOf, useMessageSearch } from "@/hooks/search"
 import { channelPath, parseChannelLink } from "@/lib/channel-link"
-import { isBoard, noteText } from "@/service"
+import { noteText } from "@/service"
 
 const SHOWN_CHANNELS = 6
 const SHOWN_PEOPLE = 5
@@ -320,12 +316,15 @@ function PersonResult({ id, query }: { id: string; query: string }) {
   )
 }
 
-function NoteResult({ note, channel, query }: RecentNote & { query: string }) {
-  let Icon = NotebookPenIcon
-  if (isBoard(note)) Icon = Columns3Icon
+function NoteResult({
+  note,
+  info,
+  channel,
+  query,
+}: RecentNote & { query: string }) {
   return (
     <>
-      <Icon />
+      <NoteIcon kind={info.kind} />
       <span className="min-w-0 truncate">
         <Highlight text={note.title || "Untitled"} query={query} />
       </span>

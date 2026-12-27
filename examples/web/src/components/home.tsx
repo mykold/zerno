@@ -1,11 +1,5 @@
 import { Link } from "react-router"
-import {
-  Columns3Icon,
-  Link2Icon,
-  NotebookPenIcon,
-  PencilLineIcon,
-  SquarePenIcon,
-} from "lucide-react"
+import { Link2Icon, PencilLineIcon, SquarePenIcon } from "lucide-react"
 import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
@@ -13,6 +7,7 @@ import { AccountAvatar } from "@/components/account-avatar"
 import { ChannelIcon } from "@/components/channel-icon"
 import { EmojiText } from "@/components/emoji"
 import { MentionLabels } from "@/components/mention"
+import { NoteIcon } from "@/components/notes/note-icon"
 import { OnlyDevice } from "@/components/only-device"
 import { CreateChannelPopover } from "@/components/sidebar/create-channel-popover"
 import { OpenChannelPopover } from "@/components/sidebar/open-channel-popover"
@@ -37,8 +32,8 @@ import {
 import { useRecentNotes, type RecentNote } from "@/hooks/notes"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { channelPath } from "@/lib/channel-link"
-import { isBoard, messageText, noteSummary, type ZernoMessage } from "@/service"
-import { formatTimestamp } from "@/utilities"
+import { messageText, noteSummary, type ZernoMessage } from "@/service"
+import { formatTimestamp, formatWhen } from "@/utilities"
 import { cn } from "cn"
 
 const SHOWN_CHANNELS = 6
@@ -209,17 +204,25 @@ function RecentTime({ timestamp }: { timestamp: number }) {
 
 // MARK: NoteRow
 
-function NoteRow({ noteUrl, note, channelUrl, channel, editedAt }: RecentNote) {
+function NoteRow({
+  noteUrl,
+  note,
+  info,
+  channelUrl,
+  channel,
+  editedAt,
+}: RecentNote) {
   const { done, tasks } = noteSummary(note)
-  let Icon = NotebookPenIcon
-  if (isBoard(note)) Icon = Columns3Icon
 
   return (
     <Link
       to={channelPath({ channelUrl, notes: noteUrl })}
       className={cn(CARD, "flex-row items-center py-3")}
     >
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
+      <NoteIcon
+        kind={info.kind}
+        className="size-4 shrink-0 text-muted-foreground"
+      />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">
           <EmojiText text={note.title || "Untitled"} />
@@ -227,6 +230,7 @@ function NoteRow({ noteUrl, note, channelUrl, channel, editedAt }: RecentNote) {
         <span className="block truncate text-xs text-muted-foreground">
           <EmojiText text={channel.name} />
           {tasks > 0 && `, ${done} of ${tasks} done`}
+          {info.when && `, ${formatWhen(info.when)}`}
         </span>
       </span>
       <RecentTime timestamp={editedAt} />

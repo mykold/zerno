@@ -12,6 +12,7 @@ import { ReplyPreview } from "@/components/channel/reply-preview"
 import { setText } from "@/components/channel/suggestion-picker"
 import { TypingLine } from "@/components/channel/typing-line"
 import { UnsentFiles } from "@/components/channel/unsent-files"
+import { EventDialog } from "@/components/events/event-dialog"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
 import { Button } from "@/components/ui/button"
@@ -36,6 +37,8 @@ import { saveFiles } from "@/lib/save-files"
 import {
   DRAFT_PAUSE_MS,
   newBoard,
+  newEvent,
+  type EventDetails,
   type ZernoBoard,
   type ZernoChannel,
   type ZernoPoll,
@@ -102,6 +105,7 @@ export function Composer({ channel }: ComposerProps) {
   }
   const isDragging = useDroppedFiles(addFiles)
   const [isNewPollOpen, setIsNewPollOpen] = useState(false)
+  const [isNewEventOpen, setIsNewEventOpen] = useState(false)
 
   const isEmpty = !content.trim() && unsent.files.length === 0
   const canSend = !isEmpty && unsent.preparingCount === 0
@@ -159,6 +163,26 @@ export function Composer({ channel }: ComposerProps) {
       await send({ content: question, poll })
     } catch (e) {
       toast.error("Could not send the poll", {
+        description: (e as Error).message,
+      })
+      return false
+    }
+    return true
+  }
+
+  const sendEvent = async (details: EventDetails) => {
+    try {
+      const eventUrl = await service.notes.create({
+        channel,
+        author: account,
+        note: newEvent(details),
+        when: details.when,
+      })
+      await send({
+        content: channelLink({ channelUrl: channel.url, notes: eventUrl }),
+      })
+    } catch (e) {
+      toast.error("Could not send the event", {
         description: (e as Error).message,
       })
       return false
@@ -263,6 +287,7 @@ export function Composer({ channel }: ComposerProps) {
               onNote={() => createNote()}
               onBoard={() => createNote(newBoard())}
               onPoll={isSaved ? undefined : () => setIsNewPollOpen(true)}
+              onEvent={isSaved ? undefined : () => setIsNewEventOpen(true)}
             />
             <Textarea
               ref={composerRef}
@@ -300,6 +325,11 @@ export function Composer({ channel }: ComposerProps) {
         open={isNewPollOpen}
         setOpen={setIsNewPollOpen}
         onSend={sendPoll}
+      />
+      <EventDialog
+        open={isNewEventOpen}
+        setOpen={setIsNewEventOpen}
+        onSave={sendEvent}
       />
     </footer>
   )
