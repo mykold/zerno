@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import {
   ArrowDownUpIcon,
   Columns3Icon,
@@ -15,6 +15,7 @@ import { useDocuments, type DocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
+import { Happened } from "@/components/happened"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
 import {
@@ -32,11 +33,14 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
+import { NewsBadge } from "@/components/unread-badge"
 import type { NotePresence } from "@/hooks/note-presence"
 import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
+import { useNoteNews } from "@/hooks/notes"
 import {
-  lastEdit,
+  lastTouch,
+  type NoteTouch,
   newBoard,
   noteSummary,
   noteText,
@@ -52,7 +56,6 @@ import {
   settings,
   type NotesSort,
 } from "@/settings"
-import { formatAgo, formatDateTime } from "@/utilities"
 
 const SORTS: Record<NotesSort, string> = {
   edited: "Last edited",
@@ -64,7 +67,7 @@ interface Entry {
   noteUrl: AutomergeUrl
   info: ZernoNoteInfo
   note?: ZernoNote /* Until it has loaded */
-  edited: { author?: string; time: number }
+  touch: NoteTouch
 }
 
 function compare(a: Entry, b: Entry, sort: NotesSort): number {
@@ -72,7 +75,7 @@ function compare(a: Entry, b: Entry, sort: NotesSort): number {
   switch (sort) {
     case "edited":
       // Edits are timed in whole seconds
-      return b.edited.time - a.edited.time || b.info.created - a.info.created
+      return b.touch.time - a.touch.time || b.info.created - a.info.created
     case "created":
       return b.info.created - a.info.created
     case "title":
@@ -93,7 +96,6 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   const sort = useSyncExternalStore(onSettingsChange, () => settings.notesSort)
   const [query, setQuery] = useState("")
   const [isCreating, setIsCreating] = useState(false)
-  useMinutes()
 
   const noteUrls = useMemo(() => {
     const noteUrls = Object.keys(notes) as AutomergeUrl[]
@@ -109,11 +111,7 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
     for (const noteUrl of noteUrls) {
       const info = notes[noteUrl]
       const note = docs.get(noteUrl)
-      const edited = (note && lastEdit(note)) ?? {
-        author: info.author,
-        time: info.created,
-      }
-      entries.push({ noteUrl, info, note, edited })
+      entries.push({ noteUrl, info, note, touch: lastTouch(info, note) })
     }
     return entries.sort((a, b) => compare(a, b, sort))
   }, [noteUrls, notes, docs, sort])
@@ -248,15 +246,6 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   )
 }
 
-/** Renders again every minute, so "5 min ago" stays true */
-function useMinutes() {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => setTick((tick) => tick + 1), 60_000)
-    return () => clearInterval(timer)
-  }, [])
-}
-
 // MARK: SortMenu
 
 function SortMenu({ sort }: { sort: NotesSort }) {
@@ -295,7 +284,7 @@ function SortMenu({ sort }: { sort: NotesSort }) {
 
 function NoteRow({
   channel,
-  entry: { noteUrl, info, note, edited },
+  entry: { noteUrl, info, note, touch },
   sort,
   canWrite,
   people,
@@ -306,10 +295,9 @@ function NoteRow({
   canWrite: boolean
   people: NotePresence[]
 }) {
-  const { account } = useAppContext()
   const { open } = useNotesView()
   const nameOf = useNames()
-  const who = (id: string) => (id === account ? "you" : nameOf(id))
+  const news = useNoteNews(channel.url)({ noteUrl, info, touch })
   const here = new Set(people.map((person) => person.id))
   let preview = note?.text.trim().slice(0, 200)
   if (note && info.kind === "board") {
@@ -317,10 +305,7 @@ function NoteRow({
     preview = tasks > 0 ? `${done} of ${tasks} done` : "No cards yet"
   }
 
-  let latest = `Edited ${formatAgo(edited.time)} by ${who(edited.author ?? info.author)}`
-  if (sort === "created" || edited.time === info.created) {
-    latest = `Created ${formatAgo(info.created)} by ${who(info.author)}`
-  }
+  const shown = sort === "created" ? lastTouch(info) : touch
 
   let title = "Loading"
   if (note) title = note.title || "Untitled"
@@ -348,6 +333,7 @@ function NoteRow({
               className="size-3.5 shrink-0 text-muted-foreground"
             />
           )}
+          {news && <NewsBadge news={news} />}
           {[...here].slice(0, 3).map((id) => (
             <span key={id} title={`${nameOf(id)} is here`}>
               <AccountAvatar id={id} className="size-5" />
@@ -360,11 +346,8 @@ function NoteRow({
             <EmojiText text={preview} />
           </span>
         )}
-        <span
-          title={`Created ${formatDateTime(info.created)} by ${who(info.author)}`}
-          className="mt-0.5 block truncate text-xs text-muted-foreground"
-        >
-          {latest}
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+          <Happened what={shown.what} at={shown.time} by={shown.author} />
         </span>
       </button>
       {note && (

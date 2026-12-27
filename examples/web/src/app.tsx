@@ -36,6 +36,7 @@ import {
   useSavedUrl,
 } from "@/hooks/channels"
 import { MessageEditingProvider } from "@/hooks/message-editing"
+import { useStartReadingNotes } from "@/hooks/notes"
 import { MessageSelectionProvider } from "@/hooks/message-selection"
 import type { ChannelContent, ZernoChannel } from "@/service"
 import { onSettingsChange, settings } from "@/settings"
@@ -145,6 +146,7 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
   const { view: notesView } = useNotesView()
   const details = useDetails(channelUrl)
   const isSaved = useSavedUrl() === channelUrl
+  useStartReadingNotes(channelUrl)
   // Nobody to add or to look at
   const detailsView = isSaved ? undefined : details.view
 

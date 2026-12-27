@@ -43,6 +43,9 @@ export function addToList(d: ZernoChannelList, channelUrl: AutomergeUrl): void {
   d.order[channelUrl] = generateKeyBetween(null, firstUrl && d.order[firstUrl])
 }
 
+// Parts of the workspace with the address of a channel as a key
+const MOVED = ["order", "lastRead", "drafts", "notesRead"] as const
+
 export class ChannelListService {
   async open(args: {
     workspace: DocHandle<ZernoWorkspace>
@@ -118,11 +121,11 @@ export class ChannelListService {
       if (d.channelUrls.includes(toUrl)) d.channelUrls.splice(index, 1)
       else d.channelUrls[index] = toUrl
       if (d.savedUrl === fromUrl) d.savedUrl = toUrl
-      for (const field of ["order", "lastRead", "drafts"] as const) {
+      for (const field of MOVED) {
         const map = d[field]
-        if (!map[fromUrl]) continue
+        if (!map?.[fromUrl]) continue
         // An object that is in a document already cannot be put there again
-        map[toUrl] ??= structuredClone(before[field][fromUrl])
+        map[toUrl] ??= structuredClone(before[field]![fromUrl])
         delete map[fromUrl]
       }
     })

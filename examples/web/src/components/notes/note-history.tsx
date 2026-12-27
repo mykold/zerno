@@ -14,7 +14,7 @@ import {
   type NotePart,
   type ZernoNote,
 } from "@/service"
-import { formatDateTime } from "@/utilities"
+import { formatTimestamp } from "@/utilities"
 
 export interface NoteHistoryProps {
   note: DocHandle<ZernoNote>
@@ -62,6 +62,7 @@ export function NoteHistory({
     }
   }
 
+  const { date, time } = formatTimestamp(version.time)
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 wrap-break-word whitespace-pre-wrap">
@@ -97,7 +98,7 @@ export function NoteHistory({
               {version.author ? <AccountName id={version.author} /> : "Someone"}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {formatDateTime(version.time)}
+              {date ? `${date}, ${time}` : time}
             </p>
           </div>
           {canWrite && index < last && (

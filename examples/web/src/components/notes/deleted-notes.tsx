@@ -13,7 +13,7 @@ import {
   type ZernoChannel,
   type ZernoNote,
 } from "@/service"
-import { formatAgo } from "@/utilities"
+import { Happened } from "@/components/happened"
 
 export interface DeletedNotesProps {
   channel: DocHandle<ZernoChannel>
@@ -91,7 +91,7 @@ function DeletedNote({
           <EmojiText text={title} />
         </p>
         <p className="truncate text-xs text-muted-foreground">
-          Deleted {formatAgo(removed)}
+          <Happened what="Deleted" at={removed} />
         </p>
       </div>
       {canWrite && (

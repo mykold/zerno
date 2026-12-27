@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useNames } from "@/hooks/accounts"
 import { runChange } from "@/lib/run-change"
 import type { BoardCard, BoardColumn, ZernoBoard } from "@/service"
-import { formatAgo, formatDateTime } from "@/utilities"
+import { Happened } from "@/components/happened"
 
 const FIELD =
   "w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
@@ -93,7 +93,7 @@ function Content({
   return (
     <DialogContent
       aria-describedby={undefined}
-      className="max-h-[90dvh] overflow-y-auto"
+      className="max-h-[calc(var(--visible-height,100dvh)*0.9)] overflow-y-auto"
       // The first field would open the keyboard of a phone
       onOpenAutoFocus={(e) => {
         e.preventDefault()
@@ -179,12 +179,8 @@ function Content({
         </section>
       )}
       <div className="flex min-h-8 items-center justify-between gap-3">
-        <p
-          className="min-w-0 truncate text-xs text-muted-foreground"
-          title={formatDateTime(card.created)}
-        >
-          Added {formatAgo(card.created)} by{" "}
-          {card.author === account ? "you" : nameOf(card.author)}
+        <p className="min-w-0 truncate text-xs text-muted-foreground">
+          <Happened what="Added" at={card.created} by={card.author} />
         </p>
         {canWrite && (
           <Button

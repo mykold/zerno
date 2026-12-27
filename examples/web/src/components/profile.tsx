@@ -24,6 +24,7 @@ import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountStatus } from "@/components/account-status"
 import { List, ListButton } from "@/components/channel/channel-pane/layout"
+import { TimeAgo } from "@/components/time-ago"
 import { useMinute } from "@/hooks/browser"
 import { useAppContext } from "@/app-context"
 import {
@@ -35,7 +36,7 @@ import {
 import { useCopied } from "@/hooks/browser"
 import { useChannelsByActivity, type ActiveChannel } from "@/hooks/messages"
 import { channelPath } from "@/lib/channel-link"
-import { formatDay, formatTimeThere, shortId } from "@/utilities"
+import { formatTimeThere, shortId } from "@/utilities"
 import { cn } from "cn"
 
 /** Someone else; your own is in the settings */
@@ -328,9 +329,10 @@ function MutualChannel({
             <EmojiText text={channel.name} />
           </span>
           {lastMessageAt > 0 && (
-            <span className="text-xs text-muted-foreground">
-              {formatDay(lastMessageAt)}
-            </span>
+            <TimeAgo
+              at={lastMessageAt}
+              className="text-xs text-muted-foreground"
+            />
           )}
           <Badge variant="outline">
             {member.power.toString().toLowerCase()}

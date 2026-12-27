@@ -11,6 +11,7 @@ import type {
 import type { ZernoChannelList } from "./channel-list.js"
 import type { ZernoInviteLinks } from "./channels.js"
 import type { ZernoDrafts } from "./drafts.js"
+import type { ZernoReadNotes } from "./notes.js"
 import {
   DEFAULT_PRIVACY,
   type ProfileService,
@@ -31,6 +32,7 @@ export interface ZernoWorkspace
     ZernoChannelList,
     ZernoDrafts,
     ZernoInviteLinks,
+    ZernoReadNotes,
     ZernoOwnProfile {
   account: string /* Account id */
   devices: Record<string /* Device id */, ZernoDevice>

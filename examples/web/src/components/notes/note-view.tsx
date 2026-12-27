@@ -7,6 +7,7 @@ import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
 import { BoardView } from "@/components/boards/board-view"
 import { EventCard } from "@/components/events/event-card"
+import { Happened } from "@/components/happened"
 import { NoteHistory } from "@/components/notes/note-history"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
@@ -22,15 +23,16 @@ import type { LiveState } from "@/hooks/live-text"
 import type { NotePresence } from "@/hooks/note-presence"
 import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
+import { useReadNote } from "@/hooks/notes"
 import {
   isBoard,
-  lastEdit,
+  lastTouch,
   type ZernoBoard,
   type ZernoChannel,
   type ZernoNote,
   type ZernoNoteInfo,
 } from "@/service"
-import { formatAgo, formatDateTime, accountColor } from "@/utilities"
+import { accountColor } from "@/utilities"
 
 const NoteEditor = lazy(() => import("@/components/notes/note-editor"))
 
@@ -58,6 +60,7 @@ export function NoteView({
   const [doc] = useDocument<ZernoNote>(noteUrl, { suspense: false })
   const [isHistory, setIsHistory] = useState(false)
   const what = info?.kind ?? "note"
+  useReadNote({ channelUrl: channel.url, noteUrl, info, note: doc })
 
   const renderContent = () => {
     if (!info || info.removed) {
@@ -232,28 +235,24 @@ function People({ people }: { people: NotePresence[] }) {
 // MARK: Details
 
 function Details({ info, note }: { info: ZernoNoteInfo; note: ZernoNote }) {
-  const { account } = useAppContext()
-  const nameOf = useNames()
-  const who = (id: string) => (id === account ? "you" : nameOf(id))
   const words = note.text.match(/\S+/g)?.length ?? 0
-
-  const edited = lastEdit(note)
+  const touch = lastTouch(info, note)
 
   return (
     <footer className="flex shrink-0 items-end gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
       <div className="min-w-0 flex-1">
-        {edited && (
-          <p className="truncate" title={formatDateTime(edited.time)}>
-            Edited {formatAgo(edited.time)} by{" "}
-            {who(edited.author ?? info.author)}
+        {touch.what === "Edited" && (
+          <p className="truncate">
+            <Happened what="Edited" at={touch.time} by={touch.author} />
           </p>
         )}
         <p className="truncate">
-          Created {formatDateTime(info.created)} by {who(info.author)}
+          <Happened what="Created" at={info.created} by={info.author} />
         </p>
       </div>
       <span className="shrink-0 tabular-nums">
-        {words} {words === 1 ? "word" : "words"}
+        <span className="text-foreground">{words}</span>{" "}
+        {words === 1 ? "word" : "words"}
       </span>
     </footer>
   )

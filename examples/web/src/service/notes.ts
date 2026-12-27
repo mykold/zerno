@@ -8,6 +8,7 @@ import type { ZernoChannel } from "./channels.js"
 import type { ContentService, ZernoShared } from "./contents.js"
 import type { ZernoWhen } from "./events.js"
 import type { StorageService } from "./storage.js"
+import type { ZernoWorkspace } from "./workspaces.js"
 
 /** A text that the members of a channel write together */
 export interface ZernoNote {
@@ -26,6 +27,19 @@ export interface ZernoNoteInfo {
 }
 
 export type NoteKind = "note" | NonNullable<ZernoNoteInfo["kind"]>
+
+/** Which notes you have opened, the same on all your devices */
+export interface ZernoReadNotes {
+  /** Missing in what was made before there was one, or without channels */
+  notesRead?: Record<AutomergeUrl /* channel */, ZernoNotesRead>
+}
+
+export interface ZernoNotesRead {
+  /** Whatever is older counts as known */
+  since: number /* ms */
+  /** The time of the last edit that you saw */
+  notes: Record<AutomergeUrl, number /* ms */>
+}
 
 /** A deleted note can be brought back for this long */
 export const KEEP_REMOVED_MS = 30 * 24 * 60 * 60 * 1000
@@ -101,6 +115,33 @@ export class NoteService {
       if (!info) return
       if (args.pinned) info.pinned = true
       else delete info.pinned
+    })
+  }
+
+  /** From now on what others write in the notes of the channel is new to you */
+  startReading(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    channelUrl: AutomergeUrl
+  }): void {
+    if (args.workspace.fullDoc().notesRead?.[args.channelUrl]) return
+    args.workspace.change((d) => {
+      d.notesRead ??= {}
+      d.notesRead[args.channelUrl] ??= { since: Date.now(), notes: {} }
+    })
+  }
+
+  /** Writes only when there was something new */
+  markRead(args: {
+    workspace: DocHandle<ZernoWorkspace>
+    channelUrl: AutomergeUrl
+    noteUrl: AutomergeUrl
+    until: number /* ms */
+  }): void {
+    const { workspace, channelUrl, noteUrl, until } = args
+    const read = workspace.fullDoc().notesRead?.[channelUrl]
+    if (!read || until <= (read.notes[noteUrl] ?? read.since)) return
+    workspace.change((d) => {
+      d.notesRead![channelUrl].notes[noteUrl] = until
     })
   }
 
@@ -259,13 +300,26 @@ interface NoteEdit {
   time: number /* ms */
 }
 
+export interface NoteTouch {
+  what: "Created" | "Edited"
+  author: string /* Account id */
+  time: number /* ms */
+}
+
 // Reading a change is slow, and a list asks for every note each time it renders
 const lastEdits = new WeakMap<Note, NoteEdit | undefined>()
 
 /** `undefined` until someone changes the note after it was created */
-export function lastEdit(note: Note): NoteEdit | undefined {
+function lastEdit(note: Note): NoteEdit | undefined {
   if (!lastEdits.has(note)) lastEdits.set(note, readLastEdit(note))
   return lastEdits.get(note)
+}
+
+/** The last edit, or how it was created. Without `note` while it loads */
+export function lastTouch(info: ZernoNoteInfo, note?: Note): NoteTouch {
+  const edit = note && lastEdit(note)
+  if (!edit) return { what: "Created", author: info.author, time: info.created }
+  return { what: "Edited", author: edit.author ?? info.author, time: edit.time }
 }
 
 function readLastEdit(note: Note): NoteEdit | undefined {
