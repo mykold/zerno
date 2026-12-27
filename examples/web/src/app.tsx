@@ -24,6 +24,7 @@ import {
   ChannelMessageListSkeleton,
 } from "@/components/chat/list"
 import { ComposerSkeleton } from "@/components/channel/composer"
+import { EmojiCodes } from "@/components/emoji-codes"
 import { ChannelInput } from "@/components/channel/input"
 import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
@@ -258,6 +259,7 @@ export function App() {
       </Fragment>
       <QuickSearch />
       <ShortcutsDialog />
+      <EmojiCodes />
     </Layout>
   )
 }

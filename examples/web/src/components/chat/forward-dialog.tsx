@@ -112,6 +112,7 @@ function ForwardForm({ fromUrl, messages, onSent }: ForwardFormProps) {
       </ScrollArea>
       <div className="flex gap-2">
         <Input
+          data-emoji-codes
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder="Add a comment"

@@ -58,6 +58,7 @@ export function BoardField({
     className,
     readOnly: !canWrite,
     autoComplete: "off",
+    "data-emoji-codes": true,
     onChange: (
       e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
     ) => {

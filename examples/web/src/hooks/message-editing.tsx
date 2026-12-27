@@ -10,6 +10,7 @@ import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import type { LiveField } from "@/components/live-input"
 import type { ZernoMessage } from "@/service"
 
 interface MessageEditingContextValue {
@@ -24,7 +25,7 @@ interface MessageEditingContextValue {
   showReplyingTo: (message: ZernoMessage | null | undefined) => void
   startReplying: (message: ZernoMessage) => void
   stopReplying: () => void
-  composerRef: React.RefObject<HTMLTextAreaElement | null>
+  composerRef: React.RefObject<LiveField | null>
   messagesByIdRef: React.RefObject<Map<string, ZernoMessage>>
   lastOwnMessageIdRef: React.RefObject<string | null>
 }
@@ -55,7 +56,7 @@ export function MessageEditingProvider({
   const [replyingTo, showReplyingTo] = useState<ZernoMessage | null>()
   const messagesByIdRef = useRef(new Map<string, ZernoMessage>())
   const lastOwnMessageIdRef = useRef<string | null>(null)
-  const composerRef = useRef<HTMLTextAreaElement | null>(null)
+  const composerRef = useRef<LiveField | null>(null)
 
   const startEditing = useCallback(
     (id: string) => {

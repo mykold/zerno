@@ -3,6 +3,7 @@ import { useGroupMembers } from "zerno-react"
 
 import { AccountAvatar } from "@/components/account-avatar"
 import { useAppContext } from "@/app-context"
+import type { LiveField } from "@/components/live-input"
 import { useNames } from "@/hooks/accounts"
 import type { ZernoChannel } from "@/service"
 import { shortId } from "@/utilities"
@@ -22,7 +23,7 @@ export function useMentionPicker(
   channel: DocHandle<ZernoChannel>,
   content: string,
   setContent: (content: string) => void,
-  textarea: React.RefObject<HTMLTextAreaElement | null>
+  textarea: React.RefObject<LiveField | null>
 ) {
   const { service, workspace, account } = useAppContext()
   const members = useGroupMembers(channel.fullDoc().group)

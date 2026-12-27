@@ -117,6 +117,7 @@ function EventForm({
     onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
       setFields({ ...fields, [name]: e.target.value }),
     autoComplete: "off",
+    "data-emoji-codes": true,
   })
 
   const handleSubmit = async (e: SubmitEvent) => {

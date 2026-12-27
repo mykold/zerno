@@ -3,6 +3,8 @@ import { flushSync } from "react-dom"
 
 import { cn } from "cn"
 
+import type { LiveField } from "@/components/live-input"
+
 export interface Suggestion {
   id: string
   /** Replaces what was typed */
@@ -15,7 +17,7 @@ export interface SuggestionPickerProps {
   label: string
   content: string
   setContent: (content: string) => void
-  textarea: React.RefObject<HTMLTextAreaElement | null>
+  textarea: React.RefObject<LiveField | null>
   /** Matches what is typed up to the caret, the first group is the query */
   pattern: RegExp
   suggest: (query: string) => Suggestion[]
@@ -23,7 +25,7 @@ export interface SuggestionPickerProps {
 
 /** Puts the caret at `caret` of the new content */
 export function setText(
-  textarea: React.RefObject<HTMLTextAreaElement | null>,
+  textarea: React.RefObject<LiveField | null>,
   setContent: (content: string) => void,
   content: string,
   caret: number
@@ -70,7 +72,7 @@ export function useSuggestionPicker({
   }
 
   /** Handles the key when the picker is open, returns whether it did */
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (suggestions.length === 0) return false
 
     switch (e.key) {
@@ -95,8 +97,7 @@ export function useSuggestionPicker({
     return true
   }
 
-  const trackCaret = (e: React.SyntheticEvent<HTMLTextAreaElement>) =>
-    setCaret(e.currentTarget.selectionStart)
+  const trackCaret = ({ selectionStart }: LiveField) => setCaret(selectionStart)
 
   const list = suggestions.length > 0 && (
     <ul

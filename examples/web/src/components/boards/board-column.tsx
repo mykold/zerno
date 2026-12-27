@@ -92,6 +92,7 @@ export function Column({
       {canWrite && (
         <form onSubmit={add} className="shrink-0">
           <input
+            data-emoji-codes
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Add a card"

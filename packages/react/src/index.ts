@@ -23,6 +23,7 @@ export type {
   DocHandleMap,
   DocMap,
   DocumentProgress,
+  TextField,
   UseDocumentChangeFn,
   UseDocHandlesParams,
   UseDocTextOptions,

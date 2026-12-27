@@ -282,7 +282,7 @@ export function useSelectionKeys(
   useEffect(() => {
     const canStart = (target: EventTarget | null) => {
       const composer = composerRef.current
-      if (composer && target === composer) return !composer.value
+      if (composer && target === composer.element) return !composer.value
       return target === listRef.current
     }
 

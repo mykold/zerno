@@ -67,7 +67,7 @@ import { cn } from "cn"
 import "@/lib/editor/editor.css"
 
 // The same in the textarea and in the copy that gives it its height
-const TITLE = "px-6 pt-6 pb-1 text-xl leading-8 font-semibold"
+const TITLE = "px-6 pt-6 pb-1 font-field text-xl leading-8 font-semibold"
 
 const EDITOR = [
   EditorState.lineSeparator.of("\n"),
@@ -296,6 +296,7 @@ export default function NoteEditor({
           </div>
           <textarea
             ref={titleRef}
+            data-emoji-codes
             rows={1}
             value={title}
             readOnly={!canWrite}
@@ -329,7 +330,7 @@ export default function NoteEditor({
             }
             takeFiles(e, e.dataTransfer)
           }}
-          className="note-text flex-1 shrink-0 text-base leading-7"
+          className="live-text note-text flex-1 shrink-0 text-base leading-7"
         />
       </div>
       {cards}

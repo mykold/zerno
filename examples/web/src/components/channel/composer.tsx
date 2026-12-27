@@ -6,7 +6,6 @@ import { useDocSelector, useDocText, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { AddMenu } from "@/components/channel/add-menu"
-import { useEmojiCodePicker } from "@/components/channel/emoji-code-picker"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { NewPollDialog } from "@/components/channel/new-poll-dialog"
 import { ReplyPreview } from "@/components/channel/reply-preview"
@@ -17,10 +16,10 @@ import { UnsentFiles } from "@/components/channel/unsent-files"
 import { EventDialog, type EventDraft } from "@/components/events/event-dialog"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
+import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Tooltip,
   TooltipContent,
@@ -98,7 +97,6 @@ export function Composer({ channel }: ComposerProps) {
     setContent,
     composerRef
   )
-  const emojiPicker = useEmojiCodePicker(content, setContent, composerRef)
 
   const unsent = useUnsentFiles(channel.url)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -230,27 +228,8 @@ export function Composer({ channel }: ComposerProps) {
     setText(composerRef, setContent, before + after, before.length)
   }
 
-  const trackCaret = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
-    mentionPicker.trackCaret(e)
-    emojiPicker.trackCaret(e)
-  }
-
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const { value, selectionStart: caret } = e.target
-    setContent(value)
-    // Typed, not deleted back to it
-    if (value.length > content.length) {
-      const before = emojiPicker.complete(value.slice(0, caret))
-      if (before !== undefined) {
-        const after = value.slice(caret)
-        setText(composerRef, setContent, before + after, before.length)
-      }
-    }
-    trackCaret(e)
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (mentionPicker.onKeyDown(e) || emojiPicker.onKeyDown(e)) return
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (mentionPicker.onKeyDown(e)) return
 
     if (e.key === "Escape" && replyToId !== undefined) {
       e.preventDefault()
@@ -269,7 +248,7 @@ export function Composer({ channel }: ComposerProps) {
     if (e.key !== "Enter" || isTouch) return
     if (e.shiftKey || e.nativeEvent.isComposing) return
     e.preventDefault()
-    e.currentTarget.form!.requestSubmit()
+    e.currentTarget.closest("form")!.requestSubmit()
   }
 
   let placeholder = `Message #${channelName}`
@@ -285,7 +264,7 @@ export function Composer({ channel }: ComposerProps) {
       </div>
       <form onSubmit={sendMessage} className="relative">
         <div className="absolute inset-x-0 bottom-full mb-1">
-          {mentionPicker.list || emojiPicker.list}
+          {mentionPicker.list}
         </div>
         <div className="rounded-2xl border bg-muted/40 transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
           {replyingTo !== undefined && (
@@ -331,18 +310,16 @@ export function Composer({ channel }: ComposerProps) {
               onPoll={isSaved ? undefined : () => setIsNewPollOpen(true)}
               onEvent={isSaved ? undefined : () => setIsNewEventOpen(true)}
             />
-            <Textarea
+            <LiveInput
               ref={composerRef}
               value={content}
-              onChange={handleChange}
-              onSelect={trackCaret}
+              onChange={(field) => setContent(field.value)}
+              onSelect={mentionPicker.trackCaret}
               onKeyDown={handleKeyDown}
-              rows={1}
-              aria-label="Message"
+              label="Message"
               placeholder={placeholder}
               data-tour="message-input"
-              className="scrollbar-none max-h-40 min-h-8 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-1 text-base shadow-none focus-visible:ring-0 md:py-1.5 dark:bg-transparent"
-              autoComplete="off"
+              className="scrollbar-none max-h-40 min-h-8 min-w-0 flex-1 overflow-y-auto px-2 py-1 text-base md:py-1.5 md:text-sm"
             />
             <EmojiButton
               onPick={insertEmoji}

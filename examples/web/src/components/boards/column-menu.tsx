@@ -123,6 +123,7 @@ export function ColumnDialog({
         </DialogHeader>
         <form onSubmit={save} className="grid gap-4">
           <Input
+            data-emoji-codes
             value={name}
             onChange={(e) => setName(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}

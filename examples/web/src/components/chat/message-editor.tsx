@@ -4,9 +4,9 @@ import { toast } from "sonner"
 import { useDocText } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { LiveInput, type LiveField } from "@/components/live-input"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
 import { useIsTouch } from "@/hooks/browser"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { DRAFT_PAUSE_MS, type ZernoMessage } from "@/service"
@@ -22,11 +22,11 @@ export function MessageEditor({ message, listUrl }: MessageEditorProps) {
   const { service, workspace } = useAppContext()
   const { channelUrl, stopEditing } = useMessageEditing()
   const isTouch = useIsTouch()
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const inputRef = useRef<LiveField>(null)
   const [draft, setDraft] = useDocText(
     workspace,
     ["drafts", channelUrl, "edit", "content"],
-    textareaRef,
+    inputRef,
     { pause: DRAFT_PAUSE_MS }
   )
 
@@ -49,7 +49,7 @@ export function MessageEditor({ message, listUrl }: MessageEditorProps) {
     }
   }
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === "Escape") {
       stopEditing()
       return
@@ -74,16 +74,14 @@ export function MessageEditor({ message, listUrl }: MessageEditorProps) {
             <Files files={message.files} />
           </div>
         )}
-        <Textarea
-          ref={textareaRef}
+        <LiveInput
+          label="New text"
+          ref={inputRef}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(field) => setDraft(field.value)}
           onKeyDown={handleKeyDown}
           autoFocus
-          onFocus={(e) =>
-            e.currentTarget.setSelectionRange(draft.length, draft.length)
-          }
-          className="min-h-0 w-auto max-w-full resize-none border-none p-0 leading-relaxed focus-visible:ring-0 dark:bg-transparent"
+          className="max-w-full text-base leading-relaxed md:text-sm"
         />
         <div className="flex gap-3">
           <Button
