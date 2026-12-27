@@ -21,6 +21,9 @@ export type DateOrder = (typeof DATE_ORDERS)[number]
 export const CLOCKS = [24, 12] as const
 export type Clock = (typeof CLOCKS)[number]
 
+export const VOICE_SPEEDS = [1, 1.5, 2] as const
+export type VoiceSpeed = (typeof VOICE_SPEEDS)[number]
+
 export type NotesSort = "edited" | "created" | "title"
 
 export interface Relay {
@@ -46,6 +49,7 @@ export interface Settings {
   clock: Clock
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
+  voiceSpeed: VoiceSpeed
   /** In pixels, when the notes are next to the chat */
   notesWidth: number
   notesSort: NotesSort
@@ -70,6 +74,7 @@ export const defaultSettings: Settings = {
   clock: 24,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
+  voiceSpeed: 1,
   notesWidth: 480,
   notesSort: "edited",
   linkDeviceAfter: 0,
@@ -114,6 +119,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "dateOrder",
   "clock",
   "loadLimit",
+  "voiceSpeed",
   "notesWidth",
   "notesSort",
   "linkDeviceAfter",

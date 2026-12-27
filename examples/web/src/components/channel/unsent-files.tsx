@@ -1,10 +1,10 @@
-import { FileIcon, XIcon } from "lucide-react"
+import { FileIcon, MicIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fileUrl } from "@/lib/file-url"
 import type { ZernoUnsentFile } from "@/service"
-import { formatSize } from "@/utilities"
+import { formatDuration, formatSize } from "@/utilities"
 
 export interface UnsentFilesProps {
   files: ZernoUnsentFile[]
@@ -34,11 +34,19 @@ export function UnsentFiles({
             />
           ) : (
             <div className="flex h-16 w-44 items-center gap-2 rounded-lg bg-background/60 pr-7 pl-3 text-xs">
-              <FileIcon className="size-5 shrink-0 text-muted-foreground" />
+              {file.voice ? (
+                <MicIcon className="size-5 shrink-0 text-muted-foreground" />
+              ) : (
+                <FileIcon className="size-5 shrink-0 text-muted-foreground" />
+              )}
               <span className="grid min-w-0">
-                <span className="truncate font-medium">{file.name}</span>
+                <span className="truncate font-medium">
+                  {file.voice ? "Voice message" : file.name}
+                </span>
                 <span className="text-muted-foreground">
-                  {formatSize(file.bytes.length)}
+                  {file.voice
+                    ? formatDuration(file.voice.seconds)
+                    : formatSize(file.bytes.length)}
                 </span>
               </span>
             </div>

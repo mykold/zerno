@@ -6,6 +6,7 @@ import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import {
   isPhoto,
+  isVoice,
   type ZernoFile,
   type ZernoPhoto,
   type ZernoPhotoFile,
@@ -17,6 +18,7 @@ import { formatSize } from "@/utilities"
 import { cn } from "cn"
 import { Photo } from "./photo"
 import { PhotoViewer } from "./photo-viewer"
+import { VoiceMessage } from "./voice-message"
 
 const MAX_WIDTH = 320
 const MAX_HEIGHT = 320
@@ -172,9 +174,13 @@ export function Files({ files }: { files: ZernoFile[] }) {
   return (
     <>
       {photos.length > 0 && <Photos photos={photos} />}
-      {others.map((file) => (
-        <FileCard key={file.id} file={file} />
-      ))}
+      {others.map((file) =>
+        isVoice(file) ? (
+          <VoiceMessage key={file.id} file={file} />
+        ) : (
+          <FileCard key={file.id} file={file} />
+        )
+      )}
     </>
   )
 }

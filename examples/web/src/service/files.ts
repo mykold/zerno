@@ -29,6 +29,9 @@ const PHOTO_TYPES = [
   "image/avif",
 ]
 
+/** What the recorders write. Everything else that sounds is a download */
+const VOICE_TYPES = ["audio/webm", "audio/mp4"]
+
 /** A file in a message. Its bytes are in `list` */
 export interface ZernoFile {
   id: string
@@ -37,6 +40,7 @@ export interface ZernoFile {
   type: string /* MIME */
   size: number /* bytes */
   photo?: ZernoPhoto
+  voice?: ZernoVoice
 }
 
 export interface ZernoPhoto {
@@ -46,6 +50,13 @@ export interface ZernoPhoto {
   preview: Uint8Array
 }
 
+/** Recorded in the app, not a sound file that was picked */
+export interface ZernoVoice {
+  seconds: number
+  /** How loud it is from the start to the end, a bar in a byte */
+  wave: Uint8Array
+}
+
 /** A file picked on this device and not sent yet */
 export interface ZernoUnsentFile {
   id: string
@@ -53,6 +64,7 @@ export interface ZernoUnsentFile {
   type: string /* MIME */
   bytes: Uint8Array
   photo?: ZernoPhoto
+  voice?: ZernoVoice
 }
 
 // Only the sender writes their file list, like their message list
@@ -63,9 +75,16 @@ export interface ZernoFileList {
 /** A file that passed {@link isPhoto} */
 export type ZernoPhotoFile = ZernoFile & { photo: ZernoPhoto }
 
+/** A file that passed {@link isVoice} */
+export type ZernoVoiceFile = ZernoFile & { voice: ZernoVoice }
+
 // `type` comes from the sender, so it is checked against what we show
 export function isPhoto(file: ZernoFile): file is ZernoPhotoFile {
   return !!file.photo && PHOTO_TYPES.includes(file.type)
+}
+
+export function isVoice(file: ZernoFile): file is ZernoVoiceFile {
+  return !!file.voice && VOICE_TYPES.includes(file.type)
 }
 
 function sizeOf(chunks: Uint8Array[]): number {
@@ -191,6 +210,7 @@ export class FileService {
     }
     // An object of one document cannot be put into another
     if (file.photo) copy.photo = { ...file.photo }
+    if (file.voice) copy.voice = { ...file.voice }
     return copy
   }
 
