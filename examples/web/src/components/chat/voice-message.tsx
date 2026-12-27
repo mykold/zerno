@@ -3,9 +3,11 @@ import { LoaderCircleIcon, PauseIcon, PlayIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { VoiceWave } from "@/components/voice-wave"
+import { VolumeButton } from "@/components/volume-button"
 import { useFile } from "@/hooks/files"
 import { useRelayOffline } from "@/hooks/relay"
 import { useVoicePlayer } from "@/hooks/voice"
+import { useVolumeOf } from "@/hooks/volume"
 import type { ZernoVoiceFile } from "@/service"
 import { formatDuration } from "@/utilities"
 
@@ -18,6 +20,7 @@ export function VoiceMessage({ file }: { file: ZernoVoiceFile }) {
   useFile(file)
   const audioRef = useRef<HTMLAudioElement>(null)
   const player = useVoicePlayer(file, audioRef)
+  useVolumeOf(audioRef)
   const isOffline = useRelayOffline()
 
   const bars = Array.from(wave.slice(0, MAX_BARS), (byte) => byte / 255)
@@ -64,6 +67,7 @@ export function VoiceMessage({ file }: { file: ZernoVoiceFile }) {
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
         {time}
       </span>
+      <VolumeButton />
       <Button
         variant="secondary"
         size="xs"
