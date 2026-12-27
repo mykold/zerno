@@ -17,6 +17,7 @@ import { useChannelUrls, useReplacedChannels } from "@/hooks/channels"
 import {
   useCompact,
   useEraseRemoved,
+  useKeepStorage,
   useMigrateChannels,
 } from "@/hooks/database"
 import { useInstallToast } from "@/hooks/install"
@@ -27,6 +28,7 @@ import {
   useTrayMenu,
 } from "@/hooks/notifications"
 import { OnlineProvider } from "@/hooks/presence"
+import { useVolume } from "@/hooks/volume"
 import type { AccountProblem, Service } from "@/service"
 import { onSettingsChange, settings } from "@/settings"
 
@@ -111,6 +113,7 @@ export function AppProvider({
 
 /** What the app does on its own while it is open */
 function Background() {
+  useKeepStorage()
   useCompact()
   useMigrateChannels()
   useEraseRemoved()
@@ -128,7 +131,11 @@ function Background() {
 // Per channel, since on a phone the sidebar that loads them is often closed
 function MessageNotifications() {
   const channelUrls = useChannelUrls()
-  const [play] = useSound("/notification.mp3", { interrupt: true })
+  const { volume } = useVolume()
+  const [play] = useSound("/notification.mp3", {
+    interrupt: true,
+    volume: volume / 100,
+  })
   return channelUrls.map((channelUrl) => (
     <ChannelNotifications
       key={channelUrl}
