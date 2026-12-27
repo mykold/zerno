@@ -18,6 +18,7 @@ export interface ZernoIndex {
   account: string /* Account id */
   messages?: AutomergeUrl /* ZernoMessageList, the newest one */
   files?: AutomergeUrl /* ZernoFileList, the newest one */
+  stickers?: AutomergeUrl /* ZernoStickerList, the newest one */
   profile?: AutomergeUrl /* ZernoProfile */
 }
 
@@ -32,6 +33,7 @@ export interface IndexInfo {
 export interface ChannelContent extends ZernoShared {
   messages: ZernoChannel["messages"]
   files: NonNullable<ZernoChannel["files"]>
+  stickers: Record<string /* Device id */, AutomergeUrl /* ZernoStickerList */>
   profiles: NonNullable<ZernoChannel["profiles"]>
   /** Devices whose index did not arrive yet */
   missing: number
@@ -41,6 +43,7 @@ export interface ChannelContent extends ZernoShared {
 export const NO_CONTENT: ChannelContent = {
   messages: {},
   files: {},
+  stickers: {},
   profiles: {},
   notes: {},
   invites: {},
@@ -58,6 +61,7 @@ export function contentOf(args: {
     // From before the channel had indexes
     messages: { ...channel.messages },
     files: { ...channel.files },
+    stickers: {},
     profiles: { ...channel.profiles },
     // TODO(old-channels): only `shared` has them once every channel has version 2
     notes: shared?.notes ?? channel.notes ?? {},
@@ -73,6 +77,7 @@ export function contentOf(args: {
     if (!accounts.has(index.account)) continue
     if (index.messages) content.messages[device] = index.messages
     if (index.files) content.files[device] = index.files
+    if (index.stickers) content.stickers[device] = index.stickers
     if (index.profile) content.profiles[index.account] = index.profile
   }
   return content

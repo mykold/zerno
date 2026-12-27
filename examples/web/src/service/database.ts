@@ -267,7 +267,10 @@ export class DatabaseService {
       entries.push(...pages.entries)
       files.push(...pages.files)
     }
-    const fileListUrls = Object.values(channel.files)
+    const fileListUrls = [
+      ...Object.values(channel.files),
+      ...Object.values(channel.stickers),
+    ]
     entries.push(...this.readFiles(files, fileListUrls, documents))
     return toGroup(url, `#${channel.doc.name}`, entries)
   }
@@ -312,6 +315,8 @@ export class DatabaseService {
     for (const listUrl of listUrls) filesOf.set(listUrl, [])
     for (const file of files) {
       const inList = filesOf.get(file.list) ?? []
+      // Many messages can have one sticker
+      if (inList.some(({ id }) => id === file.id)) continue
       inList.push(file)
       filesOf.set(file.list, inList)
     }

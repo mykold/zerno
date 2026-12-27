@@ -57,6 +57,7 @@ flowchart LR
   WorkspaceService --> ProfileService
   MessageService --> OutboxService
   MessageService --> FileService
+  StickerService --> FileService & ChannelService & ContentService
   MessageService & ProfileService & ChannelService --> ContentService
   NoteService & EventService & FileService & DatabaseService --> ContentService
   FileService & NoteService & DatabaseService --> StorageService
@@ -95,6 +96,7 @@ flowchart LR
 | `MessageService` | Messages, reactions, votes, search |
 | `OutboxService` | Which messages no relay has yet |
 | `FileService` | Photos and files, sent in chunks |
+| `StickerService` | Stickers: those you keep, and one copy of each in a channel |
 | `NoteService` | Notes, their history, what is new in them |
 | `BoardService`, `EventService` | Two kinds of notes: a board and an event |
 | `DatabaseService` | What takes up the place on this device |
@@ -151,11 +153,13 @@ flowchart LR
   Messages["<b>ZernoMessageList</b><br/>up to 300 messages,<br/>reactions and votes of its author"]
   Older["<b>ZernoMessageList</b><br/>the page before"]
   Files["<b>ZernoFileList</b><br/>bytes of files"]
+  Stickers["<b>ZernoStickerList</b><br/>stickers with their bytes"]
   Index -- "profile" --> Profile
   Index -- "messages" --> Messages
   Index -. "files" .-> Files
+  Index -. "stickers" .-> Stickers
   Messages -. "previous" .-> Older
-  Messages -. "messages[ ].files[ ].list" .-> Files
+  Messages -. "messages[ ].files[ ].list" .-> Files & Stickers
 ```
 
 **What everyone writes together.** All three are in one list, and `kind` says which is which.
@@ -178,9 +182,11 @@ flowchart LR
 | Channels, their indexes, the newest page of everyone, profiles | At the start: the sidebar counts unread messages |
 | `previous` | When you scroll up to it, or a search gets that far |
 | Files | When the message is on the screen, those over the limit in the settings after a click |
+| Stickers of a channel | When you open the panel with stickers, or a message with one is on the screen |
 | Notes, boards and events | When you open the list of notes, or see one in the chat. When an event is, `ZernoShared` already knows |
 
 - **Nobody writes into someone else's messages.** Each device has its own `ZernoMessageList` in a channel, and the chat puts them all together, sorted by `clock`. Your reaction to a message is in your list, not in that of its author.
+- **A sticker is stored once.** Messages with the same sticker point to one place, also in the list of someone else, so deleting a message leaves its bytes.
 - **Pages keep it fast.** Automerge keeps the history of a document forever, so a list that is full gets a new page, linked by `previous`.
 - **Indexes have no link to them.** A list of links in the channel would have to be writable by everyone. Keyhive knows which documents are in the `directory` and which device made each of them.
 - **Some keys are not links.** `drafts`, `lastRead`, `notesRead` and `order` in the workspace have the URL of a channel as a key, only to say which channel they are about.
@@ -197,7 +203,7 @@ flowchart LR
   Group -- "read" --> Channel["ZernoChannel"]
   Admins{{"Accounts of admins"}} -- "admin" --> Channel
   Group -- "edit" --> Writable["ZernoShared<br/>ZernoNote, ZernoBoard, ZernoEvent"]
-  Group -- "read" --> Own["ZernoMessageList<br/>ZernoFileList<br/>ZernoProfile"]
+  Group -- "read" --> Own["ZernoMessageList<br/>ZernoFileList<br/>ZernoStickerList<br/>ZernoProfile"]
   Group -- "read" --> Directory{{"directory"}}
   Directory -- "read" --> Index["ZernoIndex"]
   Account -- "edit" --> Private["ZernoWorkspace<br/>your ZernoProfile"]

@@ -4,7 +4,13 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
-import { isPhoto, isVoice, type FileService, type ZernoFile } from "./files.js"
+import {
+  isPhoto,
+  isSticker,
+  isVoice,
+  type FileService,
+  type ZernoFile,
+} from "./files.js"
 import type { OutboxService } from "./outbox.js"
 import {
   lastVote,
@@ -96,6 +102,7 @@ export function messageText(message: ZernoMessage): string {
   if (message.content.val) return message.content.val
   const files = message.files ?? []
   if (files.length === 0) return ""
+  if (files.length === 1 && isSticker(files[0])) return "Sticker"
   if (files.every(isPhoto)) {
     return files.length === 1 ? "Photo" : `${files.length} photos`
   }
@@ -506,6 +513,9 @@ export class MessageService {
     })
     this.outbox.remove(args.listUrl, args.id)
 
-    for (const file of files) await this.files.delete(file)
+    for (const file of files) {
+      // Other messages point to the same sticker
+      if (!file.sticker) await this.files.delete(file)
+    }
   }
 }

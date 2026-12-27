@@ -1,6 +1,6 @@
 import type { ImmutableString } from "@automerge/automerge"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
-import { Power } from "zerno-core"
+import { Power, toHex } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
@@ -42,6 +42,8 @@ export interface ZernoFile {
   size: number /* bytes */
   photo?: ZernoPhoto
   voice?: ZernoVoice
+  /** SHA-256 of a sticker: the same picture in any channel */
+  sticker?: string
 }
 
 export interface ZernoPhoto {
@@ -68,6 +70,7 @@ export interface ZernoUnsentFile {
   bytes: Uint8Array
   photo?: ZernoPhoto
   voice?: ZernoVoice
+  sticker?: string
 }
 
 // Only the sender writes their file list, like their message list
@@ -81,6 +84,9 @@ export type ZernoPhotoFile = ZernoFile & { photo: ZernoPhoto }
 /** A file that passed {@link isVoice} */
 export type ZernoVoiceFile = ZernoFile & { voice: ZernoVoice }
 
+/** A file that passed {@link isSticker} */
+export type ZernoStickerFile = ZernoPhotoFile & { sticker: string }
+
 // `type` comes from the sender, so it is checked against what we show
 export function isPhoto(file: ZernoFile): file is ZernoPhotoFile {
   return !!file.photo && PHOTO_TYPES.includes(file.type)
@@ -90,17 +96,30 @@ export function isVoice(file: ZernoFile): file is ZernoVoiceFile {
   return !!file.voice && VOICE_TYPES.includes(file.type)
 }
 
+export function isSticker(file: ZernoFile): file is ZernoStickerFile {
+  return !!file.sticker && isPhoto(file)
+}
+
+export async function stickerHash(bytes: Uint8Array): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", bytes as BufferSource)
+  return toHex(new Uint8Array(hash))
+}
+
 function sizeOf(chunks: Uint8Array[]): number {
   let size = 0
   for (const chunk of chunks) size += chunk.length
   return size
 }
 
-function hasRoom(list: ZernoFileList, size: number): boolean {
+export function hasRoom(
+  list: ZernoFileList,
+  size: number,
+  maxFiles = MAX_FILES_PER_LIST
+): boolean {
   const files = Object.values(list.files)
   let used = 0
   for (const chunks of files) used += sizeOf(chunks)
-  return files.length < MAX_FILES_PER_LIST && used + size <= MAX_LIST_SIZE
+  return files.length < maxFiles && used + size <= MAX_LIST_SIZE
 }
 
 /** The chunks of `file`, `undefined` until all of them are on this device */
@@ -164,21 +183,31 @@ export class FileService {
     file: ZernoUnsentFile
     onProgress: (bytes: number) => void
   }): Promise<ZernoFile> {
-    const { bytes, ...about } = args.file
-    const list = await this.myFileList(args, bytes.length)
+    const list = await this.myFileList(args, args.file.bytes.length)
+    return await this.write({ ...args, list })
+  }
 
-    await list.change((d) => {
+  /** The same into a list that you have */
+  async write<T extends ZernoFileList>(args: {
+    list: DocHandle<T>
+    file: ZernoUnsentFile
+    onProgress?: (bytes: number) => void
+  }): Promise<ZernoFile> {
+    const { list } = args
+    const { bytes, ...about } = args.file
+
+    await list.change((d: ZernoFileList) => {
       d.files[about.id] = []
     })
     for (let start = 0; start < bytes.length; start += CHUNK_SIZE) {
       const chunk = bytes.slice(start, start + CHUNK_SIZE)
       // Listens before the change, so a quick answer is not missed
       const delivered = this.waitForDelivery(list)
-      await list.change((d) => {
+      await list.change((d: ZernoFileList) => {
         d.files[about.id].push(chunk)
       })
       await delivered
-      args.onProgress(chunk.length)
+      args.onProgress?.(chunk.length)
     }
 
     const file = { ...about, list: list.url, size: bytes.length }
@@ -214,6 +243,8 @@ export class FileService {
     // An object of one document cannot be put into another
     if (file.photo) copy.photo = { ...file.photo }
     if (file.voice) copy.voice = { ...file.voice }
+    // Not the one that the sender wrote
+    if (file.sticker) copy.sticker = await stickerHash(copy.bytes)
     return copy
   }
 
@@ -256,7 +287,7 @@ export class FileService {
   }
 
   /** Resolves once a relay has every change of the list, or is gone */
-  private waitForDelivery(list: DocHandle<ZernoFileList>): Promise<void> {
+  private waitForDelivery<T>(list: DocHandle<T>): Promise<void> {
     return new Promise((resolve) => {
       const unsubscribes: (() => void)[] = []
       const finish = () => {
