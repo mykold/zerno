@@ -25,6 +25,7 @@ function createFormats({ dateOrder, clock }: Settings, timeZone?: string) {
       timeZone,
     }),
     weekday: new Intl.DateTimeFormat(locale, { weekday: "long" }),
+    weekdayShort: new Intl.DateTimeFormat(locale, { weekday: "short" }),
     weekdayDay: new Intl.DateTimeFormat(locale, {
       weekday: "short",
       month: "short",
@@ -58,6 +59,25 @@ function dayDiff(timestamp: number): number {
   return Math.round(
     (startOfDay(new Date()) - startOfDay(new Date(timestamp))) / 86_400_000
   )
+}
+
+/** The shortest that tells when: the time, the day of the week or the date */
+export function formatShort(timestamp: number): string {
+  const days = dayDiff(timestamp)
+  if (days <= 0) return formats.time.format(timestamp)
+  if (days < 7) return formats.weekdayShort.format(timestamp)
+  if (new Date(timestamp).getFullYear() === new Date().getFullYear())
+    return formats.day.format(timestamp)
+  return formats.dayYear.format(timestamp)
+}
+
+/** The part of a list, newest first, that it belongs to */
+export function formatAge(timestamp: number): string {
+  const days = dayDiff(timestamp)
+  if (days <= 0) return "Today"
+  if (days === 1) return "Yesterday"
+  if (days < 7) return "Previous 7 days"
+  return "Older"
 }
 
 export function formatDay(timestamp: number): string {

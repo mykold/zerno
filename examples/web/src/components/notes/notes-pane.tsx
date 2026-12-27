@@ -26,7 +26,7 @@ export function NotesPane({ channelUrl, notes, view }: NotesPaneProps) {
 
   return (
     <SidePane
-      label="Notes"
+      label="Pages"
       isWide={isBoard}
       width={settings.notesWidth}
       onResize={(notesWidth) => changeSettings({ notesWidth })}
@@ -71,6 +71,7 @@ function Notes({
       key={noteUrl}
       channel={channel}
       noteUrl={noteUrl}
+      notes={notes}
       info={notes[noteUrl]}
       canWrite={canWrite}
       people={here}

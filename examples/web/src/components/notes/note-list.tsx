@@ -3,7 +3,7 @@ import {
   ArrowDownUpIcon,
   Columns3Icon,
   NotebookPenIcon,
-  PinIcon,
+  ListTodoIcon,
   PlusIcon,
   Trash2Icon,
   XIcon,
@@ -15,7 +15,7 @@ import { useDocuments, type DocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
-import { Happened } from "@/components/happened"
+import { NoteIcon } from "@/components/notes/note-icon"
 import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,6 +35,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { NewsBadge } from "@/components/unread-badge"
 import type { NotePresence } from "@/hooks/note-presence"
+import { useMinute } from "@/hooks/browser"
 import { useNotesView } from "@/hooks/navigation"
 import { useNames } from "@/hooks/accounts"
 import { useNoteNews } from "@/hooks/notes"
@@ -56,6 +57,7 @@ import {
   settings,
   type NotesSort,
 } from "@/settings"
+import { formatAge, formatDateTime, formatShort } from "@/utilities"
 
 const SORTS: Record<NotesSort, string> = {
   edited: "Last edited",
@@ -81,6 +83,29 @@ function compare(a: Entry, b: Entry, sort: NotesSort): number {
     case "title":
       return (a.note?.title ?? "").localeCompare(b.note?.title ?? "")
   }
+}
+
+interface Section {
+  label: string
+  entries: Entry[]
+}
+
+/** The entries come sorted, so those of one section are next to each other */
+function toSections(entries: Entry[], sort: NotesSort): Section[] {
+  const sections: Section[] = []
+  for (const entry of entries) {
+    let label = ""
+    if (entry.info.pinned) label = "Pinned"
+    else if (sort !== "title") label = formatAge(shownTouch(entry, sort).time)
+    const last = sections.at(-1)
+    if (last?.label === label) last.entries.push(entry)
+    else sections.push({ label, entries: [entry] })
+  }
+  return sections
+}
+
+function shownTouch({ info, touch }: Entry, sort: NotesSort): NoteTouch {
+  return sort === "created" ? lastTouch(info) : touch
 }
 
 export interface NoteListProps {
@@ -123,6 +148,9 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
     return noteText(note).toLowerCase().includes(wanted)
   })
 
+  useMinute()
+  const sections = toSections(found, sort)
+
   const create = async (note?: ZernoNote) => {
     setIsCreating(true)
     try {
@@ -138,7 +166,7 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
   return (
     <>
       <header className="flex h-12 shrink-0 items-center gap-1 border-b pr-2 pl-4">
-        <h2 className="flex-1 text-base font-semibold">Notes</h2>
+        <h2 className="flex-1 text-base font-semibold">Pages</h2>
         {entries.length > 1 && <SortMenu sort={sort} />}
         {canWrite && entries.length > 0 && (
           <DropdownMenu>
@@ -152,14 +180,14 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
                 <PlusIcon />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuItem onSelect={() => create()}>
                 <NotebookPenIcon />
                 Note
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => create(newBoard())}>
                 <Columns3Icon />
-                Board
+                Kanban board
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -167,7 +195,7 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close notes"
+          aria-label="Close pages"
           onClick={close}
         >
           <XIcon />
@@ -176,10 +204,9 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
       {entries.length === 0 ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>No notes yet</EmptyTitle>
+            <EmptyTitle>No pages yet</EmptyTitle>
             <EmptyDescription>
-              Plans, lists, drafts and task boards that the channel writes
-              together.
+              Notes and kanban boards that the channel writes together.
             </EmptyDescription>
           </EmptyHeader>
           {canWrite && (
@@ -193,7 +220,7 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
                 disabled={isCreating}
                 onClick={() => create(newBoard())}
               >
-                New board
+                New kanban board
               </Button>
             </div>
           )}
@@ -204,28 +231,37 @@ export function NoteList({ channel, notes, canWrite, people }: NoteListProps) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search notes"
-              aria-label="Search notes"
+              placeholder="Search pages"
+              aria-label="Search pages"
               autoComplete="off"
             />
           </div>
-          <ul className="px-2 pb-2">
-            {found.map((entry) => (
-              <NoteRow
-                key={entry.noteUrl}
-                channel={channel}
-                entry={entry}
-                sort={sort}
-                canWrite={canWrite}
-                people={people.filter(
-                  (person) => person.noteUrl === entry.noteUrl
-                )}
-              />
-            ))}
-          </ul>
+          {sections.map(({ label, entries }) => (
+            <section key={label} aria-label={label || undefined}>
+              {label && (
+                <h3 className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+                  {label}
+                </h3>
+              )}
+              <ul className="px-2 pb-1">
+                {entries.map((entry) => (
+                  <NoteRow
+                    key={entry.noteUrl}
+                    channel={channel}
+                    entry={entry}
+                    sort={sort}
+                    canWrite={canWrite}
+                    people={people.filter(
+                      (person) => person.noteUrl === entry.noteUrl
+                    )}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
           {found.length === 0 && (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-              No notes found
+              No pages found
             </p>
           )}
         </div>
@@ -284,7 +320,7 @@ function SortMenu({ sort }: { sort: NotesSort }) {
 
 function NoteRow({
   channel,
-  entry: { noteUrl, info, note, touch },
+  entry,
   sort,
   canWrite,
   people,
@@ -295,17 +331,14 @@ function NoteRow({
   canWrite: boolean
   people: NotePresence[]
 }) {
+  const { noteUrl, info, note, touch } = entry
+  const { account } = useAppContext()
   const { open } = useNotesView()
   const nameOf = useNames()
   const news = useNoteNews(channel.url)({ noteUrl, info, touch })
   const here = new Set(people.map((person) => person.id))
-  let preview = note?.text.trim().slice(0, 200)
-  if (note && info.kind === "board") {
-    const { done, tasks } = noteSummary(note)
-    preview = tasks > 0 ? `${done} of ${tasks} done` : "No cards yet"
-  }
-
-  const shown = sort === "created" ? lastTouch(info) : touch
+  const { done, tasks } = noteSummary(note ?? { title: "", text: "" })
+  const { what, author, time } = shownTouch(entry, sort)
 
   let title = "Loading"
   if (note) title = note.title || "Untitled"
@@ -315,40 +348,50 @@ function NoteRow({
       <button
         type="button"
         onClick={() => open(noteUrl)}
-        className="w-full cursor-pointer rounded-lg py-2 pr-11 pl-2 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg pr-11 pl-2 text-left text-sm outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-11"
       >
-        <span className="flex items-center gap-1.5">
-          {info.kind === "board" && (
-            <Columns3Icon
-              aria-label="Board"
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
+        <span className="text-muted-foreground [&_svg]:size-4">
+          {!info.kind && tasks > 0 ? (
+            <ListTodoIcon />
+          ) : (
+            <NoteIcon kind={info.kind} />
           )}
-          <span className="truncate text-sm font-medium">
+        </span>
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="truncate font-medium">
             <EmojiText text={title} />
           </span>
-          {info.pinned && (
-            <PinIcon
-              aria-label="Pinned"
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
-          )}
           {news && <NewsBadge news={news} />}
           {[...here].slice(0, 3).map((id) => (
-            <span key={id} title={`${nameOf(id)} is here`}>
+            <span key={id} title={`${nameOf(id)} is here`} className="shrink-0">
               <AccountAvatar id={id} className="size-5" />
               <span className="sr-only">{nameOf(id)} is here</span>
             </span>
           ))}
         </span>
-        {preview && (
-          <span className="block truncate text-sm text-muted-foreground">
-            <EmojiText text={preview} />
+        {tasks > 0 && (
+          <span
+            title={`${done} of ${tasks} done`}
+            className="shrink-0 text-xs text-muted-foreground tabular-nums"
+          >
+            {done}/{tasks}
           </span>
         )}
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-          <Happened what={shown.what} at={shown.time} by={shown.author} />
-        </span>
+        {author !== account && !here.has(author) && (
+          <span title={`${what} by ${nameOf(author)}`} className="shrink-0">
+            <AccountAvatar id={author} className="size-5" />
+            <span className="sr-only">
+              {what} by {nameOf(author)}
+            </span>
+          </span>
+        )}
+        <time
+          dateTime={new Date(time).toISOString()}
+          title={`${what} ${formatDateTime(time)}`}
+          className="min-w-11 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
+        >
+          {formatShort(time)}
+        </time>
       </button>
       {note && (
         <NoteMenu

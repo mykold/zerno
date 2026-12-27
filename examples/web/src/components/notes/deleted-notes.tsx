@@ -35,7 +35,7 @@ export function DeletedNotes({ channel, notes, canWrite }: DeletedNotesProps) {
           onClick={() => open("list")}
         >
           <ChevronLeftIcon />
-          All notes
+          All pages
         </Button>
         <h2 className="flex-1 text-sm font-semibold">Recently deleted</h2>
       </header>

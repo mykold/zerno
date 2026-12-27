@@ -181,7 +181,7 @@ function SearchEverywhere({ onPerson }: { onPerson: (id: string) => void }) {
       <CommandInput
         value={text}
         onValueChange={setText}
-        placeholder="Channels, people, notes and messages"
+        placeholder="Channels, people, pages and messages"
       >
         <button
           type="button"
@@ -225,7 +225,7 @@ function SearchEverywhere({ onPerson }: { onPerson: (id: string) => void }) {
           </CommandGroup>
         )}
         {notes.length > 0 && !link && (
-          <CommandGroup heading={query ? "Notes" : "Recent notes"}>
+          <CommandGroup heading={query ? "Pages" : "Recent pages"}>
             {notes.slice(0, SHOWN_NOTES).map((recent) => (
               <CommandItem
                 key={recent.noteUrl}
