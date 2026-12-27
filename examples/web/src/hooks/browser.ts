@@ -51,6 +51,20 @@ export function useSize<T extends HTMLElement>() {
   return { ref, ...size }
 }
 
+// MARK: useMinute
+
+const MINUTE_MS = 60_000
+
+function onTick(listener: () => void) {
+  const timer = setInterval(listener, 10_000)
+  return () => clearInterval(timer)
+}
+
+/** Renders again every minute, so "5 min ago" stays true */
+export function useMinute(): number {
+  return useSyncExternalStore(onTick, () => Math.floor(Date.now() / MINUTE_MS))
+}
+
 // MARK: useCopied
 
 const COPIED_MS = 2000
@@ -91,22 +105,25 @@ function scrollsSideways(target: Element, within: Element): boolean {
   return false
 }
 
+export type Swipe = "started" | "reached"
+
 export interface TouchGestures {
-  onLongPress: () => void
+  onLongPress: (target: Element) => void
   onDoubleTap?: () => void
   onSwipeLeft?: () => void
 }
 
 /**
  * What a finger does on an element that has `touch-pan-y`. The element follows
- * a swipe; letting go does it once `swipe` is `"reached"`
+ * a swipe; letting go does it once `swipe` is `"reached"`. A dialog that is opened
+ * from inside of it keeps its touches: they come here only through React
  */
 export function useTouchGestures({
   onLongPress,
   onDoubleTap,
   onSwipeLeft,
 }: TouchGestures) {
-  const [swipe, setSwipe] = useState<"started" | "reached">()
+  const [swipe, setSwipe] = useState<Swipe>()
   const timer = useRef(0)
   const start = useRef<{ x: number; y: number; canSwipe: boolean }>(undefined)
   const swiped = useRef<number>(undefined)
@@ -125,6 +142,8 @@ export function useTouchGestures({
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === "mouse") return
+    const target = e.target as Element
+    if (!e.currentTarget.contains(target)) return
     e.preventDefault()
     // A second finger zooms
     if (!e.isPrimary) {
@@ -134,14 +153,13 @@ export function useTouchGestures({
     start.current = {
       x: e.clientX,
       y: e.clientY,
-      canSwipe:
-        !!onSwipeLeft && !scrollsSideways(e.target as Element, e.currentTarget),
+      canSwipe: !!onSwipeLeft && !scrollsSideways(target, e.currentTarget),
     }
     isFired.current = false
     timer.current = window.setTimeout(() => {
       isFired.current = true
       navigator.vibrate?.(10)
-      onLongPress()
+      onLongPress(target)
     }, LONG_PRESS_MS)
   }
 
@@ -188,6 +206,7 @@ export function useTouchGestures({
 
   // Lifting the finger would click whatever has opened under it
   const onTouchEnd = (e: React.TouchEvent) => {
+    if (!e.currentTarget.contains(e.target as Element)) return
     if (isFired.current) e.preventDefault()
   }
 

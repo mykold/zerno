@@ -4,6 +4,7 @@ import {
   EllipsisIcon,
   LinkIcon,
   MessageSquareShareIcon,
+  PencilIcon,
   PinIcon,
   PinOffIcon,
   Trash2Icon,
@@ -36,6 +37,8 @@ export interface NoteMenuProps {
   info: ZernoNoteInfo
   note: ZernoNote
   canWrite: boolean
+  /** For what is not edited where it is shown */
+  onEdit?: () => void
   className?: string
 }
 
@@ -45,6 +48,7 @@ export function NoteMenu({
   info,
   note,
   canWrite,
+  onEdit,
   className,
 }: NoteMenuProps) {
   const { service, account } = useAppContext()
@@ -98,8 +102,8 @@ export function NoteMenu({
 
   const remove = () =>
     run(`delete the ${what}`, async () => {
-      if (what === "event") close()
-      else if (view !== "list") open("list")
+      if (what !== "event" && view !== "list") open("list")
+      else if (view === noteUrl) close()
       await notes.remove({ channel, noteUrl })
       const undo = () =>
         run(`bring the ${what} back`, () =>
@@ -121,6 +125,12 @@ export function NoteMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
+        {canWrite && onEdit && (
+          <DropdownMenuItem onSelect={onEdit}>
+            <PencilIcon />
+            Edit
+          </DropdownMenuItem>
+        )}
         {canWrite && what !== "event" && (
           <DropdownMenuItem onSelect={pin}>
             {info.pinned ? <PinOffIcon /> : <PinIcon />}

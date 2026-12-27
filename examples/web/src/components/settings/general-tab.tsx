@@ -20,12 +20,15 @@ import { desktop, isDesktopApp } from "@/lib/desktop"
 import { detectDevice, systemOf } from "@/lib/device"
 import {
   changeSettings,
+  CLOCKS,
+  DATE_ORDERS,
   LOAD_LIMITS,
   onSettingsChange,
   settings,
   type LoadLimit,
   type NotifyAbout,
 } from "@/settings"
+import { formatDateIn, formatTimeIn } from "@/utilities"
 
 const THEMES = ["light", "dark", "system"] as const
 const THEME_ICONS = {
@@ -34,9 +37,11 @@ const THEME_ICONS = {
   system: <MonitorIcon />,
 }
 const SCALES = [80, 90, 100, 110, 120]
+// A day that cannot be taken for a month, and an evening
+const EXAMPLE_DATE = new Date(2027, 0, 28, 19, 30).getTime()
 
 export function GeneralTab() {
-  const { scale, loadLimit } = useSyncExternalStore(
+  const { scale, loadLimit, dateOrder, clock } = useSyncExternalStore(
     onSettingsChange,
     () => settings
   )
@@ -72,6 +77,30 @@ export function GeneralTab() {
           options={SCALES}
           onChange={(scale) => changeSettings({ scale })}
           show={(scale) => `${scale}%`}
+        />
+      </Setting>
+
+      <Setting
+        title="Date"
+        about={`The week starts on ${dateOrder === "day" ? "Monday" : "Sunday"}`}
+        wraps
+      >
+        <Choice
+          label="Date"
+          value={dateOrder}
+          options={DATE_ORDERS}
+          onChange={(dateOrder) => changeSettings({ dateOrder })}
+          show={(order) => formatDateIn(order, EXAMPLE_DATE)}
+        />
+      </Setting>
+
+      <Setting title="Time" wraps>
+        <Choice
+          label="Time"
+          value={clock}
+          options={CLOCKS}
+          onChange={(clock) => changeSettings({ clock })}
+          show={(clock) => formatTimeIn(clock, EXAMPLE_DATE)}
         />
       </Setting>
 

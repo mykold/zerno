@@ -14,6 +14,13 @@ export type LoadLimit = (typeof LOAD_LIMITS)[number]
 export const NOTIFY_ABOUT = ["all", "forYou", "nothing"] as const
 export type NotifyAbout = (typeof NOTIFY_ABOUT)[number]
 
+/** What comes first in a date. The week starts on Monday or on Sunday with it */
+export const DATE_ORDERS = ["day", "month"] as const
+export type DateOrder = (typeof DATE_ORDERS)[number]
+
+export const CLOCKS = [24, 12] as const
+export type Clock = (typeof CLOCKS)[number]
+
 export type NotesSort = "edited" | "created" | "title"
 
 export interface Relay {
@@ -35,6 +42,8 @@ export interface Settings {
   channelNotifyAbout: Record<string /* channel */, NotifyAbout>
   /** Percent of the browser's font size; every size in the app follows it */
   scale: number
+  dateOrder: DateOrder
+  clock: Clock
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
   /** In pixels, when the notes are next to the chat */
@@ -57,6 +66,8 @@ export const defaultSettings: Settings = {
   isMuted: false,
   channelNotifyAbout: {},
   scale: 100,
+  dateOrder: "day",
+  clock: 24,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
   notesWidth: 480,
@@ -100,6 +111,8 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "isMuted",
   "channelNotifyAbout",
   "scale",
+  "dateOrder",
+  "clock",
   "loadLimit",
   "notesWidth",
   "notesSort",

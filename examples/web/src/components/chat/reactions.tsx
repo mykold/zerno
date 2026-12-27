@@ -4,6 +4,7 @@ import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import { ContextMenuItem } from "@/components/ui/context-menu"
 import { Emoji } from "@/components/emoji"
+import { useNames } from "@/hooks/accounts"
 import { type Reaction, useQuickReactions } from "@/hooks/reactions"
 import type { ZernoMessage } from "@/service"
 import { cn } from "cn"
@@ -49,15 +50,30 @@ export function ReactionPicker({ message }: { message: ZernoMessage }) {
   )
 }
 
+const SHOWN_NAMES = 5
+
 export interface ReactionsProps {
   message: ZernoMessage
   reactions: Reaction[]
+  /** Shows who reacted */
+  onShow: () => void
 }
 
-export function Reactions({ message, reactions }: ReactionsProps) {
+export function Reactions({ message, reactions, onShow }: ReactionsProps) {
   const { account } = useAppContext()
   const { canWrite, react } = useChat()
+  const nameOf = useNames()
   if (reactions.length === 0) return null
+
+  const who = (authors: string[]) => {
+    const names = authors
+      .slice(0, SHOWN_NAMES)
+      .map((id) => (id === account ? "You" : nameOf(id)))
+    if (authors.length > SHOWN_NAMES) {
+      names.push(`${authors.length - SHOWN_NAMES} more`)
+    }
+    return names.join(", ")
+  }
 
   return (
     <div className="flex flex-wrap gap-1">
@@ -68,12 +84,12 @@ export function Reactions({ message, reactions }: ReactionsProps) {
             key={emoji}
             variant="outline"
             size="xs"
+            data-reaction
             aria-pressed={isMine}
-            aria-label={`${emoji} ${authors.length}`}
-            disabled={!canWrite}
-            onClick={() => react(message, emoji)}
+            aria-label={`${emoji} ${who(authors)}`}
+            onClick={() => (canWrite ? react(message, emoji) : onShow())}
             className={cn(
-              "rounded-full disabled:opacity-100",
+              "rounded-full [--hint-left:0] [--hint-shift:0] pointer-fine:hint",
               isMine &&
                 "border-blue-500/40 bg-blue-500/15 dark:border-blue-400/40 dark:bg-blue-400/15"
             )}

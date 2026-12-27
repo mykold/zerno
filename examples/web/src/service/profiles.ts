@@ -18,6 +18,8 @@ export interface ZernoProfile {
   seen?: number /* ms */
   /** Where its devices signal that they are online */
   online?: string /* Signal address */
+  /** Where its devices are, for the time that others see */
+  zone?: string /* Europe/Kyiv */
 }
 
 export interface ZernoAvatar {
@@ -31,6 +33,8 @@ export interface ZernoPrivacy {
   online: boolean
   typing: boolean
   seen: boolean
+  /** Missing in what was made before there was one, which is off */
+  zone?: boolean
 }
 
 /** Your profile and who may know what about you */
@@ -80,6 +84,16 @@ function isAvatar(avatar: ZernoAvatar | undefined): avatar is ZernoAvatar {
   )
 }
 
+function isZone(zone: unknown): zone is string {
+  if (typeof zone !== "string") return false
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
 // A changed document is a new object
 const profilesRead = new WeakMap<ZernoProfile, ZernoProfile>()
 
@@ -90,12 +104,13 @@ const profilesRead = new WeakMap<ZernoProfile, ZernoProfile>()
 export function readProfile(profile: ZernoProfile): ZernoProfile {
   const known = profilesRead.get(profile)
   if (known) return known
-  const { name, avatar, seen, online } = profile
+  const { name, avatar, seen, online, zone } = profile
   const read: ZernoProfile = {}
   if (typeof name === "string") read.name = cleanName(name) || undefined
   if (isAvatar(avatar)) read.avatar = avatar
   if (typeof seen === "number" && seen <= Date.now()) read.seen = seen
   if (isSignalAddress(online)) read.online = online
+  if (isZone(zone)) read.zone = zone
   profilesRead.set(profile, read)
   return read
 }
@@ -190,11 +205,26 @@ export class ProfileService {
     await profile.change((d) => (d.seen = hour))
   }
 
+  /** Writes the time zone of this device when it is another one, if you show it */
+  async markZone(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    let zone: string | undefined
+    if (workspace.fullDoc().privacy.zone) {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    }
+    const profile = await this.mine(workspace)
+    if (profile.fullDoc().zone === zone) return
+    await profile.change((d) => {
+      if (zone) d.zone = zone
+      else delete d.zone
+    })
+  }
+
   async setPrivacy(args: {
     workspace: DocHandle<ZernoWorkspace>
     privacy: ZernoPrivacy
   }): Promise<void> {
     await args.workspace.change((d) => (d.privacy = { ...args.privacy }))
+    await this.markZone(args.workspace)
     if (args.privacy.seen) return
     const profile = await this.mine(args.workspace)
     if (profile.fullDoc().seen === undefined) return

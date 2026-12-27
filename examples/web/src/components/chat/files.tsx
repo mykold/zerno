@@ -41,7 +41,7 @@ interface PhotoTileProps {
   onOpen: () => void
 }
 
-function PhotoTile({ file, isAlbum, isWide, onOpen }: PhotoTileProps) {
+export function PhotoTile({ file, isAlbum, isWide, onOpen }: PhotoTileProps) {
   const [state, request] = useFile(file)
   const isWaiting = state.status === "waiting"
 

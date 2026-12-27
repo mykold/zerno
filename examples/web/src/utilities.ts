@@ -1,38 +1,55 @@
 import { fromHex } from "zerno-core"
 
 import { startOf, type ZernoWhen } from "@/service"
+import {
+  onSettingsChange,
+  settings,
+  type Clock,
+  type DateOrder,
+  type Settings,
+} from "@/settings"
 
 // MARK: formatTimestamp
 
-const formats = {
-  time: new Intl.DateTimeFormat("en", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }),
-  weekday: new Intl.DateTimeFormat("en", { weekday: "long" }),
-  weekdayDay: new Intl.DateTimeFormat("en", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }),
-  day: new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-  }),
-  dayYear: new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }),
-  dateTime: new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }),
+const LOCALES: Record<DateOrder, string> = { day: "en-GB", month: "en-US" }
+
+function createFormats({ dateOrder, clock }: Settings, timeZone?: string) {
+  const locale = LOCALES[dateOrder]
+  const isHalfDay = clock === 12
+  return {
+    // The same words in both orders: "7:30 PM", not "7:30 pm"
+    time: new Intl.DateTimeFormat("en-US", {
+      hour: isHalfDay ? "numeric" : "2-digit",
+      minute: "2-digit",
+      hourCycle: isHalfDay ? "h12" : "h23",
+      timeZone,
+    }),
+    weekday: new Intl.DateTimeFormat(locale, { weekday: "long" }),
+    weekdayDay: new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone,
+    }),
+    day: new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }),
+    dayYear: new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }),
+  }
+}
+
+let formats = createFormats(settings)
+onSettingsChange(() => (formats = createFormats(settings)))
+
+/** The date as each order writes it, to choose one */
+export function formatDateIn(dateOrder: DateOrder, timestamp: number): string {
+  return createFormats({ ...settings, dateOrder }).dayYear.format(timestamp)
+}
+
+export function formatTimeIn(clock: Clock, timestamp: number): string {
+  return createFormats({ ...settings, clock }).time.format(timestamp)
 }
 
 function dayDiff(timestamp: number): number {
@@ -56,6 +73,9 @@ export function formatDay(timestamp: number): string {
 // A date closer than that is of the only year that it can be
 const CLEAR_YEAR_DAYS = 180
 
+// Further away the date says more
+const NEAR_DAYS = 60
+
 /** The day of an event and its time, if it has one */
 export function formatWhen(when: ZernoWhen, { long = false } = {}): string {
   const start = startOf(when).getTime()
@@ -67,8 +87,20 @@ export function formatWhen(when: ZernoWhen, { long = false } = {}): string {
   }
   if (days === 0) day = "Today"
   if (days === -1) day = "Tomorrow"
-  if ("day" in when) return day
-  return `${day}, ${formats.time.format(start)}`
+  const parts = [day]
+  if ("at" in when) parts.push(formats.time.format(start))
+  if (long && days < -1 && days >= -NEAR_DAYS) parts.push(`in ${-days} days`)
+  return parts.join(", ")
+}
+
+/** The time in another zone, with its day if that is another one too */
+export function formatTimeThere(at: number, zone: string): string | undefined {
+  const there = createFormats(settings, zone)
+  const time = there.time.format(at)
+  const day = there.weekdayDay.format(at)
+  if (day !== formats.weekdayDay.format(at)) return `${day}, ${time}`
+  if (time === formats.time.format(at)) return undefined
+  return time
 }
 
 /** `seen` is the start of an hour, so nothing here is more exact */
@@ -82,12 +114,16 @@ export function formatSeen(seen: number): string {
   return `Last seen on ${day}`
 }
 
+// Just after midnight "yesterday" would be a surprise
+const HOURS_AGO = 6
+
 export function formatAgo(timestamp: number): string {
   const minutes = Math.floor((Date.now() - timestamp) / 60_000)
   if (minutes < 1) return "just now"
   if (minutes < 60) return `${minutes} min ago`
-  if (dayDiff(timestamp) <= 0) return `${Math.floor(minutes / 60)} h ago`
-  return formatDay(timestamp)
+  const hours = Math.floor(minutes / 60)
+  if (hours < HOURS_AGO || dayDiff(timestamp) <= 0) return `${hours} h ago`
+  return formatDaysAgo(timestamp)
 }
 
 /** For a line of text: "today", "5 days ago", after a month the date */
@@ -105,8 +141,43 @@ export function formatDate(timestamp: number): string {
   return formats.dayYear.format(timestamp)
 }
 
+export function formatTime(timestamp: number): string {
+  return formats.time.format(timestamp)
+}
+
+/** An hour of a clock, "19" or "7 PM", from the "19" of "19:30" */
+export function formatHour(hour: string): string {
+  if (settings.clock === 24) return hour
+  return `${Number(hour) % 12 || 12} ${Number(hour) < 12 ? "AM" : "PM"}`
+}
+
+/** What the clock shows at "19:30", on whichever day */
+export function formatClock(time: string): string {
+  return formatTime(new Date(`2027-01-01T${time}`).getTime())
+}
+
+const CLOCK_PATTERN = /^(\d{1,2})[:. ]?(\d{2})?\s*(?:([ap])\.?m\.?)?$/i
+
+/**
+ * "19:30" from what someone typed: "19:30", "1930", "19" or "7:30 pm", whichever
+ * clock they have. Empty when nothing is typed, `undefined` when it is no time
+ */
+export function parseClock(text: string): string | undefined {
+  if (!text.trim()) return ""
+  const match = CLOCK_PATTERN.exec(text.trim())
+  if (!match) return undefined
+  const [, hours, minutes = "00", half] = match
+  let hour = Number(hours)
+  if (half) {
+    if (hour < 1 || hour > 12) return undefined
+    hour = (hour % 12) + (half.toLowerCase() === "p" ? 12 : 0)
+  }
+  if (hour > 23 || Number(minutes) > 59) return undefined
+  return `${String(hour).padStart(2, "0")}:${minutes}`
+}
+
 export function formatDateTime(timestamp: number): string {
-  return formats.dateTime.format(timestamp)
+  return `${formatDate(timestamp)}, ${formatTime(timestamp)}`
 }
 
 export function formatTimestamp(timestamp: number): {

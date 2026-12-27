@@ -57,6 +57,7 @@ function OpenCard({ link, href }: NoteCardProps & { href: string }) {
       <EventCard
         channelUrl={link.channelUrl}
         eventUrl={link.noteUrl}
+        info={info}
         when={info.when}
       />
     )

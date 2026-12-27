@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import {
   useDocSelector,
@@ -20,7 +21,11 @@ import {
 import { useAppContext } from "@/app-context"
 import { isUnread } from "@/components/chat/timeline"
 import { mentionsIn } from "@/lib/mentions"
-import { useDeviceOwners, useProfiles } from "@/hooks/accounts"
+import {
+  useChannelAccounts,
+  useDeviceOwners,
+  useProfiles,
+} from "@/hooks/accounts"
 import {
   useChannelContent,
   useChannelContents,
@@ -30,7 +35,7 @@ import {
 import { useVisible } from "@/hooks/browser"
 import { useOpenPath } from "@/hooks/links"
 import { useRelayOffline } from "@/hooks/relay"
-import { channelPath } from "@/lib/channel-link"
+import { channelPath, sharedNote } from "@/lib/channel-link"
 import { saveFiles } from "@/lib/save-files"
 import {
   compareMessages,
@@ -144,11 +149,17 @@ export function useSend(channel: DocHandle<ZernoChannel>) {
 
 const NOTHING_READ: Record<string /* Account id */, number> = {}
 
+/** What this workspace has read of everyone in the channel */
+export function useReadUntil(channelUrl: AutomergeUrl) {
+  const { workspace } = useAppContext()
+  const lastRead = useDocSelector(workspace, (d) => d.lastRead[channelUrl])
+  return lastRead ?? NOTHING_READ
+}
+
 /** Messages from others newer than what this workspace has read of them */
 export function useUnread(channelUrl: AutomergeUrl) {
-  const { workspace, account } = useAppContext()
-  const lastRead = useDocSelector(workspace, (d) => d.lastRead[channelUrl])
-  const readUntil = lastRead ?? NOTHING_READ
+  const { account } = useAppContext()
+  const readUntil = useReadUntil(channelUrl)
 
   // Decrypts every channel's lists at startup; keep a count per
   // channel in the workspace if the sidebar gets slow
@@ -524,6 +535,40 @@ export function useForwardMessages() {
     },
     [service, author, sendCopies]
   )
+}
+
+// MARK: useOpenEvent
+
+/** Goes to the message with the event, or to the event when there is none */
+export function useOpenEvent() {
+  const { service } = useAppContext()
+  const accounts = useChannelAccounts()
+  const navigate = useNavigate()
+
+  return async (channelUrl: AutomergeUrl, eventUrl: AutomergeUrl) => {
+    const stop = new AbortController()
+    try {
+      const channel = await service.channels.find(channelUrl)
+      for await (const { found } of service.messages.search({
+        channels: [channel],
+        accounts,
+        matches: ({ content }) => sharedNote(content.val)?.noteUrl === eventUrl,
+        signal: stop.signal,
+      })) {
+        const message = found.at(-1)?.message
+        if (!message) continue
+        navigate(channelPath({ channelUrl, messageId: message.id }))
+        return
+      }
+      navigate(channelPath({ channelUrl, notes: eventUrl }))
+    } catch (e) {
+      toast.error("Could not open the event", {
+        description: (e as Error).message,
+      })
+    } finally {
+      stop.abort()
+    }
+  }
 }
 
 // MARK: useSaved

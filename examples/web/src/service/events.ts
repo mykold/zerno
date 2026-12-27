@@ -3,6 +3,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
+import type { ZernoFile } from "./files.js"
 import type { ZernoNote, ZernoNoteInfo } from "./notes.js"
 
 /**
@@ -11,6 +12,7 @@ import type { ZernoNote, ZernoNoteInfo } from "./notes.js"
  */
 export interface ZernoEvent extends ZernoNote {
   answers: Record<string /* Account id */, ZernoAnswer>
+  photo?: ZernoFile
 }
 
 export type ZernoAnswer = "going" | "maybe" | "no"
@@ -26,14 +28,17 @@ export interface EventDetails {
   title: string
   place: string
   when: ZernoWhen
+  photo?: ZernoFile
 }
 
 export function isEvent(note: ZernoNote): note is ZernoEvent {
   return "answers" in note
 }
 
-export function newEvent({ title, place }: EventDetails): ZernoEvent {
-  return { title, text: place, answers: {} }
+export function newEvent({ title, place, photo }: EventDetails): ZernoEvent {
+  const event: ZernoEvent = { title, text: place, answers: {} }
+  if (photo) event.photo = photo
+  return event
 }
 
 // MARK: When
@@ -44,6 +49,13 @@ export function startOf(when: ZernoWhen): Date {
   return new Date(`${when.day}T00:00`)
 }
 
+/** The day of `date` here, as `ZernoWhen` has it */
+export function dayOf(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const month = pad(date.getMonth() + 1)
+  return `${date.getFullYear()}-${month}-${pad(date.getDate())}`
+}
+
 /** Nobody says how long an event takes, so it is over with its day */
 export function isOver(when: ZernoWhen): boolean {
   const end = startOf(when)
@@ -51,17 +63,22 @@ export function isOver(when: ZernoWhen): boolean {
   return end.getTime() <= Date.now()
 }
 
-/** The one that comes next, of those that are not over */
-export function nextEvent(
+export interface ComingEvent {
+  eventUrl: AutomergeUrl
+  when: ZernoWhen
+}
+
+/** Those that are not over, the next one first */
+export function comingEvents(
   notes: Record<AutomergeUrl, ZernoNoteInfo>
-): { eventUrl: AutomergeUrl; when: ZernoWhen } | undefined {
-  let next: { eventUrl: AutomergeUrl; when: ZernoWhen } | undefined
+): ComingEvent[] {
+  const events: ComingEvent[] = []
   for (const [url, { when, removed }] of Object.entries(notes)) {
     if (!when || removed || isOver(when)) continue
-    if (next && startOf(next.when) <= startOf(when)) continue
-    next = { eventUrl: url as AutomergeUrl, when }
+    events.push({ eventUrl: url as AutomergeUrl, when })
   }
-  return next
+  const start = ({ when }: ComingEvent) => startOf(when).getTime()
+  return events.sort((a, b) => start(a) - start(b))
 }
 
 // MARK: EventService
@@ -81,12 +98,16 @@ export class EventService {
     author: string
     details: EventDetails
   }): Promise<void> {
-    const { title, place, when } = args.details
+    const { title, place, when, photo } = args.details
     const event = await this.zerno.documents.find<ZernoEvent>(args.eventUrl)
     await event.change(
       (d) => {
         updateText(d, ["title"], title)
         updateText(d, ["text"], place)
+        // The same one comes from this document, which refuses to take it back
+        if (photo?.id === d.photo?.id) return
+        if (photo) d.photo = photo
+        else delete d.photo
       },
       { message: args.author }
     )

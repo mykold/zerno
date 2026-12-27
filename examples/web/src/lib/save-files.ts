@@ -1,7 +1,9 @@
 import type { DocHandle } from "zerno-react"
 import { toast } from "sonner"
 
+import type { EventDraft } from "@/components/events/event-dialog"
 import type {
+  EventDetails,
   Service,
   ZernoChannel,
   ZernoFile,
@@ -54,4 +56,16 @@ export async function saveFiles(
     toast.dismiss(toastId)
     window.removeEventListener("beforeunload", warnBeforeUnload)
   }
+}
+
+/** Stores the photo of an event, when it is a new one */
+export async function savePhoto(
+  service: Service,
+  channel: DocHandle<ZernoChannel>,
+  author: string /* Account id */,
+  { photo, ...details }: EventDraft
+): Promise<EventDetails> {
+  if (!photo || !("bytes" in photo)) return { ...details, photo }
+  const [saved] = await saveFiles(service, channel, author, [photo])
+  return { ...details, photo: saved }
 }

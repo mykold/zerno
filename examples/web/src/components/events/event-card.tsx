@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ClockIcon, MapPinIcon, PencilIcon } from "lucide-react"
+import { ClockIcon, MapPinIcon } from "lucide-react"
 import type { AutomergeUrl } from "zerno-core"
 import { useDocHandle, useDocument } from "zerno-react"
 
@@ -7,8 +7,11 @@ import { useAppContext } from "@/app-context"
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountName } from "@/components/account-name"
 import { EmojiText } from "@/components/emoji"
-import { EventDialog } from "@/components/events/event-dialog"
-import { MessageLink } from "@/components/message-link"
+import { PhotoTile } from "@/components/chat/files"
+import { PhotoViewer } from "@/components/chat/photo-viewer"
+import { EventDialog, type EventDraft } from "@/components/events/event-dialog"
+import { OtherZones } from "@/components/events/other-zones"
+import { NoteMenu } from "@/components/notes/note-menu"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,21 +19,18 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { useCanWrite } from "@/hooks/channels"
-import { channelLink } from "@/lib/channel-link"
 import { runChange } from "@/lib/run-change"
+import { savePhoto } from "@/lib/save-files"
 import {
   isOver,
+  isPhoto,
   startOf,
-  type EventDetails,
   type ZernoAnswer,
   type ZernoChannel,
   type ZernoEvent,
+  type ZernoNoteInfo,
+  type ZernoPhotoFile,
   type ZernoWhen,
 } from "@/service"
 import { formatWhen } from "@/utilities"
@@ -47,11 +47,17 @@ const month = new Intl.DateTimeFormat("en", { month: "short" })
 export interface EventCardProps {
   channelUrl: AutomergeUrl
   eventUrl: AutomergeUrl
+  info: ZernoNoteInfo
   when: ZernoWhen
 }
 
 /** An event as it is now. Its size stays the same while the event loads */
-export function EventCard({ channelUrl, eventUrl, when }: EventCardProps) {
+export function EventCard({
+  channelUrl,
+  eventUrl,
+  info,
+  when,
+}: EventCardProps) {
   const { service, account } = useAppContext()
   const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: false })
   const event = useDocHandle<ZernoEvent>(eventUrl, { suspense: false })
@@ -67,14 +73,14 @@ export function EventCard({ channelUrl, eventUrl, when }: EventCardProps) {
       service.events.answer({ event: event!, account, answer })
     )
 
-  const save = async (details: EventDetails) => {
+  const save = async (draft: EventDraft) => {
     let isSaved = false
     await runChange("save the event", async () => {
       await service.events.edit({
         channel: channel!,
         eventUrl,
         author: account,
-        details,
+        details: await savePhoto(service, channel!, account, draft),
       })
       isSaved = true
     })
@@ -83,6 +89,7 @@ export function EventCard({ channelUrl, eventUrl, when }: EventCardProps) {
 
   return (
     <div role="group" aria-label="Event" className="w-72 max-w-full py-1">
+      {doc?.photo && isPhoto(doc.photo) && <Cover photo={doc.photo} />}
       <div className="flex items-start gap-2.5">
         <span className="grid size-11 shrink-0 place-content-center rounded-lg bg-foreground/8 text-center">
           <span className="text-xs leading-none text-muted-foreground">
@@ -93,16 +100,14 @@ export function EventCard({ channelUrl, eventUrl, when }: EventCardProps) {
           </span>
         </span>
         <div className="min-w-0 flex-1 text-sm">
-          <MessageLink
-            href={channelLink({ channelUrl, notes: eventUrl })}
-            className="block font-medium wrap-break-word no-underline hover:underline"
-          >
+          <p className="font-medium wrap-break-word">
             <EmojiText text={doc ? doc.title || "Untitled" : "Loading"} />
-          </MessageLink>
+          </p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <ClockIcon className="size-3.5 shrink-0" />
             {formatWhen(when, { long: true })}
           </p>
+          {"at" in when && <OtherZones channelUrl={channelUrl} at={when.at} />}
           {doc?.text && (
             <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground">
               <MapPinIcon className="mt-px size-3.5 shrink-0" />
@@ -112,21 +117,16 @@ export function EventCard({ channelUrl, eventUrl, when }: EventCardProps) {
             </p>
           )}
         </div>
-        {canWrite && channel && doc && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Edit event"
-                className="-mt-0.5 -mr-1 text-muted-foreground"
-                onClick={() => setIsEditing(true)}
-              >
-                <PencilIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="text-xs">Edit event</TooltipContent>
-          </Tooltip>
+        {channel && doc && (
+          <NoteMenu
+            channel={channel}
+            noteUrl={eventUrl}
+            info={info}
+            note={doc}
+            canWrite={canWrite}
+            onEdit={() => setIsEditing(true)}
+            className="-mt-0.5 -mr-1 text-muted-foreground"
+          />
         )}
       </div>
       <div className="mt-2 flex gap-1.5">
@@ -150,12 +150,29 @@ export function EventCard({ channelUrl, eventUrl, when }: EventCardProps) {
       <Answers title={doc?.title ?? ""} answers={answers} />
       {doc && (
         <EventDialog
+          channelUrl={channelUrl}
           open={isEditing}
           setOpen={setIsEditing}
-          event={{ title: doc.title, place: doc.text, when }}
+          event={{ title: doc.title, place: doc.text, when, photo: doc.photo }}
           onSave={save}
         />
       )}
+    </div>
+  )
+}
+
+// MARK: Cover
+
+function Cover({ photo }: { photo: ZernoPhotoFile }) {
+  const [viewing, setViewing] = useState<number | null>(null)
+  return (
+    <div className="mb-2.5 grid overflow-hidden rounded-lg">
+      <PhotoTile file={photo} isAlbum isWide onOpen={() => setViewing(0)} />
+      <PhotoViewer
+        photos={[photo]}
+        index={viewing}
+        onIndexChange={setViewing}
+      />
     </div>
   )
 }

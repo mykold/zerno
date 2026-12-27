@@ -32,6 +32,12 @@ const SWITCHES: {
     about:
       "To the hour, also while you are not shown online. Turning it off hides it, but the past hours stay in the history others have",
   },
+  {
+    key: "zone",
+    title: "Show my time zone",
+    about:
+      "Others see your local time, also in events. It tells roughly where you are, and stays in the history others have",
+  },
 ]
 
 export interface PrivacySwitchesProps {
@@ -48,12 +54,12 @@ export function PrivacySwitches({ privacy, onChange }: PrivacySwitchesProps) {
         <ItemTitle>
           <Label htmlFor={`${id}-${key}`}>{title}</Label>
         </ItemTitle>
-        <ItemDescription>{about}</ItemDescription>
+        <ItemDescription className="line-clamp-none">{about}</ItemDescription>
       </ItemContent>
       <ItemActions>
         <Switch
           id={`${id}-${key}`}
-          checked={privacy[key]}
+          checked={privacy[key] ?? false}
           onCheckedChange={(on) => onChange({ ...privacy, [key]: on })}
         />
       </ItemActions>

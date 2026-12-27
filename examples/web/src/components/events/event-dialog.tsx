@@ -1,6 +1,10 @@
 import { useState, type SubmitEvent } from "react"
 import { SendHorizontalIcon } from "lucide-react"
+import type { AutomergeUrl } from "zerno-core"
 
+import { OtherZones } from "@/components/events/other-zones"
+import { PhotoField, type EventPhoto } from "@/components/events/photo-field"
+import { DayField, TimeField } from "@/components/events/when-fields"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -10,48 +14,55 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { startOf, type EventDetails, type ZernoWhen } from "@/service"
+import { dayOf, startOf, type EventDetails, type ZernoWhen } from "@/service"
+import { formatTime, parseClock } from "@/utilities"
 
-const EMPTY = { title: "", day: "", time: "", place: "" }
+/** What the form gives, a picked photo is not stored yet */
+export type EventDraft = Omit<EventDetails, "photo"> & { photo?: EventPhoto }
 
-/** As the date and time fields of a browser have it */
-function toFields({ title, place, when }: EventDetails): typeof EMPTY {
-  if ("day" in when) return { title, place, day: when.day, time: "" }
+interface Fields {
+  title: string
+  day: string
+  time: string
+  place: string
+  photo?: EventPhoto
+}
+
+const EMPTY: Fields = { title: "", day: "", time: "", place: "" }
+
+function toFields({ title, place, when, photo }: EventDetails): Fields {
+  if ("day" in when) return { title, place, photo, day: when.day, time: "" }
   const start = startOf(when)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  const month = pad(start.getMonth() + 1)
-  return {
-    title,
-    place,
-    day: `${start.getFullYear()}-${month}-${pad(start.getDate())}`,
-    time: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
-  }
+  const time = formatTime(when.at)
+  return { title, place, photo, day: dayOf(start), time }
 }
 
 export interface EventDialogProps {
+  channelUrl: AutomergeUrl
   open: boolean
   setOpen: (open: boolean) => void
   /** What to change, a new event without it */
   event?: EventDetails
   /** Whether it was saved */
-  onSave: (details: EventDetails) => Promise<boolean>
+  onSave: (details: EventDraft) => Promise<boolean>
 }
 
 /** Closing it keeps what was typed for a new event */
 export function EventDialog({
+  channelUrl,
   open,
   setOpen,
   event,
   onSave,
 }: EventDialogProps) {
-  const [draft, setDraft] = useState<typeof EMPTY>()
+  const [draft, setDraft] = useState<Fields>()
   const saved = event ? toFields(event) : EMPTY
 
   const handleOpenChange = (open: boolean) => {
     if (event) setDraft(undefined)
     setOpen(open)
   }
-  const save = async (details: EventDetails) => {
+  const save = async (details: EventDraft) => {
     if (!(await onSave(details))) return
     setDraft(undefined)
     setOpen(false)
@@ -61,10 +72,11 @@ export function EventDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        className="max-h-[90dvh] overflow-y-auto"
+        className="max-h-[calc(var(--visible-height,100dvh)*0.9)] overflow-y-auto"
       >
         <DialogTitle>{event ? "Edit event" : "New event"}</DialogTitle>
         <EventForm
+          channelUrl={channelUrl}
           fields={draft ?? saved}
           setFields={setDraft}
           isNew={!event}
@@ -76,19 +88,30 @@ export function EventDialog({
 }
 
 interface EventFormProps {
-  fields: typeof EMPTY
-  setFields: (fields: typeof EMPTY) => void
+  channelUrl: AutomergeUrl
+  fields: Fields
+  setFields: (fields: Fields) => void
   isNew: boolean
-  onSave: (details: EventDetails) => Promise<void>
+  onSave: (details: EventDraft) => Promise<void>
 }
 
-function EventForm({ fields, setFields, isNew, onSave }: EventFormProps) {
+function EventForm({
+  channelUrl,
+  fields,
+  setFields,
+  isNew,
+  onSave,
+}: EventFormProps) {
   const [isSaving, setIsSaving] = useState(false)
-  const { day, time } = fields
+  const { day, photo } = fields
+  const time = parseClock(fields.time)
   const title = fields.title.trim()
-  const canSave = !!title && !!day && !isSaving
+  const canSave = !!title && !!day && time !== undefined && !isSaving
 
-  const inputProps = (name: keyof typeof EMPTY) => ({
+  let when: ZernoWhen = { day }
+  if (day && time) when = { at: new Date(`${day}T${time}`).getTime() }
+
+  const inputProps = (name: "title" | "place") => ({
     id: `event-${name}`,
     value: fields[name],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -99,45 +122,33 @@ function EventForm({ fields, setFields, isNew, onSave }: EventFormProps) {
   const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault()
     if (!canSave) return
-    let when: ZernoWhen = { day }
-    if (time) when = { at: new Date(`${day}T${time}`).getTime() }
     setIsSaving(true)
-    await onSave({ title, place: fields.place.trim(), when })
+    await onSave({ title, place: fields.place.trim(), when, photo })
     setIsSaving(false)
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <Input
-        {...inputProps("title")}
-        autoFocus
-        maxLength={200}
-        placeholder="What is it?"
-        aria-label="Event title"
-      />
-      <div className="flex gap-3">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <Label htmlFor="event-day">Date</Label>
-          <Input
-            {...inputProps("day")}
-            type="date"
-            max="9999-12-31"
-            className="dark:scheme-dark"
-          />
-        </div>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <Label htmlFor="event-time">Time, optional</Label>
-          <Input
-            {...inputProps("time")}
-            type="time"
-            className="dark:scheme-dark"
-          />
-        </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="event-title">Name</Label>
+        <Input {...inputProps("title")} autoFocus maxLength={200} />
       </div>
+      <div className="flex gap-3">
+        <DayField day={day} onChange={(day) => setFields({ ...fields, day })} />
+        <TimeField
+          text={fields.time}
+          onChange={(time) => setFields({ ...fields, time })}
+        />
+      </div>
+      {"at" in when && <OtherZones channelUrl={channelUrl} at={when.at} />}
       <div className="space-y-1.5">
         <Label htmlFor="event-place">Place, optional</Label>
         <Input {...inputProps("place")} maxLength={300} />
       </div>
+      <PhotoField
+        photo={photo}
+        onChange={(photo) => setFields({ ...fields, photo })}
+      />
       <div className="flex justify-end">
         {!isNew ? (
           <Button type="submit" disabled={!canSave}>

@@ -85,6 +85,7 @@ export function NoteView({
           <EventCard
             channelUrl={channel.url}
             eventUrl={noteUrl}
+            info={info}
             when={info.when}
           />
         </div>
@@ -147,7 +148,7 @@ export function NoteView({
         <div className="flex min-w-0 flex-1 justify-end px-1">
           <People people={people} />
         </div>
-        {info && !info.removed && doc && (
+        {info && !info.removed && doc && what !== "event" && (
           <>
             {what === "note" && (
               <Toggle

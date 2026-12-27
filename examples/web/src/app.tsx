@@ -38,6 +38,7 @@ import {
 import { MessageEditingProvider } from "@/hooks/message-editing"
 import { MessageSelectionProvider } from "@/hooks/message-selection"
 import type { ChannelContent, ZernoChannel } from "@/service"
+import { onSettingsChange, settings } from "@/settings"
 import {
   Empty,
   EmptyDescription,
@@ -50,7 +51,7 @@ import { Button } from "@/components/ui/button"
 import { CLOSE_CHANNEL } from "@/components/close-channel"
 import { useAppContext } from "@/app-context"
 import { PlusIcon, ShieldOffIcon, ShieldQuestionIcon } from "lucide-react"
-import { Suspense } from "react"
+import { Fragment, Suspense, useSyncExternalStore } from "react"
 import { Outlet } from "react-router"
 import { cn } from "cn"
 
@@ -163,7 +164,7 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
           isSaved={isSaved}
         />
         <AddChannelBar channelUrl={channelUrl} />
-        <NextEvent notes={content.notes} />
+        <NextEvent channelUrl={channelUrl} notes={content.notes} />
         {/* Keyed so the refs never carry one channel's state into another */}
         <MessageEditingProvider key={channelUrl} channelUrl={channelUrl}>
           <MessageSelectionProvider>
@@ -242,10 +243,17 @@ export function Channel({ channelUrl }: { channelUrl: AutomergeUrl }) {
 export function App() {
   const selectedChannelUrl = useSelectedChannelUrl()
   useFollowLink(selectedChannelUrl)
+  const dateFormat = useSyncExternalStore(
+    onSettingsChange,
+    () => `${settings.dateOrder} ${settings.clock}`
+  )
 
   return (
     <Layout sidebar={<AppSidebar />}>
-      <Outlet />
+      {/* Every date on the page is written again when their format changes */}
+      <Fragment key={dateFormat}>
+        <Outlet />
+      </Fragment>
       <QuickSearch />
       <ShortcutsDialog />
     </Layout>

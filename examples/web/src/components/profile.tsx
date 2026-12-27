@@ -24,6 +24,7 @@ import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountStatus } from "@/components/account-status"
 import { List, ListButton } from "@/components/channel/channel-pane/layout"
+import { useMinute } from "@/hooks/browser"
 import { useAppContext } from "@/app-context"
 import {
   useChannelAccounts,
@@ -34,7 +35,7 @@ import {
 import { useCopied } from "@/hooks/browser"
 import { useChannelsByActivity, type ActiveChannel } from "@/hooks/messages"
 import { channelPath } from "@/lib/channel-link"
-import { formatDay, shortId } from "@/utilities"
+import { formatDay, formatTimeThere, shortId } from "@/utilities"
 import { cn } from "cn"
 
 /** Someone else; your own is in the settings */
@@ -71,6 +72,7 @@ export function Profile({ id }: { id: string }) {
             </p>
           )}
           <AccountStatus id={id} />
+          <LocalTime id={id} />
         </div>
         <DialogDescription className="sr-only">
           What you know about this person
@@ -115,6 +117,21 @@ export function Profile({ id }: { id: string }) {
         </div>
       </div>
     </div>
+  )
+}
+
+// MARK: LocalTime
+
+/** Nothing when it is the same as here */
+function LocalTime({ id }: { id: string }) {
+  const zone = useProfile(id)?.zone
+  const now = useMinute() * 60_000
+  const time = zone && formatTimeThere(now, zone)
+  if (!time) return null
+  return (
+    <p className="text-xs text-muted-foreground tabular-nums">
+      {time} for them now
+    </p>
   )
 }
 

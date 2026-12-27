@@ -26,6 +26,7 @@ import {
   useRecentChannels,
   useUnread,
   type RecentChannel,
+  useOpenEvent,
 } from "@/hooks/messages"
 import { closeSearch, openSettings, useSearchDialog } from "@/hooks/navigation"
 import { useRecentNotes, type RecentNote } from "@/hooks/notes"
@@ -108,6 +109,7 @@ function useMatches(query: string) {
 function SearchEverywhere({ onPerson }: { onPerson: (id: string) => void }) {
   const { account, workspace, service } = useAppContext()
   const navigate = useNavigate()
+  const openEvent = useOpenEvent()
   const savedUrl = useSavedUrl()
   const [text, setText] = useState("")
   const link = parseChannelLink(text.trim())
@@ -157,6 +159,15 @@ function SearchEverywhere({ onPerson }: { onPerson: (id: string) => void }) {
       const description = (e as Error).message
       toast.error("Could not create channel", { description })
     }
+  }
+
+  const pickNote = ({ channelUrl, noteUrl, info }: RecentNote) => {
+    if (info.kind !== "event") {
+      go(channelPath({ channelUrl, notes: noteUrl }))
+      return
+    }
+    closeSearch()
+    openEvent(channelUrl, noteUrl)
   }
 
   const pickPerson = (id: string) => {
@@ -219,14 +230,7 @@ function SearchEverywhere({ onPerson }: { onPerson: (id: string) => void }) {
               <CommandItem
                 key={recent.noteUrl}
                 value={recent.noteUrl}
-                onSelect={() =>
-                  go(
-                    channelPath({
-                      channelUrl: recent.channelUrl,
-                      notes: recent.noteUrl,
-                    })
-                  )
-                }
+                onSelect={() => pickNote(recent)}
               >
                 <NoteResult {...recent} query={query} />
               </CommandItem>

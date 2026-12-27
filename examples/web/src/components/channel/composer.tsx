@@ -12,7 +12,7 @@ import { ReplyPreview } from "@/components/channel/reply-preview"
 import { setText } from "@/components/channel/suggestion-picker"
 import { TypingLine } from "@/components/channel/typing-line"
 import { UnsentFiles } from "@/components/channel/unsent-files"
-import { EventDialog } from "@/components/events/event-dialog"
+import { EventDialog, type EventDraft } from "@/components/events/event-dialog"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
 import { EmojiText } from "@/components/emoji"
 import { Button } from "@/components/ui/button"
@@ -33,12 +33,11 @@ import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
 import { useTyping } from "@/hooks/presence"
 import { channelLink } from "@/lib/channel-link"
-import { saveFiles } from "@/lib/save-files"
+import { saveFiles, savePhoto } from "@/lib/save-files"
 import {
   DRAFT_PAUSE_MS,
   newBoard,
   newEvent,
-  type EventDetails,
   type ZernoBoard,
   type ZernoChannel,
   type ZernoPoll,
@@ -170,8 +169,9 @@ export function Composer({ channel }: ComposerProps) {
     return true
   }
 
-  const sendEvent = async (details: EventDetails) => {
+  const sendEvent = async (draft: EventDraft) => {
     try {
+      const details = await savePhoto(service, channel, account, draft)
       const eventUrl = await service.notes.create({
         channel,
         author: account,
@@ -327,6 +327,7 @@ export function Composer({ channel }: ComposerProps) {
         onSend={sendPoll}
       />
       <EventDialog
+        channelUrl={channel.url}
         open={isNewEventOpen}
         setOpen={setIsNewEventOpen}
         onSave={sendEvent}

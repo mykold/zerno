@@ -38,6 +38,7 @@ export function OnlineProvider({ children }: { children: React.ReactNode }) {
   const owners = useDeviceOwners()
   const profiles = useProfiles()
   useMarkSeen()
+  useMarkZone()
 
   const others = useMemo(() => {
     const others: string[] = []
@@ -92,6 +93,23 @@ function useMarkSeen() {
       document.removeEventListener("visibilitychange", mark)
     }
   }, [service, workspace, isSeen])
+}
+
+/** Keeps your time zone, if you show it. The last device that you took has it */
+function useMarkZone() {
+  const { workspace, service } = useAppContext()
+  const isShown = useDocSelector(workspace, (d) => d.privacy.zone)
+
+  useEffect(() => {
+    if (!isShown) return
+    const mark = () => {
+      if (document.hidden) return
+      service.profiles.markZone(workspace).catch(console.error)
+    }
+    mark()
+    document.addEventListener("visibilitychange", mark)
+    return () => document.removeEventListener("visibilitychange", mark)
+  }, [service, workspace, isShown])
 }
 
 /* eslint-disable react-refresh/only-export-components */

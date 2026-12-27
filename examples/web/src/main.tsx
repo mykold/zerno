@@ -31,6 +31,7 @@ import { Toaster } from "@/components/ui/sonner.tsx"
 import { deletePendingStorage } from "@/delete-data.ts"
 import { openInOtherTab } from "@/lib/other-tab.ts"
 import { registerServiceWorker } from "@/lib/service-worker.ts"
+import { followVisibleArea } from "@/lib/visible-area.ts"
 import { openStorage } from "@/open-storage.ts"
 import { Service, type AccountProblem } from "@/service"
 import { onSettingsChange, settings, settingsError } from "@/settings.ts"
@@ -159,6 +160,7 @@ async function main() {
 
 applyScale()
 onSettingsChange(applyScale)
+followVisibleArea()
 if (import.meta.env.ENVIRONMENT === "production") {
   registerServiceWorker().catch(console.error)
 }

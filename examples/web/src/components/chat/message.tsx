@@ -1,24 +1,36 @@
 import { memo, useState, type MouseEvent } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { CheckIcon } from "lucide-react"
+import { CheckIcon, SmileIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { AccountAvatarLink, AccountLink } from "@/components/account-name"
 import { Timestamp } from "@/components/timestamp"
 import { Badge } from "@/components/ui/badge"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
+import { useIsTouch, useTouchGestures } from "@/hooks/browser"
 import { useMessageSelection } from "@/hooks/message-selection"
 import type { Votes } from "@/hooks/polls"
 import type { Reaction } from "@/hooks/reactions"
 import type { ZernoMessage } from "@/service"
 import { accountColor } from "@/utilities"
+import { MessageActionMenuItems, useMessageActions } from "./actions"
+import { useChat } from "./chat-provider"
 import { MessageBubble } from "./message-bubble"
 import { MessageEditor } from "./message-editor"
-import { Reactions } from "./reactions"
+import { MessageSheet } from "./message-sheet"
+import { QuickReactionItems, Reactions } from "./reactions"
+import { ReactionsDialog } from "./reactions-dialog"
 import { ReplyQuote } from "./reply-quote"
 import type { ChatTimelineEntry } from "./timeline"
 
 const FRESH_MS = 1000
+const LIKE = "👍"
 
 const bottomSpacingClass = {
   compact: "pb-0.5",
@@ -148,7 +160,6 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
       data-message-id={message.id}
       className={cn(
         "group/row relative transition-colors",
-        bottomSpacingClass[bottomSpacing],
         isFresh && "animate-in duration-200 fade-in slide-in-from-bottom-2",
         isMention &&
           "-mx-3 bg-blue-500/10 px-3 shadow-[inset_2px_0_0] shadow-blue-500 md:-mx-6 md:px-6",
@@ -160,8 +171,95 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
       {dateLabel && <DayDivider date={dateLabel} />}
       {isFirstUnread && <UnreadDivider />}
       {isFirstNotSent && <NotSentDivider />}
+      <MessageBody
+        message={message}
+        listUrl={listUrl}
+        replyTo={replyTo}
+        reactions={reactions}
+        votes={votes}
+        isOwn={isOwn}
+        isAuthorLead={isAuthorLead}
+        isRunTail={isRunTail}
+        bottomSpacing={bottomSpacing}
+        isEditing={isEditing}
+      />
+      <SelectionCheckbox id={message.id} bottomSpacing={bottomSpacing} />
+    </div>
+  )
+})
+
+// MARK: MessageBody
+
+type MessageBodyProps = Pick<
+  ChatMessageEntryProps,
+  | "message"
+  | "listUrl"
+  | "replyTo"
+  | "reactions"
+  | "votes"
+  | "isOwn"
+  | "isAuthorLead"
+  | "isRunTail"
+  | "bottomSpacing"
+  | "isEditing"
+>
+
+// A dialog that is opened from the message has a menu of its own
+const keepMenuOfDialogs = (e: MouseEvent) => {
+  if (!e.currentTarget.contains(e.target as Element)) e.stopPropagation()
+}
+
+/** The message with everything that you can do with it, over the whole width */
+function MessageBody({
+  message,
+  listUrl,
+  replyTo,
+  reactions = [],
+  votes,
+  isOwn,
+  isAuthorLead,
+  isRunTail,
+  bottomSpacing,
+  isEditing,
+}: MessageBodyProps) {
+  const { canWrite, react, reply } = useChat()
+  const isTouch = useIsTouch()
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [isShowingReactions, setIsShowingReactions] = useState(false)
+  const showReactions = () => setIsShowingReactions(true)
+
+  const actions = useMessageActions(message, listUrl)
+  if (reactions.length > 0) {
+    const label = "Reactions"
+    const action = { label, icon: SmileIcon, onSelect: showReactions }
+    actions.unshift({ ...action, isInMenuOnly: true })
+  }
+
+  const { swipe, handlers } = useTouchGestures({
+    onLongPress: (target) => {
+      if (target.closest("[data-reaction]")) showReactions()
+      else setIsSheetOpen(true)
+    },
+    onDoubleTap: canWrite ? () => react(message, LIKE) : undefined,
+    onSwipeLeft: canWrite ? () => reply(message) : undefined,
+  })
+
+  // A mouse next to a touch screen gets the sheet as well
+  const openSheet = (e: MouseEvent) => {
+    handlers.onContextMenu(e)
+    if (!isTouch || e.defaultPrevented) return
+    e.preventDefault()
+    setIsSheetOpen(true)
+  }
+
+  const areaClass = cn(
+    "-mx-3 px-3 md:-mx-6 md:px-6",
+    bottomSpacingClass[bottomSpacing]
+  )
+  const content = (
+    <>
       {replyTo !== undefined && <ReplyQuote message={replyTo} />}
-      <Message>
+      <Message onContextMenu={keepMenuOfDialogs}>
         {isAuthorLead && <AccountAvatarLink id={message.author} />}
         <MessageContent className={cn("gap-1", !isAuthorLead && "ps-10")}>
           {isAuthorLead && (
@@ -180,16 +278,62 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
           ) : (
             <MessageBubble
               message={message}
-              listUrl={listUrl}
               votes={votes}
+              actions={actions}
+              swipe={swipe}
               isAuthorLead={isAuthorLead}
               isRunTail={isRunTail}
             />
           )}
-          {reactions && <Reactions message={message} reactions={reactions} />}
+          <Reactions
+            message={message}
+            reactions={reactions}
+            onShow={showReactions}
+          />
         </MessageContent>
       </Message>
-      <SelectionCheckbox id={message.id} bottomSpacing={bottomSpacing} />
-    </div>
+    </>
   )
-})
+  // The text field has the menu of the browser
+  if (isEditing) return <div className={areaClass}>{content}</div>
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        asChild
+        {...handlers}
+        onContextMenu={openSheet}
+        // A finger has the sheet
+        disabled={isTouch}
+        className={cn(
+          areaClass,
+          "touch-pan-y touch-pinch-zoom select-text data-[state=open]:bg-foreground/5 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
+        )}
+      >
+        <div>{content}</div>
+      </ContextMenuTrigger>
+      <ContextMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+        {canWrite && (
+          <>
+            <QuickReactionItems message={message} />
+            <ContextMenuSeparator />
+          </>
+        )}
+        <MessageActionMenuItems actions={actions} />
+      </ContextMenuContent>
+      <MessageSheet
+        message={message}
+        actions={actions}
+        open={isSheetOpen}
+        setOpen={setIsSheetOpen}
+      />
+      {reactions.length > 0 && (
+        <ReactionsDialog
+          reactions={reactions}
+          open={isShowingReactions}
+          setOpen={setIsShowingReactions}
+        />
+      )}
+    </ContextMenu>
+  )
+}

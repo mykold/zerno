@@ -75,7 +75,7 @@ export function NewPollDialog({ open, setOpen, onSend }: NewPollDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-[calc(var(--visible-height,100dvh)*0.9)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New poll</DialogTitle>
           <DialogDescription>

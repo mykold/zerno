@@ -111,10 +111,7 @@ export function MessageActionButtons({
 
   const buttons = actions.filter((action) => !action.isInMenuOnly)
   return (
-    <div
-      className={messageActionsClass}
-      onContextMenu={(e) => e.stopPropagation()}
-    >
+    <div className={messageActionsClass}>
       {children}
       {buttons.map((action) => (
         <Fragment key={action.label}>

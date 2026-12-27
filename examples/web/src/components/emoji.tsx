@@ -14,8 +14,10 @@ export function Emoji({ emoji, className }: EmojiProps) {
   return (
     <span
       className={cn(
-        "mx-[0.04em] inline-block size-[1em] align-[-0.12em] font-emoji text-[1.25em] leading-none font-normal text-[#010101] not-italic",
-        className
+        "mx-[0.04em] inline-block size-[1em] align-[-0.12em] font-emoji text-[1.25em] font-normal text-[#010101] not-italic",
+        className,
+        // Last: a size of text in `className` takes the one before it away
+        "leading-none"
       )}
     >
       {emoji}
