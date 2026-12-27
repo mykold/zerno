@@ -1,8 +1,12 @@
 import type { ZernoPhoto, ZernoUnsentFile } from "@/service"
-import type { Prepared } from "./prepare-file"
+import type { Prepared, PrepareRequest } from "./prepare-file"
 
 const MAX_SIDE = 2048
 const PREVIEW_SIDE = 24
+const STICKER_SIDE = 512
+// Safari cannot write WebP, and a photo as a PNG is ten times larger
+const SMALL_STICKER_SIDE = 320
+const MAX_STICKER_SIZE = 150 * 1024
 
 async function draw(bitmap: ImageBitmap, maxSide: number, quality: number) {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
@@ -75,8 +79,31 @@ async function prepareFile(file: File): Promise<ZernoUnsentFile> {
   }
 }
 
-self.onmessage = async ({ data: file }: MessageEvent<File>) => {
-  const answer: Prepared = await prepareFile(file).then(
+/** Only the first frame of an animation, and the edges stay transparent */
+async function prepareSticker(file: File): Promise<ZernoUnsentFile> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    let drawn = await draw(bitmap, STICKER_SIDE, 0.85)
+    if (drawn.blob.size > MAX_STICKER_SIZE) {
+      drawn = await draw(bitmap, SMALL_STICKER_SIDE, 0.85)
+    }
+    const { blob, width, height } = drawn
+    return {
+      id: crypto.randomUUID(),
+      name: "Sticker." + blob.type.slice(6),
+      type: blob.type,
+      bytes: await bytesOf(blob),
+      // It would be in every message, and show through what is transparent
+      photo: { width, height, preview: new Uint8Array() },
+    }
+  } finally {
+    bitmap.close()
+  }
+}
+
+self.onmessage = async ({ data }: MessageEvent<PrepareRequest>) => {
+  const prepare = data.isSticker ? prepareSticker : prepareFile
+  const answer: Prepared = await prepare(data.file).then(
     (file) => ({ file }),
     (error: Error) => ({ error })
   )
