@@ -1,12 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef } from "react"
 import type { AutomergeUrl } from "zerno-core"
-import {
-  SignalPeers,
-  isSignalAddress,
-  useDocSelector,
-  useZerno,
-  type DocHandle,
-} from "zerno-react"
+import { useDocSelector, usePresence, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import type { LiveState } from "@/hooks/live-text"
@@ -15,9 +9,6 @@ import type { LiveEdit, LivePlace } from "@/lib/live-text"
 import type { ZernoChannel } from "@/service"
 
 const REPEAT_MS = 5000
-const GONE_MS = 12_000
-// Typing feels immediate and a fast typist does not flood the relay
-const SHARE_MS = 50
 
 /** Someone who has the note open, with what they are typing in it */
 interface Here extends LiveState {
@@ -43,24 +34,17 @@ function isEdit(value: unknown): value is LiveEdit {
   return isPlace(from) && isPlace(to) && typeof text === "string"
 }
 
-/** `undefined` when they left, or sent something else */
-function read(bytes: Uint8Array): Here | undefined {
-  try {
-    const { noteUrl, edits, selection } = JSON.parse(
-      new TextDecoder().decode(bytes)
-    )
-    if (typeof noteUrl !== "string" || !Array.isArray(edits)) return undefined
-    const here: Here = {
-      noteUrl: noteUrl as AutomergeUrl,
-      edits: edits.filter(isEdit),
-    }
-    if (selection && isPlace(selection.start) && isPlace(selection.end)) {
-      here.selection = selection
-    }
-    return here
-  } catch {
-    return undefined
+function readHere(value: unknown): Here | undefined {
+  const { noteUrl, edits, selection } = (value ?? {}) as Partial<Here>
+  if (typeof noteUrl !== "string" || !Array.isArray(edits)) return undefined
+  const here: Here = {
+    noteUrl,
+    edits: edits.filter(isEdit),
   }
+  if (selection && isPlace(selection.start) && isPlace(selection.end)) {
+    here.selection = selection
+  }
+  return here
 }
 
 // MARK: useNotePresence
@@ -73,77 +57,35 @@ export function useNotePresence(
   channel: DocHandle<ZernoChannel>,
   noteUrl: AutomergeUrl | undefined
 ): [NotePresence[], (state: LiveState) => void] {
-  const zerno = useZerno()
   const { workspace, account } = useAppContext()
   const owners = useDeviceOwners()
   const isShown = useDocSelector(workspace, (d) => d.privacy.online)
-  const address = useDocSelector(channel, (d) => d.live?.address)
-  const key = useDocSelector(channel, (d) => d.live?.key)
-  const [heard, setHeard] = useState(new Map<string /* Device */, Here>())
+  const live = useDocSelector(channel, (d) => d.live)
+  const [heard, tell] = usePresence({
+    address: live?.key && live.address,
+    key: live?.key,
+    repeatMs: REPEAT_MS,
+    read: readHere,
+  })
   const mine = useRef<Here>(undefined)
-  const tell = useRef<() => void>(undefined)
 
   useEffect(() => {
-    mine.current = noteUrl && { noteUrl, edits: [] }
-    tell.current?.()
-  }, [noteUrl])
+    mine.current = isShown && noteUrl ? { noteUrl, edits: [] } : undefined
+    tell(mine.current)
+  }, [tell, noteUrl, isShown])
 
-  useEffect(() => {
-    if (!isSignalAddress(address) || !key) return
-    const people = new SignalPeers<Here>(GONE_MS, setHeard)
-    const signals = zerno.signals.open(
-      address,
-      ({ sender, bytes }) => {
-        const here = read(bytes)
-        if (!here) {
-          people.leave(sender)
-          return
-        }
-        const isNew = people.hear(sender, here)
-        // They came after us and have not heard us yet
-        if (isNew && mine.current) send(mine.current)
-      },
-      key
-    )
-    const send = async (here: Here | undefined) => {
-      if (!isShown) return
-      const json = new TextEncoder().encode(JSON.stringify(here ?? {}))
-      await signals.send(json).catch(console.warn)
-    }
-    tell.current = () => send(mine.current)
-    if (mine.current) send(mine.current)
-    const repeat = setInterval(() => {
-      if (mine.current) send(mine.current)
-    }, REPEAT_MS)
-
-    return () => {
-      clearInterval(repeat)
-      people.clear()
-      tell.current = undefined
-      send(undefined)
-        .then(() => signals.close())
-        .catch(console.warn)
-    }
-  }, [zerno, address, key, isShown])
-
-  const sharing = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const share = useCallback((state: LiveState) => {
-    if (!mine.current) return
-    const before = mine.current
-    const next = { noteUrl: before.noteUrl, ...state }
-    if (JSON.stringify(next) === JSON.stringify(before)) return
-    mine.current = next
-    // What was written has to be told before the document comes with it, or
-    // they see it twice for a moment
-    const isWritten = next.edits[0]?.until !== before.edits[0]?.until
-    if (sharing.current && !isWritten) return
-    clearTimeout(sharing.current)
-    tell.current?.()
-    sharing.current = setTimeout(() => {
-      sharing.current = undefined
-      if (mine.current !== next) tell.current?.()
-    }, SHARE_MS)
-  }, [])
+  const share = useCallback(
+    (state: LiveState) => {
+      const before = mine.current
+      if (!before) return
+      const next = { noteUrl: before.noteUrl, ...state }
+      mine.current = next
+      // What was written has to be told before the document comes with it, or
+      // they see it twice for a moment
+      tell(next, next.edits[0]?.until !== before.edits[0]?.until)
+    },
+    [tell]
+  )
 
   const people = useMemo(() => {
     const people: NotePresence[] = []

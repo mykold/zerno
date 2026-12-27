@@ -437,6 +437,13 @@ open(
 Calls `onSignal` for everyone else's signals until the channel is closed.
 With a `key` only those who have it can read them.
 
+```ts
+presence<State>(options: PresenceOptions<State>): Presence<State>
+```
+
+Who is here and what they are doing: online, typing, a caret. It repeats
+what you share, answers whoever comes and forgets who fell silent.
+
 ### `VersionedDocuments`
 
 Documents of one type whose format changes over time.
@@ -478,34 +485,31 @@ Brings the document to the current version and returns the one in use now.
 Safe to stop anywhere and to run on several devices at once: they end up
 at the same document.
 
-### `SignalPeers`
+### `Presence`
 
-Who signalled lately and what they said. A peer that stays silent for
-`goneMs` is forgotten, so it has to repeat its signal more often than that.
-
-```ts
-get size(): number
-```
-
-How many peers are here
+Who is here and what they are doing, never stored. A device that shares
+nothing hears the others and sends nothing.
 
 ```ts
-hear(peer: string, state: State): boolean
+join(address: string | undefined, others: string[] = []): void
 ```
 
-Notes what the peer said, returns true if it was not here before
+Shares at `address` and hears whoever is there or at one of `others`. What
+is not an address is left out, so they can come from someone else.
 
 ```ts
-leave(peer: string): void
+share(state: State | undefined, isUrgent = false): void
 ```
 
-Forgets the peer at once
+Tells the others what this device does and repeats it, `undefined` once it
+is gone. Of many changes in a row only the newest is sent, unless one
+`isUrgent`.
 
 ```ts
-clear(): void
+close(): void
 ```
 
-Forgets everyone, for when the channel closes
+Tells the others that this device is gone and stops hearing them
 
 ### Functions
 
@@ -636,6 +640,19 @@ interface Invite {
 ```
 
 ```ts
+interface PresenceOptions<State> {
+  /** Encrypts what is shared, for those who have it too */
+  key?: string;
+  /** How often it is said again. Whoever is silent three times as long is gone */
+  repeatMs: number;
+  /** Checks what another device sent, `undefined` if it is not a state */
+  read: (value: unknown) => State | undefined;
+  /** Gets everyone who is here now, by the id of their device */
+  onChange: (states: Map<string, State>) => void;
+}
+```
+
+```ts
 interface Signal {
   sender: string /* Device id, verified by the relay connection */;
   bytes: Uint8Array;
@@ -646,6 +663,7 @@ interface Signal {
 interface SignalChannel {
   /** Best effort: lost while offline or when nobody listens */
   send(bytes: Uint8Array): Promise<void>;
+  /** Once what was sent before is out */
   close(): Promise<void>;
 }
 ```

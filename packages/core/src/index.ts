@@ -15,8 +15,9 @@ export {
   InviteService,
   InviteUsedError,
 } from "./invites.js";
-export { SignalService, isSignalAddress } from "./signals.js";
-export { SignalPeers } from "./signal-peers.js";
+export { SignalService } from "./signals.js";
+export { isSignalAddress } from "./ids.js";
+export { Presence } from "./presence.js";
 export { IdentityService } from "./identity.js";
 export { toHex, fromHex, toBase64, fromBase64 } from "./bytes.js";
 
@@ -30,6 +31,7 @@ export type { SharedWith } from "./document.js";
 export type { GroupDocument, GroupMember } from "./groups.js";
 export type { Member } from "./power.js";
 export type { Invite } from "./invites.js";
+export type { PresenceOptions } from "./presence.js";
 export type { Signal, SignalChannel } from "./signals.js";
 
 /** A document handle of a Repo on the keyhive backend */

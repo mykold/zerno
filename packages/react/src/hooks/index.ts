@@ -16,5 +16,8 @@ export { useDocSelector } from "./use-doc-selector.js";
 export { useDocText } from "./use-doc-text.js";
 export type { UseDocTextOptions } from "./use-doc-text.js";
 export { useGroupMembers } from "./use-group-members.js";
+export { useKeyhive } from "./use-keyhive.js";
 export { useKeyhiveVersion } from "./use-keyhive-version.js";
 export { usePower } from "./use-power.js";
+export { usePresence } from "./use-presence.js";
+export type { UsePresenceOptions } from "./use-presence.js";

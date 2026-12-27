@@ -5,13 +5,13 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from "react"
 import type { AutomergeUrl } from "zerno-core"
 import {
   useDocHandles,
   useDocSelector,
   useDocuments,
+  useKeyhive,
   useKeyhiveVersion,
   useZerno,
 } from "zerno-react"
@@ -27,12 +27,13 @@ import {
 } from "@/service"
 import { shortId } from "@/utilities"
 
+const NO_ACCOUNTS: string[] = []
+const NO_OWNERS = new Map<string /* Device */, string /* Account id */>()
+
 const ProfilesContext = createContext<
   Map<string /* Account id */, ZernoProfile>
 >(new Map())
-const DeviceOwnersContext = createContext<
-  Map<string /* Device */, string /* Account id */>
->(new Map())
+const DeviceOwnersContext = createContext(NO_OWNERS)
 
 /** The profiles of everyone in your channels */
 export function ProfilesProvider({ children }: { children: React.ReactNode }) {
@@ -75,35 +76,19 @@ export function ProfilesProvider({ children }: { children: React.ReactNode }) {
 
 function useOwners() {
   const zerno = useZerno()
-  const version = useKeyhiveVersion()
   const { account } = useAppContext()
   const addressBook = useChannelAccounts()
-  const [owners, setOwners] = useState(new Map<string, string>())
 
-  useEffect(() => {
-    let isMounted = true
-    const collect = async () => {
-      const owners = new Map<string, string>()
-      for (const id of new Set([account, ...addressBook])) {
-        for (const device of await zerno.accounts.devices(id)) {
-          owners.set(device, id)
-        }
-        if (!isMounted) return
+  const collect = useCallback(async () => {
+    const owners = new Map<string, string>()
+    for (const id of new Set([account, ...addressBook])) {
+      for (const device of await zerno.accounts.devices(id)) {
+        owners.set(device, id)
       }
-      setOwners((current) => {
-        const isSame =
-          current.size === owners.size &&
-          [...owners].every(([device, id]) => current.get(device) === id)
-        return isSame ? current : owners
-      })
     }
-    collect().catch(console.error)
-    return () => {
-      isMounted = false
-    }
-  }, [zerno, version, account, addressBook])
-
-  return owners
+    return owners
+  }, [zerno, account, addressBook])
+  return useKeyhive(collect, NO_OWNERS)
 }
 
 /* eslint-disable react-refresh/only-export-components */
@@ -146,39 +131,28 @@ export function useContact(id: string): ZernoContact | undefined {
 /** Account ids of everyone in your channels */
 export function useChannelAccounts(): string[] {
   const zerno = useZerno()
-  const version = useKeyhiveVersion()
   const { workspace } = useAppContext()
   const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
   const [channels] = useDocuments<ZernoChannel>(channelUrls, {
     suspense: false,
   })
-  // Both are strings, so nothing starts again while the people are the same
-  const [ids, setIds] = useState("")
+  // A string, so nothing starts again while the groups are the same
   const groups = useMemo(() => {
     const groups = new Set<string>()
     for (const channel of channels.values()) groups.add(channel.group)
     return [...groups].join(" ")
   }, [channels])
 
-  useEffect(() => {
-    let isMounted = true
-    const collect = async () => {
-      const ids = new Set<string>()
-      for (const group of groups.split(" ").filter(Boolean)) {
-        for (const member of await zerno.groups.members(group)) {
-          ids.add(member.id)
-        }
-        if (!isMounted) return
+  const collect = useCallback(async () => {
+    const ids = new Set<string>()
+    for (const group of groups.split(" ").filter(Boolean)) {
+      for (const member of await zerno.groups.members(group)) {
+        ids.add(member.id)
       }
-      setIds([...ids].join(" "))
     }
-    collect().catch(console.error)
-    return () => {
-      isMounted = false
-    }
-  }, [zerno, groups, version])
-
-  return useMemo(() => ids.split(" ").filter(Boolean), [ids])
+    return [...ids]
+  }, [zerno, groups])
+  return useKeyhive(collect, NO_ACCOUNTS)
 }
 
 // MARK: useShareProfile

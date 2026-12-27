@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -7,7 +7,7 @@ import {
   useDocSelector,
   useDocument,
   useDocuments,
-  useKeyhiveVersion,
+  useKeyhive,
   usePower,
 } from "zerno-react"
 
@@ -113,45 +113,24 @@ export function useChannelShortcuts() {
 
 type Indexes = Map<AutomergeUrl /* ZernoChannel */, IndexInfo[]>
 
-function isSame(a: Indexes, b: Indexes): boolean {
-  if (a.size !== b.size) return false
-  for (const [channelUrl, indexes] of a) {
-    const others = b.get(channelUrl)
-    if (others?.length !== indexes.length) return false
-    for (const [i, { url, accounts }] of indexes.entries()) {
-      if (others[i].url !== url) return false
-      if (others[i].accounts.size !== accounts.size) return false
-    }
-  }
-  return true
-}
+const NO_INDEXES: Indexes = new Map()
 
 /** What is in the channels, without those that are not known yet */
 export function useChannelContents(
   channelUrls: AutomergeUrl[]
 ): Map<AutomergeUrl, ChannelContent> {
   const { service } = useAppContext()
-  const version = useKeyhiveVersion()
   const [channels] = useDocuments<ZernoChannel>(channelUrls, {
     suspense: false,
   })
-  const [indexes, setIndexes] = useState<Indexes>(new Map())
-
-  useEffect(() => {
-    let isMounted = true
-    const collect = async () => {
-      const found: Indexes = new Map()
-      for (const [channelUrl, channel] of channels) {
-        found.set(channelUrl, await service.contents.indexes(channel))
-      }
-      if (!isMounted) return
-      setIndexes((current) => (isSame(current, found) ? current : found))
+  const collect = useCallback(async () => {
+    const found: Indexes = new Map()
+    for (const [channelUrl, channel] of channels) {
+      found.set(channelUrl, await service.contents.indexes(channel))
     }
-    collect().catch(console.error)
-    return () => {
-      isMounted = false
-    }
-  }, [service, channels, version])
+    return found
+  }, [service, channels])
+  const indexes = useKeyhive(collect, NO_INDEXES)
 
   const partUrls = useMemo(() => {
     const partUrls: AutomergeUrl[] = []

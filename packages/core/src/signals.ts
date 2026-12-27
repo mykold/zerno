@@ -1,8 +1,8 @@
 import { sedimentreeId } from "@automerge/automerge-repo/sedimentree";
 import type { KeyhiveBackend } from "@automerge/automerge-repo-keyhive";
-import { DocumentId } from "@keyhive/keyhive/slim";
 import { fromHex, toHex } from "./bytes.js";
-import { idOf } from "./ids.js";
+import { idOf, isSignalAddress } from "./ids.js";
+import { Presence, type PresenceOptions } from "./presence.js";
 
 export interface Signal {
   sender: string /* Device id, verified by the relay connection */;
@@ -12,22 +12,8 @@ export interface Signal {
 export interface SignalChannel {
   /** Best effort: lost while offline or when nobody listens */
   send(bytes: Uint8Array): Promise<void>;
+  /** Once what was sent before is out */
   close(): Promise<void>;
-}
-
-/**
- * Keyhive takes an address for a document id, which is a public key: only some
- * of the 32-byte values are one, and opening another breaks its sync. Check an
- * address that someone else wrote.
- */
-export function isSignalAddress(value: unknown): value is string {
-  if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) return false;
-  try {
-    new DocumentId(fromHex(value)).free();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 const IV_LENGTH = 12;
@@ -118,12 +104,30 @@ export class SignalService {
     };
     listen().catch(console.error);
 
-    return {
-      send: async (bytes) => {
-        const message = cipher ? await cipher.encrypt(bytes) : bytes;
-        await session.publishEphemeral(message);
-      },
-      close: () => session.close(),
+    let last = Promise.resolve();
+    const publish = async (bytes: Uint8Array) => {
+      const message = cipher ? await cipher.encrypt(bytes) : bytes;
+      await session.publishEphemeral(message);
     };
+
+    return {
+      send: (bytes) => {
+        const sent = publish(bytes);
+        last = sent.catch(() => {});
+        return sent;
+      },
+      close: async () => {
+        await last;
+        await session.close();
+      },
+    };
+  }
+
+  /**
+   * Who is here and what they are doing: online, typing, a caret. It repeats
+   * what you share, answers whoever comes and forgets who fell silent.
+   */
+  presence<State>(options: PresenceOptions<State>): Presence<State> {
+    return new Presence(this, options);
   }
 }

@@ -1,34 +1,26 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from "react"
-import {
-  isSignalAddress,
-  SignalPeers,
-  useDocSelector,
-  useZerno,
-  type DocHandle,
-} from "zerno-react"
+import { useDocSelector, usePresence, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import type { Member } from "@/components/member-row"
 import { useDeviceOwners, useProfile, useProfiles } from "@/hooks/accounts"
+import { useVisible } from "@/hooks/browser"
 import { useRelayConnected, useRelayOffline } from "@/hooks/relay"
 import type { ZernoChannel } from "@/service"
 
 const ONLINE_REPEAT_MS = 15_000
-// Three signals missed in a row
-const ONLINE_GONE_MS = 45_000
-const MAX_ANSWERED = 20
+const TYPING_REPEAT_MS = 3000
 
-const ONLINE = Uint8Array.of(1)
-const OFFLINE = Uint8Array.of(0)
+function readTrue(value: unknown): true | undefined {
+  return value === true ? true : undefined
+}
 
 const NOBODY = new Set<string>()
 const OnlineDevicesContext = createContext(NOBODY)
@@ -42,25 +34,26 @@ export function OnlineProvider({ children }: { children: React.ReactNode }) {
   const { workspace, account } = useAppContext()
   const isShown = useDocSelector(workspace, (d) => d.privacy.online)
   const isConnected = useRelayConnected()
+  const isVisible = useVisible()
   const owners = useDeviceOwners()
-  // Someone who has just come online does not know yet who already is
-  const { devices, arrive, leave } = useDevices(useBroadcast())
   const profiles = useProfiles()
+  useMarkSeen()
 
-  const listeners: React.ReactNode[] = []
-  for (const [id, { online }] of profiles) {
-    if (!online) continue
-    listeners.push(
-      <Listener
-        key={online}
-        account={id}
-        address={online}
-        onArrive={arrive}
-        onLeave={leave}
-      />
-    )
-  }
+  const others = useMemo(() => {
+    const others: string[] = []
+    for (const { online } of profiles.values()) if (online) others.push(online)
+    return others
+  }, [profiles])
+  const [heard, share] = usePresence({
+    address: profiles.get(account)?.online,
+    others,
+    repeatMs: ONLINE_REPEAT_MS,
+    read: readTrue,
+  })
+  const isTold = isShown && isVisible && isConnected
+  useEffect(() => share(isTold || undefined), [share, isTold])
 
+  const devices = useMemo(() => new Set(heard.keys()), [heard])
   const accounts = useMemo(() => {
     const accounts = new Set<string>()
     if (isShown) accounts.add(account)
@@ -74,67 +67,16 @@ export function OnlineProvider({ children }: { children: React.ReactNode }) {
   return (
     <OnlineDevicesContext.Provider value={isConnected ? devices : NOBODY}>
       <OnlineContext.Provider value={isConnected ? accounts : NOBODY}>
-        {listeners}
         {children}
       </OnlineContext.Provider>
     </OnlineDevicesContext.Provider>
   )
 }
 
-// MARK: useBroadcast
-
-/** Returns what answers a device that has just come online */
-function useBroadcast(): React.RefObject<() => void> {
-  const zerno = useZerno()
-  const { workspace, account, service } = useAppContext()
-  const address = useProfiles().get(account)?.online
-  const isShown = useDocSelector(workspace, (d) => d.privacy.online)
+/** Keeps when you were last seen, unless you turned it off */
+function useMarkSeen() {
+  const { workspace, service } = useAppContext()
   const isSeen = useDocSelector(workspace, (d) => d.privacy.seen)
-  const isConnected = useRelayConnected()
-  const answer = useRef(() => {})
-
-  useEffect(() => {
-    if (!address || !isShown || !isConnected) return
-    const signal = zerno.signals.open(address)
-    let timer: ReturnType<typeof setInterval> | undefined
-    let answering: ReturnType<typeof setTimeout> | undefined
-
-    const send = (bytes: Uint8Array) => signal.send(bytes).catch(console.warn)
-    const stop = () => {
-      clearInterval(timer)
-      clearTimeout(answering)
-      timer = undefined
-      answering = undefined
-      return send(OFFLINE)
-    }
-    const update = () => {
-      if (document.hidden) {
-        stop()
-        return
-      }
-      clearInterval(timer)
-      timer = setInterval(() => send(ONLINE), ONLINE_REPEAT_MS)
-      send(ONLINE)
-    }
-    answer.current = () => {
-      if (!timer || answering) return
-      // Not everyone at the same moment
-      answering = setTimeout(() => {
-        answering = undefined
-        send(ONLINE)
-      }, Math.random() * 1000)
-    }
-
-    update()
-    document.addEventListener("visibilitychange", update)
-    addEventListener("pagehide", stop)
-    return () => {
-      document.removeEventListener("visibilitychange", update)
-      removeEventListener("pagehide", stop)
-      answer.current = () => {}
-      stop().finally(() => signal.close())
-    }
-  }, [zerno, address, isShown, isConnected])
 
   useEffect(() => {
     if (!isSeen) return
@@ -150,69 +92,6 @@ function useBroadcast(): React.RefObject<() => void> {
       document.removeEventListener("visibilitychange", mark)
     }
   }, [service, workspace, isSeen])
-
-  return answer
-}
-
-// MARK: useDevices
-
-/** The devices that are online, and what to call when one signals */
-function useDevices(answer: React.RefObject<() => void>) {
-  const [devices, setDevices] = useState(NOBODY)
-  const [online] = useState(
-    () =>
-      new SignalPeers<true>(ONLINE_GONE_MS, (peers) =>
-        setDevices(new Set(peers.keys()))
-      )
-  )
-
-  const arrive = useCallback(
-    (device: string) => {
-      const isNew = online.hear(device, true)
-      // In a crowd everyone would answer everyone, the next signal is enough
-      if (isNew && online.size <= MAX_ANSWERED) answer.current()
-    },
-    [answer, online]
-  )
-  const leave = useCallback((device: string) => online.leave(device), [online])
-
-  return { devices, arrive, leave }
-}
-
-// MARK: Listener
-
-interface ListenerProps {
-  account: string
-  address: string
-  onArrive: (device: string) => void
-  onLeave: (device: string) => void
-}
-
-/** Hears one account, so a new one does not open the others again */
-function Listener({ account, address, onArrive, onLeave }: ListenerProps) {
-  const zerno = useZerno()
-  const owners = useDeviceOwners()
-  const ownersRef = useRef(owners)
-  useEffect(() => {
-    ownersRef.current = owners
-  }, [owners])
-
-  useEffect(() => {
-    const heard = new Set<string>()
-    const signal = zerno.signals.open(address, ({ sender, bytes }) => {
-      // Anyone who knows the address can send to it
-      if (ownersRef.current.get(sender) !== account) return
-      heard.add(sender)
-      if (bytes[0] === ONLINE[0]) onArrive(sender)
-      else onLeave(sender)
-    })
-    return () => {
-      signal.close().catch(console.warn)
-      for (const device of heard) onLeave(device)
-    }
-  }, [zerno, account, address, onArrive, onLeave])
-
-  return null
 }
 
 /* eslint-disable react-refresh/only-export-components */
@@ -231,12 +110,6 @@ export function useOnlineDevices(): Set<string> {
 // MARK: Typing
 
 const TYPING_IDLE_MS = 3000
-// While typing it is said again this often, and forgotten without it
-const TYPING_REPEAT_MS = 3000
-const TYPING_GONE_MS = 8000
-
-const TYPING = Uint8Array.of(1)
-const IDLE = Uint8Array.of(0)
 
 /**
  * Tells the channel while `draft` is being typed, unless you turned it off,
@@ -250,9 +123,7 @@ export function useTyping(
   channel: DocHandle<ZernoChannel>,
   draft: string
 ): string[] {
-  const zerno = useZerno()
   const { workspace } = useAppContext()
-  const address = useDocSelector(channel, (d) => d.typing)
   const isShown = useDocSelector(workspace, (d) => d.privacy.typing)
   const [isTyping, setIsTyping] = useState(false)
 
@@ -269,50 +140,32 @@ export function useTyping(
     return () => clearTimeout(idle)
   }, [draft, isTyping])
 
+  const isTold = isTyping && isShown
   useEffect(() => {
-    if (!isTyping || !isShown) return
-    if (!isSignalAddress(address)) return
-    const signal = zerno.signals.open(address)
-    const send = (bytes: Uint8Array) => signal.send(bytes).catch(console.warn)
-    send(TYPING)
+    if (!isTold) return
     setOwnTyping(true)
-    const repeat = setInterval(() => send(TYPING), TYPING_REPEAT_MS)
-    return () => {
-      clearInterval(repeat)
-      setOwnTyping(false)
-      send(IDLE).finally(() => signal.close())
-    }
-  }, [zerno, address, isTyping, isShown])
+    return () => setOwnTyping(false)
+  }, [isTold])
 
-  return useTypers(channel)
+  return useTypers(channel, isTold)
 }
 
-/** Who is typing in the channel now */
-export function useTypers(channel: DocHandle<ZernoChannel> | undefined) {
-  const zerno = useZerno()
+/** Who else is typing in the channel now, `isTyping` tells that you are */
+export function useTypers(
+  channel: DocHandle<ZernoChannel> | undefined,
+  isTyping = false
+): string[] {
   const { account } = useAppContext()
   const owners = useDeviceOwners()
-  const address = useDocSelector(channel, (d) => d.typing)
-  const [devices, setDevices] = useState<string[]>([])
-
-  useEffect(() => {
-    if (!isSignalAddress(address)) return
-    const typing = new SignalPeers<true>(TYPING_GONE_MS, (peers) =>
-      setDevices([...peers.keys()])
-    )
-    const signal = zerno.signals.open(address, ({ sender, bytes }) => {
-      if (bytes[0] === TYPING[0]) typing.hear(sender, true)
-      else typing.leave(sender)
-    })
-
-    return () => {
-      signal.close().catch(console.warn)
-      typing.clear()
-    }
-  }, [zerno, address])
+  const [heard, share] = usePresence({
+    address: useDocSelector(channel, (d) => d.typing),
+    repeatMs: TYPING_REPEAT_MS,
+    read: readTrue,
+  })
+  useEffect(() => share(isTyping || undefined), [share, isTyping])
 
   const typers = new Set<string>()
-  for (const device of devices) {
+  for (const device of heard.keys()) {
     const owner = owners.get(device)
     if (owner && owner !== account) typers.add(owner)
   }

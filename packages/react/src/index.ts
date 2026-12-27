@@ -14,8 +14,10 @@ export {
   useDocSelector,
   useDocText,
   useGroupMembers,
+  useKeyhive,
   useKeyhiveVersion,
   usePower,
+  usePresence,
 } from "./hooks/index.js";
 export type {
   DocHandleMap,
@@ -26,4 +28,5 @@ export type {
   UseDocTextOptions,
   UseDocHandleSuspendingParams,
   UseDocHandleSynchronousParams,
+  UsePresenceOptions,
 } from "./hooks/index.js";
