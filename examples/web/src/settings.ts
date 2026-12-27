@@ -50,6 +50,8 @@ export interface Settings {
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
   voiceSpeed: VoiceSpeed
+  /** Percent, of everything that the app plays itself */
+  volume: number
   /** In pixels, when the notes are next to the chat */
   notesWidth: number
   notesSort: NotesSort
@@ -75,6 +77,7 @@ export const defaultSettings: Settings = {
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
   voiceSpeed: 1,
+  volume: 100,
   notesWidth: 480,
   notesSort: "edited",
   linkDeviceAfter: 0,
@@ -120,6 +123,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "clock",
   "loadLimit",
   "voiceSpeed",
+  "volume",
   "notesWidth",
   "notesSort",
   "linkDeviceAfter",

@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch"
 import { BuildVersion } from "@/components/build-version"
 import { InstallItem } from "@/components/install-item"
 import { Choice } from "@/components/settings/choice"
+import { VolumeButton } from "@/components/volume-button"
 import { NotifyChoice } from "@/components/settings/notify-choice"
 import { NOTIFY_ABOUT_TEXT } from "@/lib/notify-about"
 import { DownloadItem } from "@/components/settings/download-item"
@@ -202,6 +203,7 @@ function NotificationSettings() {
           about="While Zerno is in the background"
           htmlFor="settings-sound"
         >
+          <VolumeButton />
           <Switch
             id="settings-sound"
             checked={sound}

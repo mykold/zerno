@@ -7,6 +7,13 @@ import { useAppContext } from "@/app-context"
 import { useRelayConnected } from "@/hooks/relay"
 import type { DatabaseGroup, OpenedDocument } from "@/service"
 
+/** Otherwise a browser that runs out of space may delete all of it by itself */
+export function useKeepStorage() {
+  useEffect(() => {
+    navigator.storage.persist().catch(console.error)
+  }, [])
+}
+
 /** What is stored on this device, `undefined` until it is read */
 export function useDatabase() {
   const { workspace, service } = useAppContext()
