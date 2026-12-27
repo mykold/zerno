@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react"
 import { SendHorizontalIcon, SmileIcon } from "lucide-react"
 import { toast } from "sonner"
+import { cn } from "cn"
 import { useDocSelector, useDocText, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
@@ -11,6 +12,7 @@ import { NewPollDialog } from "@/components/channel/new-poll-dialog"
 import { ReplyPreview } from "@/components/channel/reply-preview"
 import { setText } from "@/components/channel/suggestion-picker"
 import { TypingLine } from "@/components/channel/typing-line"
+import { RecordButton, RecordingBar } from "@/components/channel/recording"
 import { UnsentFiles } from "@/components/channel/unsent-files"
 import { EventDialog, type EventDraft } from "@/components/events/event-dialog"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
@@ -26,15 +28,17 @@ import {
 } from "@/components/ui/tooltip"
 import { useNames } from "@/hooks/accounts"
 import { useIsTouch, useTypeAnywhere } from "@/hooks/browser"
-import { useSavedUrl } from "@/hooks/channels"
+import { UNDO_MS, useSavedUrl } from "@/hooks/channels"
 import { useDroppedFiles, useUnsentFiles } from "@/hooks/files"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
 import { useTyping } from "@/hooks/presence"
+import { useVoiceRecorder } from "@/hooks/voice"
 import { channelLink } from "@/lib/channel-link"
 import { createEvent } from "@/lib/create-event"
 import { saveFiles } from "@/lib/save-files"
+import { canRecord } from "@/lib/voice-recorder"
 import {
   DRAFT_PAUSE_MS,
   newBoard,
@@ -109,6 +113,9 @@ export function Composer({ channel }: ComposerProps) {
   const isEmpty = !content.trim() && unsent.files.length === 0
   const canSend = !isEmpty && unsent.preparingCount === 0
 
+  // Left in the middle of it, the recording waits here like a picked file
+  const recorder = useVoiceRecorder((voice) => unsent.restore([voice]))
+
   // MARK: Sending
 
   const sendMessage = async (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -137,6 +144,35 @@ export function Composer({ channel }: ComposerProps) {
         description: (e as Error).message,
       })
     }
+  }
+
+  const sendVoice = async () => {
+    const voice = await recorder.finish()
+    const draft = { workspace, channelUrl: channel.url }
+    service.drafts.clear(draft)
+    if (!isTouch) composerRef.current?.focus()
+    try {
+      await send({
+        content: "",
+        replyTo: replyToId,
+        files: await saveFiles(service, channel, account, [voice]),
+      })
+    } catch (e) {
+      unsent.restore([voice])
+      service.drafts.reply({ ...draft, replyTo: replyToId })
+      toast.error("Could not send the voice message", {
+        description: (e as Error).message,
+      })
+    }
+  }
+
+  const deleteVoice = async () => {
+    const voice = await recorder.finish()
+    if (!isTouch) composerRef.current?.focus()
+    toast("Deleted the recording", {
+      duration: UNDO_MS,
+      action: { label: "Undo", onClick: () => unsent.restore([voice]) },
+    })
   }
 
   const createNote = async (board?: ZernoBoard) => {
@@ -264,7 +300,19 @@ export function Composer({ channel }: ComposerProps) {
             preparingCount={unsent.preparingCount}
             onRemove={unsent.remove}
           />
-          <div className="flex items-end gap-0.5 p-1">
+          {recorder.levels && (
+            <RecordingBar
+              levels={recorder.levels}
+              onDelete={deleteVoice}
+              onSend={sendVoice}
+            />
+          )}
+          <div
+            className={cn(
+              "flex items-end gap-0.5 p-1",
+              recorder.levels && "hidden"
+            )}
+          >
             <input
               ref={fileInputRef}
               type="file"
@@ -300,18 +348,25 @@ export function Composer({ channel }: ComposerProps) {
               onPick={insertEmoji}
               onClose={() => composerRef.current?.focus()}
             />
-            <Button
-              type="submit"
-              variant={canSend ? "default" : "ghost"}
-              size="icon"
-              aria-label="Send"
-              disabled={!canSend}
-              // Keeps focus (and the on-screen keyboard) in the textarea
-              onPointerDown={(e) => e.preventDefault()}
-              className="rounded-xl text-muted-foreground transition-colors enabled:text-primary-foreground"
-            >
-              <SendHorizontalIcon />
-            </Button>
+            {canRecord && isEmpty && unsent.preparingCount === 0 ? (
+              <RecordButton
+                disabled={recorder.isStarting}
+                onClick={recorder.start}
+              />
+            ) : (
+              <Button
+                type="submit"
+                variant={canSend ? "default" : "ghost"}
+                size="icon"
+                aria-label="Send"
+                disabled={!canSend}
+                // Keeps focus (and the on-screen keyboard) in the textarea
+                onPointerDown={(e) => e.preventDefault()}
+                className="rounded-xl text-muted-foreground transition-colors enabled:text-primary-foreground"
+              >
+                <SendHorizontalIcon />
+              </Button>
+            )}
           </div>
         </div>
       </form>

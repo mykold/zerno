@@ -216,6 +216,15 @@ export function formatSize(bytes: number): string {
   return `${Number((bytes / 1024 / 1024).toFixed(1))} MB`
 }
 
+// MARK: formatDuration
+
+/** As a player shows it, "0:09" */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  const rest = String(Math.floor(seconds % 60)).padStart(2, "0")
+  return `${minutes}:${rest}`
+}
+
 // MARK: shortId
 
 export function shortId(id: string, head = 8, tail = 6): string {

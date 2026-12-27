@@ -4,7 +4,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
-import { isPhoto, type FileService, type ZernoFile } from "./files.js"
+import { isPhoto, isVoice, type FileService, type ZernoFile } from "./files.js"
 import type { OutboxService } from "./outbox.js"
 import {
   lastVote,
@@ -99,6 +99,7 @@ export function messageText(message: ZernoMessage): string {
   if (files.every(isPhoto)) {
     return files.length === 1 ? "Photo" : `${files.length} photos`
   }
+  if (files.length === 1 && isVoice(files[0])) return "Voice message"
   return files.length === 1 ? files[0].name : `${files.length} files`
 }
 

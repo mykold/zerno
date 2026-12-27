@@ -153,7 +153,11 @@ export function useTouchGestures({
     start.current = {
       x: e.clientX,
       y: e.clientY,
-      canSwipe: !!onSwipeLeft && !scrollsSideways(target, e.currentTarget),
+      canSwipe:
+        !!onSwipeLeft &&
+        // A finger moves along a voice message
+        !target.closest("input") &&
+        !scrollsSideways(target, e.currentTarget),
     }
     isFired.current = false
     timer.current = window.setTimeout(() => {
