@@ -4,6 +4,8 @@ import {
 } from "@automerge/automerge-repo"
 import { matchPath } from "react-router"
 
+import type { ZernoFile } from "../service/files.js"
+
 /** What the pane with the notes shows */
 export type NotesView = "list" | "deleted" | AutomergeUrl
 
@@ -107,4 +109,55 @@ export function sharedNote(content: string): NoteLink | undefined {
     return undefined
   }
   return noteOf(parseChannelLink(content))
+}
+
+// MARK: Files
+
+/** A file in the text of a note. Its address has all that is known about it */
+export interface FileLink {
+  channelUrl: AutomergeUrl
+  file: ZernoFile
+}
+
+export function fileLink({ channelUrl, file }: FileLink): string {
+  const about = new URLSearchParams({
+    name: file.name,
+    type: file.type,
+    size: String(file.size),
+  })
+  if (file.photo) {
+    about.set("width", String(file.photo.width))
+    about.set("height", String(file.photo.height))
+  }
+  // A bracket would end the link in Markdown
+  const query = String(about).replace(/\(/g, "%28").replace(/\)/g, "%29")
+  return `${location.origin}/channels/${channelUrl}/files/${file.list}/${file.id}?${query}`
+}
+
+// Anyone in the channel can write any address
+export function parseFileLink(href: string): FileLink | undefined {
+  if (pathInApp(href) === undefined) return undefined
+  const { pathname, searchParams } = new URL(href)
+  const match = matchPath("/channels/:channelUrl/files/:list/:id", pathname)
+  if (!match) return undefined
+  const { channelUrl, list, id } = match.params
+  const size = Number(searchParams.get("size"))
+  if (!isValidAutomergeUrl(channelUrl) || !isValidAutomergeUrl(list)) {
+    return undefined
+  }
+  if (!id || !Number.isSafeInteger(size) || size < 0) return undefined
+
+  const file: ZernoFile = {
+    id,
+    list,
+    name: searchParams.get("name") || "File",
+    type: searchParams.get("type") ?? "",
+    size,
+  }
+  const width = Number(searchParams.get("width"))
+  const height = Number(searchParams.get("height"))
+  if (width > 0 && height > 0 && width < Infinity && height < Infinity) {
+    file.photo = { width, height, preview: new Uint8Array() }
+  }
+  return { channelUrl, file }
 }

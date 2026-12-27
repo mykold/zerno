@@ -6,6 +6,7 @@ import {
 import * as Automerge from "@automerge/automerge"
 import { fromHex, type DocHandle, type Zerno } from "zerno-core"
 
+import { filesIn } from "../lib/note-embeds.js"
 import type { ZernoChannel } from "./channels.js"
 import {
   contentOf,
@@ -244,11 +245,13 @@ export class DatabaseService {
       entries.push({ ...size, used, id: url, kind: "channel", url })
     }
 
+    const files: ZernoFile[] = []
     for (const [key, info] of Object.entries(channel.notes)) {
       const url = key as AutomergeUrl
       const size = this.take(url, documents)
       if (!size) continue
       const note = await this.find<ZernoNote>(url)
+      if (note) files.push(...filesIn(note.text))
       entries.push({
         ...size,
         used: note ? contentSize(note) : 0,
@@ -259,7 +262,6 @@ export class DatabaseService {
       })
     }
 
-    const files: ZernoFile[] = []
     for (const newestUrl of Object.values(channel.messages)) {
       const pages = await this.readMessages(newestUrl, documents)
       entries.push(...pages.entries)

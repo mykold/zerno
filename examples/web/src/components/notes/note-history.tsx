@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { lazy, Suspense, useMemo, useState } from "react"
 import { RotateCcwIcon } from "lucide-react"
 import { toast } from "sonner"
 import type { DocHandle } from "zerno-react"
@@ -8,6 +8,7 @@ import { AccountName } from "@/components/account-name"
 import { AccountAvatar } from "@/components/account-avatar"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
+import { historyText } from "@/lib/note-history"
 import {
   noteChanges,
   noteVersions,
@@ -15,6 +16,8 @@ import {
   type ZernoNote,
 } from "@/service"
 import { formatTimestamp } from "@/utilities"
+
+const NoteText = lazy(() => import("@/components/notes/note-text"))
 
 export interface NoteHistoryProps {
   note: DocHandle<ZernoNote>
@@ -42,7 +45,7 @@ export function NoteHistory({
     const before = versions[index - 1]?.heads
     return {
       title: noteChanges(doc, "title", before, version.heads),
-      text: noteChanges(doc, "text", before, version.heads),
+      text: historyText(noteChanges(doc, "text", before, version.heads)),
     }
   }, [doc, versions, index])
 
@@ -65,13 +68,13 @@ export function NoteHistory({
   const { date, time } = formatTimestamp(version.time)
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 wrap-break-word whitespace-pre-wrap">
-        <div className="pt-6 pb-1 text-xl leading-8 font-semibold">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-6 pt-6 pb-1 text-xl leading-8 font-semibold wrap-break-word whitespace-pre-wrap">
           <Parts parts={changes.title} />
         </div>
-        <div className="pt-5 text-base leading-7">
-          <Parts parts={changes.text} />
-        </div>
+        <Suspense fallback={null}>
+          <NoteText {...changes.text} />
+        </Suspense>
       </div>
       <div className="flex shrink-0 flex-col gap-3 border-t px-4 py-3 text-sm">
         <div className="flex items-center gap-3">

@@ -67,7 +67,7 @@ export function AddMenu({
       <DropdownMenuContent
         side="top"
         align="start"
-        className="w-36"
+        className="w-40"
         onCloseAutoFocus={(e) => {
           if (isPickedRef.current) e.preventDefault()
           isPickedRef.current = false
@@ -83,7 +83,7 @@ export function AddMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={pick(onBoard)}>
           <Columns3Icon />
-          Board
+          Kanban board
         </DropdownMenuItem>
         {onPoll && (
           <DropdownMenuItem onSelect={pick(onPoll)}>

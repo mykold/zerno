@@ -63,6 +63,22 @@ function useLoadLimit(): number {
   return limit * 1024 * 1024
 }
 
+/** `undefined` when it cannot be sent, which is told */
+export async function prepareOrTell(
+  original: File
+): Promise<ZernoUnsentFile | undefined> {
+  try {
+    const file = await prepareFile(original)
+    if (file.bytes.length <= MAX_FILE_SIZE) return file
+    toast.error(`${original.name} is larger than ${formatSize(MAX_FILE_SIZE)}`)
+  } catch (e) {
+    toast.error(`Could not add ${original.name}`, {
+      description: (e as Error).message,
+    })
+  }
+  return undefined
+}
+
 // MARK: useUnsentFiles
 
 // Survives a visit to another channel, on this device only
@@ -86,20 +102,8 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     const accepted = picked.slice(0, Math.max(room, 0))
     setPreparingCount((count) => count + accepted.length)
     for (const original of accepted) {
-      try {
-        const file = await prepareFile(original)
-        if (file.bytes.length > MAX_FILE_SIZE) {
-          toast.error(
-            `${original.name} is larger than ${formatSize(MAX_FILE_SIZE)}`
-          )
-        } else {
-          update((files) => [...files, file])
-        }
-      } catch (e) {
-        toast.error(`Could not add ${original.name}`, {
-          description: (e as Error).message,
-        })
-      }
+      const file = await prepareOrTell(original)
+      if (file) update((files) => [...files, file])
       setPreparingCount((count) => count - 1)
     }
   }
@@ -120,6 +124,10 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files")
 const isDialogOpen = () => !!document.querySelector("[role=dialog]")
+
+// The text of a note takes them itself
+const isTaken = (e: Event) =>
+  e.defaultPrevented || !!(e.target as Element).closest?.("[data-takes-files]")
 
 /** Files dropped or pasted anywhere in the window */
 export function useDroppedFiles(onFiles: (files: File[]) => void) {
@@ -148,14 +156,15 @@ export function useDroppedFiles(onFiles: (files: File[]) => void) {
     }
     const onDrop = (e: DragEvent) => {
       if (!hasFiles(e)) return
+      const isMine = !isTaken(e) && !isDialogOpen()
       e.preventDefault()
       depth = 0
       setIsDragging(false)
-      if (!isDialogOpen()) onFilesRef.current([...e.dataTransfer!.files])
+      if (isMine) onFilesRef.current([...e.dataTransfer!.files])
     }
     const onPaste = (e: ClipboardEvent) => {
       const files = [...(e.clipboardData?.files ?? [])]
-      if (files.length === 0 || isDialogOpen()) return
+      if (files.length === 0 || isTaken(e) || isDialogOpen()) return
       // Text copied from an office app comes with a picture of itself
       if (e.clipboardData!.getData("text/plain")) return
       e.preventDefault()
