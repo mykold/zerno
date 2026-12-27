@@ -8,6 +8,18 @@ export interface ZernoProviderProps {
 
 const ZernoContext = createContext<Zerno | null>(null);
 
+/**
+ * Gives `zerno` to all the hooks below it.
+ *
+ * @example
+ * ```tsx
+ * createRoot(document.getElementById("root")!).render(
+ *   <ZernoProvider zerno={zerno}>
+ *     <App />
+ *   </ZernoProvider>,
+ * );
+ * ```
+ */
 export function ZernoProvider({
   zerno,
   children,
@@ -17,6 +29,15 @@ export function ZernoProvider({
   );
 }
 
+/**
+ * The instance from the provider, to do something that is not a hook.
+ *
+ * @example
+ * ```tsx
+ * const zerno = useZerno();
+ * const create = () => zerno.documents.create({ title: "Trip" });
+ * ```
+ */
 export function useZerno(): Zerno {
   const zerno = useContext(ZernoContext);
   if (zerno === null) {

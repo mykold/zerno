@@ -63,6 +63,22 @@ class SignalCipher {
  * Short messages that are never stored. Anyone who knows the address hears
  * them, and the relay reads them unless there is a key, so keep both in a
  * document and replace them once someone should stop hearing.
+ *
+ * @example
+ * ```ts
+ * // Keep both in a document that the group can read
+ * const address = zerno.signals.address();
+ * const key = zerno.signals.key();
+ *
+ * const typing = zerno.signals.presence<true>({
+ *   key,
+ *   repeatMs: 3000,
+ *   read: (value) => value === true || undefined,
+ *   onChange: (states) => console.log("Typing:", [...states.keys()]),
+ * });
+ * typing.join(address);
+ * typing.share(true);
+ * ```
  */
 export class SignalService {
   constructor(private readonly backend: KeyhiveBackend) {}

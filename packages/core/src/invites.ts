@@ -39,6 +39,16 @@ export class InviteRevokedError extends Error {
  * secret assumes it and adds their own account. Each invite is for one
  * person: a second redemption of the same identity misses the keys of
  * documents added after the first one.
+ *
+ * @example
+ * ```ts
+ * // Put both into a link: whoever opens it can join once
+ * const { secret } = await zerno.invites.create({ group, power: Power.edit() });
+ *
+ * // On the other side
+ * const account = await zerno.accounts.create();
+ * await zerno.invites.redeem({ group, secret, account, network, relays });
+ * ```
  */
 export class InviteService {
   constructor(

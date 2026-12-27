@@ -18,7 +18,7 @@ It is a new device for an account, so it has to be linked like any other.
 
 ## Build it yourself
 
-The app on the site is not signed with a certificate of Microsoft, so Windows warns about it. Instead of trusting the file, you can read the code and build the same app. It needs Node.js 22, pnpm, Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+The app on the site is not signed with a certificate of Microsoft, so Windows warns about it. Instead of trusting the file, you can read the code and build the same app. It needs Node.js 22 or newer, pnpm, Rust and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```bash
 git clone https://github.com/mykold/zerno

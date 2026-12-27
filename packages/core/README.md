@@ -40,8 +40,26 @@ const friend = await zerno.accounts.receive(code);
 await zerno.groups.grant({ group, member: friend, power: Power.read() });
 ```
 
-React bindings are in [`zerno-react`](../react/), file storage for Node.js in
-`zerno-core/node`.
+`storage`, `network` and `relays` are those of automerge-repo: IndexedDB in a
+browser, `NodeFSStorageAdapter` from `zerno-core/node` in Node.js, a
+`WebSocketNetworkAdapter` and the verifying keys of its relays. A complete
+program is [`zerno-repl`](../../examples/repl/), React bindings are in
+[`zerno-react`](../react/).
+
+## How it is put together
+
+```mermaid
+flowchart LR
+  invites["zerno.invites"] --> accounts["zerno.accounts"] --> identity["zerno.identity"]
+  documents["zerno.documents"] --> groups["zerno.groups"]
+  versioned["VersionedDocuments"] --> documents
+  presence["Presence"] --> signals["zerno.signals"]
+  power["zerno.power"]
+
+  documents --> repo["automerge-repo<br/><i>merges and stores</i>"]
+  identity & accounts & groups & power & invites --> keyhive["keyhive<br/><i>encrypts, knows the powers</i>"]
+  signals --> backend["KeyhiveBackend<br/><i>connects to the relay</i>"]
+```
 
 ## API
 
@@ -69,6 +87,14 @@ start does it otherwise, several times slower.
 
 Documents that sync between devices. `create`, `change` and `delete` resolve
 once the change is stored on this device; the relay gets it later.
+
+```ts
+const trip = await zerno.documents.create<Trip>({ title: "Alps", places: [] });
+await trip.change((d) => d.places.push("Zermatt"));
+
+const same = await zerno.documents.find<Trip>(trip.url);
+console.log(same.fullDoc().places); // ["Zermatt"]
+```
 
 ```ts
 create<T>(
@@ -138,6 +164,14 @@ Who can do what with one document. To share many documents with the same
 people use a group.
 
 ```ts
+const id = trip.url;
+await zerno.power.grant({ id, member: friend, power: Power.edit() });
+
+const power = await zerno.power.getPower({ id, member: friend });
+if (power?.atLeast(Power.edit())) console.log("They can change it");
+```
+
+```ts
 grant(args: {
   id: AutomergeUrl;
   member: string;
@@ -192,6 +226,15 @@ a dishonest client does.
 Who this device is. Its key never leaves the storage of the backend.
 
 ```ts
+// They send you the contact card of their device
+const contactCard = await zerno.identity.contactCard();
+
+// You give that one device a document
+const device = await zerno.identity.receive(contactCard);
+await zerno.power.grant({ id: trip.url, member: device, power: Power.read() });
+```
+
+```ts
 id: string
 ```
 
@@ -214,6 +257,17 @@ Takes someone's contact card and returns the id of their device
 Groups of accounts. A document added to a group is shared with every member,
 including the ones that join later, at the lower of the two powers: of the
 member in the group, and of the group over the document.
+
+```ts
+const group = await zerno.groups.create({ admin: me });
+await zerno.groups.addDocument({ group, id: trip.url, power: Power.edit() });
+
+// May read the trip, also from devices that they link later
+await zerno.groups.grant({ group, member: friend, power: Power.read() });
+
+// To give less than before, revoke and grant again
+await zerno.groups.revoke({ group, member: friend });
+```
 
 ```ts
 create(args: { admin: string }): Promise<string>
@@ -305,6 +359,16 @@ An account is a person: a keyhive group whose admins are their devices. What
 the account has power over, every device has, also the ones linked later.
 
 ```ts
+const me = await zerno.accounts.create();
+
+// Another device of yours sends its contact card, and this one links it
+await zerno.accounts.link({ account: me, contactCard });
+
+// What others need to share something with you
+const code = await zerno.accounts.code(me);
+```
+
+```ts
 create(): Promise<string>
 ```
 
@@ -376,6 +440,15 @@ person: a second redemption of the same identity misses the keys of
 documents added after the first one.
 
 ```ts
+// Put both into a link: whoever opens it can join once
+const { secret } = await zerno.invites.create({ group, power: Power.edit() });
+
+// On the other side
+const account = await zerno.accounts.create();
+await zerno.invites.redeem({ group, secret, account, network, relays });
+```
+
+```ts
 create(args: { group: string; power: Power }): Promise<Invite>
 ```
 
@@ -413,6 +486,21 @@ The account that the invite let into the group, if it was used
 Short messages that are never stored. Anyone who knows the address hears
 them, and the relay reads them unless there is a key, so keep both in a
 document and replace them once someone should stop hearing.
+
+```ts
+// Keep both in a document that the group can read
+const address = zerno.signals.address();
+const key = zerno.signals.key();
+
+const typing = zerno.signals.presence<true>({
+  key,
+  repeatMs: 3000,
+  read: (value) => value === true || undefined,
+  onChange: (states) => console.log("Typing:", [...states.keys()]),
+});
+typing.join(address);
+typing.share(true);
+```
 
 ```ts
 address(): string

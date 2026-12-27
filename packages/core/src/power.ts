@@ -12,6 +12,15 @@ export interface Member {
 /**
  * Who can do what with one document. To share many documents with the same
  * people use a group.
+ *
+ * @example
+ * ```ts
+ * const id = trip.url;
+ * await zerno.power.grant({ id, member: friend, power: Power.edit() });
+ *
+ * const power = await zerno.power.getPower({ id, member: friend });
+ * if (power?.atLeast(Power.edit())) console.log("They can change it");
+ * ```
  */
 export class PowerService {
   private readonly powers: KeyhiveCache<Power | undefined>;

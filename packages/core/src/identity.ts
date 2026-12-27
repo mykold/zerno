@@ -4,7 +4,19 @@ import { ContactCard } from "@keyhive/keyhive/slim";
 import { fromBase64, toBase64 } from "./bytes.js";
 import { idOf } from "./ids.js";
 
-/** Who this device is. Its key never leaves the storage of the backend. */
+/**
+ * Who this device is. Its key never leaves the storage of the backend.
+ *
+ * @example
+ * ```ts
+ * // They send you the contact card of their device
+ * const contactCard = await zerno.identity.contactCard();
+ *
+ * // You give that one device a document
+ * const device = await zerno.identity.receive(contactCard);
+ * await zerno.power.grant({ id: trip.url, member: device, power: Power.read() });
+ * ```
+ */
 export class IdentityService {
   /** The id of this device */
   readonly id: string;

@@ -66,6 +66,17 @@ async function decodeCode(
 /**
  * An account is a person: a keyhive group whose admins are their devices. What
  * the account has power over, every device has, also the ones linked later.
+ *
+ * @example
+ * ```ts
+ * const me = await zerno.accounts.create();
+ *
+ * // Another device of yours sends its contact card, and this one links it
+ * await zerno.accounts.link({ account: me, contactCard });
+ *
+ * // What others need to share something with you
+ * const code = await zerno.accounts.code(me);
+ * ```
  */
 export class AccountService {
   constructor(

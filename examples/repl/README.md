@@ -54,7 +54,7 @@ which may store and forward the document but not read it.
 
 ```text
 Peer 1> doc grant edit S0hQAJSrhhkU7ra0OFzopauj9+Co8TFOvy0mA/0+DXAc...
-INFO: Power granted to user '94ab8619...'
+INFO: Power granted to device '94ab8619...'
 Peer 1> doc members
 {"id":"94e7a402...","power":"Admin"}
 {"id":"94ab8619...","power":"Edit"}
@@ -84,8 +84,8 @@ Hello World
 | --- | --- |
 | `exit` | Flush changes and exit. |
 | `clear` | Clear the terminal. |
-| `me` | Print the identity id and contact card. |
-| `me id` | Print the identity id (hex). |
+| `me` | Print the id and the contact card of this device. |
+| `me id` | Print the id of this device (hex). |
 | `me contact-card` | Print the contact card (base64), for another peer's `doc grant`. |
 | `doc` | Print the opened document's URL. |
 | `doc title` | Print the document title. |

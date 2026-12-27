@@ -25,6 +25,15 @@ export interface SharedWith {
 /**
  * Documents that sync between devices. `create`, `change` and `delete` resolve
  * once the change is stored on this device; the relay gets it later.
+ *
+ * @example
+ * ```ts
+ * const trip = await zerno.documents.create<Trip>({ title: "Alps", places: [] });
+ * await trip.change((d) => d.places.push("Zermatt"));
+ *
+ * const same = await zerno.documents.find<Trip>(trip.url);
+ * console.log(same.fullDoc().places); // ["Zermatt"]
+ * ```
  */
 export class DocumentService {
   constructor(

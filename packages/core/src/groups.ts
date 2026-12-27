@@ -33,6 +33,18 @@ export async function powerIn(
  * Groups of accounts. A document added to a group is shared with every member,
  * including the ones that join later, at the lower of the two powers: of the
  * member in the group, and of the group over the document.
+ *
+ * @example
+ * ```ts
+ * const group = await zerno.groups.create({ admin: me });
+ * await zerno.groups.addDocument({ group, id: trip.url, power: Power.edit() });
+ *
+ * // May read the trip, also from devices that they link later
+ * await zerno.groups.grant({ group, member: friend, power: Power.read() });
+ *
+ * // To give less than before, revoke and grant again
+ * await zerno.groups.revoke({ group, member: friend });
+ * ```
  */
 export class GroupService {
   private readonly memberLists: KeyhiveCache<GroupMember[]>;
