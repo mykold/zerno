@@ -91,14 +91,17 @@ export function useNotifyAbout(channelUrl: AutomergeUrl): NotifyAbout {
   return useSyncExternalStore(onSettingsChange, () => notifyAbout(channelUrl))
 }
 
-/** `undefined` makes the channel follow the settings again */
+/** `undefined`, or the same as in the settings, makes the channel follow them */
 export function setNotifyAbout(
   channelUrl: AutomergeUrl,
   about: NotifyAbout | undefined
 ) {
   const channelNotifyAbout = { ...settings.channelNotifyAbout }
-  if (about) channelNotifyAbout[channelUrl] = about
-  else delete channelNotifyAbout[channelUrl]
+  if (about && about !== settings.notifyAbout) {
+    channelNotifyAbout[channelUrl] = about
+  } else {
+    delete channelNotifyAbout[channelUrl]
+  }
   changeSettings({ channelNotifyAbout })
 }
 
