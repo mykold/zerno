@@ -1,7 +1,13 @@
 import { MAX_FILE_SIZE, type ZernoUnsentFile } from "@/service"
 
-// Speech is clear at this, and a minute takes about 0.25 MB
-const BITS_PER_SECOND = 32_000
+// Speech is clear at this, and a minute takes about 0.5 MB
+const BITS_PER_SECOND = 64_000
+// Without echo cancellation, which is for calls and makes a voice dull
+const MICROPHONE = {
+  echoCancellation: false,
+  noiseSuppression: true,
+  autoGainControl: true,
+}
 const LEVEL_MS = 100
 const WAVE_BARS = 40
 // What the recorder still holds when it is told to stop
@@ -44,7 +50,9 @@ export async function startRecording(args: {
   onChange: (levels: number[]) => void
   onFull: () => void
 }): Promise<VoiceRecorder> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: MICROPHONE,
+  })
   const recorder = new MediaRecorder(stream, {
     mimeType: TYPES.find((type) => MediaRecorder.isTypeSupported(type)),
     audioBitsPerSecond: BITS_PER_SECOND,
