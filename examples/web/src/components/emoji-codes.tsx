@@ -128,9 +128,10 @@ export function EmojiCodes() {
         return true
       case "Enter":
       case "Tab": {
-        // The last letters may not be in the list yet
+        // The last letters, or the end of the code, may not be in the list yet
         const now = QUERY_PATTERN.exec(typed!.field.before() ?? "")?.[1]
-        if (now !== undefined && now !== typed!.query) {
+        if (now === undefined) return false
+        if (now !== typed!.query) {
           const [first] = now.length < 2 ? [] : suggest(data, now, quick)
           if (first) pick(first, now.length)
           return !!first
