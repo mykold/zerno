@@ -8,6 +8,7 @@ import { useDeviceOwners, useNames } from "@/hooks/accounts"
 import { labelMentions } from "@/lib/mentions"
 import {
   isPhoto,
+  isSticker,
   searchedText,
   type FoundMessage,
   type ZernoChannel,
@@ -26,7 +27,8 @@ function hasKind(
   kind: MessageKind
 ): boolean {
   if (kind === "Links") return /https?:\/\//.test(content.val)
-  if (kind === "Photos") return files.some(isPhoto)
+  if (kind === "Photos")
+    return files.some((file) => isPhoto(file) && !isSticker(file))
   return files.some((file) => !isPhoto(file))
 }
 

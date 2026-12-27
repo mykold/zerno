@@ -15,6 +15,7 @@ import { RecordButton, RecordingBar } from "@/components/channel/recording"
 import { UnsentFiles } from "@/components/channel/unsent-files"
 import { EventDialog, type EventDraft } from "@/components/events/event-dialog"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
+import { StickerPicker, type PickSticker } from "@/components/stickers"
 import { EmojiText } from "@/components/emoji"
 import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
@@ -187,6 +188,23 @@ export function Composer({ channel }: ComposerProps) {
     })
   }
 
+  // What is typed stays
+  const sendSticker: PickSticker = async (load) => {
+    if (replyToId) stopReplying()
+    try {
+      await send({ content: "", replyTo: replyToId, files: [await load()] })
+    } catch (e) {
+      service.drafts.reply({
+        workspace,
+        channelUrl: channel.url,
+        replyTo: replyToId,
+      })
+      toast.error("Could not send the sticker", {
+        description: (e as Error).message,
+      })
+    }
+  }
+
   const createNote = async (board?: ZernoBoard) => {
     try {
       const noteUrl = await service.notes.create({
@@ -340,6 +358,15 @@ export function Composer({ channel }: ComposerProps) {
             />
             <EmojiButton
               onPick={insertEmoji}
+              stickers={(close) => (
+                <StickerPicker
+                  channel={channel}
+                  onPick={(load) => {
+                    close()
+                    sendSticker(load)
+                  }}
+                />
+              )}
               onClose={() => composerRef.current?.focus()}
             />
             {canRecord && isEmpty && unsent.preparingCount === 0 ? (
@@ -405,15 +432,17 @@ function NewLineHint() {
 
 interface EmojiButtonProps {
   onPick: (emoji: string) => void
+  stickers: (close: () => void) => React.ReactNode
   onClose: () => void
 }
 
-function EmojiButton({ onPick, onClose }: EmojiButtonProps) {
+function EmojiButton({ onPick, stickers, onClose }: EmojiButtonProps) {
   return (
     <Tooltip>
       <EmojiPopover
         onPick={onPick}
         closeOnPick={false}
+        stickers={stickers}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           onClose()

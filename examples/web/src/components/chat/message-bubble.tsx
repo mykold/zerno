@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import type { Swipe } from "@/hooks/browser"
 import type { Votes } from "@/hooks/polls"
 import { sharedNote } from "@/lib/channel-link"
-import type { ZernoMessage } from "@/service"
+import { isSticker, type ZernoMessage } from "@/service"
 import { formatTimestamp } from "@/utilities"
 import { MessageActionButtons, type MessageAction } from "./actions"
 import { useChat } from "./chat-provider"
@@ -79,9 +79,14 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   const { canWrite } = useChat()
   const note = sharedNote(message.content.val)
+  const isStickerOnly =
+    !message.content.val && !!message.files?.every(isSticker)
 
   return (
-    <Bubble variant="chat" className="max-w-[min(80%,40rem)]">
+    <Bubble
+      variant={isStickerOnly ? "ghost" : "chat"}
+      className="max-w-[min(80%,40rem)] data-[variant=ghost]:max-w-[min(80%,40rem)]"
+    >
       {!isAuthorLead && (
         <span
           className={cn(
@@ -96,7 +101,8 @@ export function MessageBubble({
         className={cn(
           "border-0 p-0",
           // An outline sets it apart from the words of who forwarded it
-          message.forwarded && "ring-1 ring-border ring-inset"
+          message.forwarded && "ring-1 ring-border ring-inset",
+          message.forwarded && isStickerOnly && "rounded-2xl!"
         )}
       >
         {message.forwarded && (
