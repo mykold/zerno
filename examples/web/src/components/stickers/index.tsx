@@ -3,8 +3,6 @@ import { lazy, Suspense } from "react"
 import { ErrorBoundary } from "@/components/error-boundary"
 import type { StickerPickerProps } from "./sticker-picker"
 
-export type { PickSticker } from "./sticker-picker"
-
 const LazyPicker = lazy(() => import("./sticker-picker"))
 
 export function StickerPicker(props: StickerPickerProps) {

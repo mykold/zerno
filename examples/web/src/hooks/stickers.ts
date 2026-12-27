@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import { useDocSelector, useDocuments } from "zerno-react"
@@ -7,6 +7,7 @@ import { useAppContext } from "@/app-context"
 import { UNDO_MS, useChannelContent } from "@/hooks/channels"
 import {
   isSticker,
+  type ZernoFile,
   type ZernoStickerFile,
   type ZernoStickerList,
 } from "@/service"
@@ -18,6 +19,29 @@ export function useMyStickers(): ZernoStickerFile[] {
   const { workspace } = useAppContext()
   const stickers = useDocSelector(workspace, (d) => d.stickers)
   return useMemo(() => (stickers ?? []).filter(isSticker).reverse(), [stickers])
+}
+
+// MARK: useUnsentSticker
+
+/** Picked for the next message and not sent yet */
+export interface UnsentSticker {
+  hash: string
+  /** One that comes with the app has an address */
+  picture: ZernoStickerFile | string
+  /** The sticker may have to be stored in the channel first */
+  load: () => Promise<ZernoFile>
+}
+
+// Survives a visit to another channel, like the unsent files
+const unsent = new Map<AutomergeUrl /* channel */, UnsentSticker | undefined>()
+
+export function useUnsentSticker(channelUrl: AutomergeUrl) {
+  const [sticker, setSticker] = useState(() => unsent.get(channelUrl))
+  const change = (next: UnsentSticker | undefined) => {
+    unsent.set(channelUrl, next)
+    setSticker(next)
+  }
+  return [sticker, change] as const
 }
 
 // MARK: useToggleMySticker

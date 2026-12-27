@@ -15,7 +15,7 @@ import { RecordButton, RecordingBar } from "@/components/channel/recording"
 import { UnsentFiles } from "@/components/channel/unsent-files"
 import { EventDialog, type EventDraft } from "@/components/events/event-dialog"
 import { EmojiPopover } from "@/components/chat/emoji-popover"
-import { StickerPicker, type PickSticker } from "@/components/stickers"
+import { StickerPicker } from "@/components/stickers"
 import { EmojiText } from "@/components/emoji"
 import { LiveInput } from "@/components/live-input"
 import { Button } from "@/components/ui/button"
@@ -34,6 +34,7 @@ import { useMessageEditing } from "@/hooks/message-editing"
 import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
 import { useTyping } from "@/hooks/presence"
+import { useUnsentSticker, type UnsentSticker } from "@/hooks/stickers"
 import { useVoiceRecorder } from "@/hooks/voice"
 import { useAddVoiceTexts } from "@/hooks/voice-text"
 import { channelLink } from "@/lib/channel-link"
@@ -101,6 +102,7 @@ export function Composer({ channel }: ComposerProps) {
   )
 
   const unsent = useUnsentFiles(channel.url)
+  const [sticker, setSticker] = useUnsentSticker(channel.url)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const addFiles = (files: File[]) => {
     composerRef.current?.focus()
@@ -110,7 +112,7 @@ export function Composer({ channel }: ComposerProps) {
   const [isNewPollOpen, setIsNewPollOpen] = useState(false)
   const [isNewEventOpen, setIsNewEventOpen] = useState(false)
 
-  const isEmpty = !content.trim() && unsent.files.length === 0
+  const isEmpty = !content.trim() && !sticker && unsent.files.length === 0
   const canSend = !isEmpty && unsent.preparingCount === 0
 
   // Left in the middle of it, the recording waits here like a picked file
@@ -133,16 +135,20 @@ export function Composer({ channel }: ComposerProps) {
     service.drafts.clear(draft)
     setContent("")
     unsent.clear()
+    setSticker(undefined)
     try {
+      const saved = await saveFiles(service, channel, account, files)
+      if (sticker) saved.unshift(await sticker.load())
       const listUrl = await send({
         content: message,
         replyTo: replyToId,
-        files: await saveFiles(service, channel, account, files),
+        files: saved,
       })
       addVoiceTexts(listUrl, files)
     } catch (e) {
       setContent(content)
       unsent.restore(files)
+      setSticker(sticker)
       service.drafts.reply({ ...draft, replyTo: replyToId })
       toast.error("Could not send message", {
         description: (e as Error).message,
@@ -188,8 +194,9 @@ export function Composer({ channel }: ComposerProps) {
     })
   }
 
-  // What is typed stays
-  const sendSticker: PickSticker = async (load) => {
+  // At once and alone, what is typed stays
+  const sendSticker = async ({ load }: UnsentSticker) => {
+    setSticker(undefined)
     if (replyToId) stopReplying()
     try {
       await send({ content: "", replyTo: replyToId, files: [await load()] })
@@ -307,11 +314,16 @@ export function Composer({ channel }: ComposerProps) {
             />
           )}
           <UnsentFiles
+            sticker={sticker}
             files={unsent.files}
             preparingCount={unsent.preparingCount}
             checkedId={checkedId}
             onChange={unsent.change}
             onRemove={unsent.remove}
+            onRemoveSticker={() => {
+              setSticker(undefined)
+              composerRef.current?.focus()
+            }}
           />
           {recorder.levels && (
             <RecordingBar
@@ -361,10 +373,9 @@ export function Composer({ channel }: ComposerProps) {
               stickers={(close) => (
                 <StickerPicker
                   channel={channel}
-                  onPick={(load) => {
-                    close()
-                    sendSticker(load)
-                  }}
+                  onPick={setSticker}
+                  onSend={sendSticker}
+                  onClose={close}
                 />
               )}
               onClose={() => composerRef.current?.focus()}

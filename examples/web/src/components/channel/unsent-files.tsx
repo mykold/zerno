@@ -1,13 +1,16 @@
 import { FileIcon, XIcon } from "lucide-react"
 
+import { UnsentPicture } from "@/components/stickers/sticker"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { UnsentSticker } from "@/hooks/stickers"
 import { fileUrl } from "@/lib/file-url"
 import type { ZernoUnsentFile } from "@/service"
 import { formatSize } from "@/utilities"
 import { UnsentVoice } from "./unsent-voice"
 
 export interface UnsentFilesProps {
+  sticker: UnsentSticker | undefined
   files: ZernoUnsentFile[]
   /** Picked files that are still being shrunk */
   preparingCount: number
@@ -15,21 +18,30 @@ export interface UnsentFilesProps {
   checkedId: string | undefined
   onChange: (file: ZernoUnsentFile) => void
   onRemove: (id: string) => void
+  onRemoveSticker: () => void
 }
 
 export function UnsentFiles({
+  sticker,
   files,
   preparingCount,
   checkedId,
   onChange,
   onRemove,
+  onRemoveSticker,
 }: UnsentFilesProps) {
-  if (files.length === 0 && preparingCount === 0) return null
+  if (!sticker && files.length === 0 && preparingCount === 0) return null
   return (
     <ul
       aria-label="Files to send"
       className="scrollbar-none flex gap-2 overflow-x-auto px-2 pt-2"
     >
+      {sticker && (
+        <li className="relative size-20 shrink-0">
+          <UnsentPicture picture={sticker.picture} />
+          <RemoveButton label="Remove sticker" onClick={onRemoveSticker} />
+        </li>
+      )}
       {files.map((file) => (
         <li key={file.id} className="relative shrink-0">
           {file.photo ? (
@@ -56,16 +68,10 @@ export function UnsentFiles({
               </span>
             </div>
           )}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-xs"
-            aria-label={`Remove ${file.name}`}
+          <RemoveButton
+            label={`Remove ${file.name}`}
             onClick={() => onRemove(file.id)}
-            className="absolute top-1 right-1 size-5 rounded-full shadow-sm pointer-coarse:size-6"
-          >
-            <XIcon className="size-3" />
-          </Button>
+          />
         </li>
       ))}
       {Array.from({ length: preparingCount }, (_, i) => (
@@ -74,5 +80,27 @@ export function UnsentFiles({
         </li>
       ))}
     </ul>
+  )
+}
+
+// MARK: Its parts
+
+interface RemoveButtonProps {
+  label: string
+  onClick: () => void
+}
+
+function RemoveButton({ label, onClick }: RemoveButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="icon-xs"
+      aria-label={label}
+      onClick={onClick}
+      className="absolute top-1 right-1 size-5 rounded-full shadow-sm pointer-coarse:size-6"
+    >
+      <XIcon className="size-3" />
+    </Button>
   )
 }

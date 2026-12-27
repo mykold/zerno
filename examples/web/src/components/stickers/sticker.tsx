@@ -1,7 +1,9 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ArrowDownIcon, ImageOffIcon } from "lucide-react"
 
+import { useAppContext } from "@/app-context"
 import { useFile } from "@/hooks/files"
+import type { UnsentSticker } from "@/hooks/stickers"
 import { fileUrl } from "@/lib/file-url"
 import type { ZernoStickerFile } from "@/service"
 
@@ -27,4 +29,24 @@ export function Sticker({ file }: { file: ZernoStickerFile }) {
       className="size-full object-contain"
     />
   )
+}
+
+/** One to pick, or already picked. Fills its parent */
+export function UnsentPicture({ picture }: Pick<UnsentSticker, "picture">) {
+  if (typeof picture !== "string") return <RequestedSticker file={picture} />
+  return (
+    <img
+      src={picture}
+      alt=""
+      draggable={false}
+      className="size-full object-contain"
+    />
+  )
+}
+
+function RequestedSticker({ file }: { file: ZernoStickerFile }) {
+  const { files } = useAppContext().service
+  // Its list is here already, the limit for loading has nothing to save
+  useEffect(() => files.request(file), [files, file])
+  return <Sticker file={file} />
 }

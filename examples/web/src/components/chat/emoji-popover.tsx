@@ -26,7 +26,7 @@ export interface EmojiPopoverProps {
   children: React.ReactNode
   onPick: (emoji: string) => void
   closeOnPick: boolean
-  /** A second tab with stickers, where they can be sent */
+  /** A second tab with stickers, where they can be picked */
   stickers?: (close: () => void) => React.ReactNode
   onCloseAutoFocus?: (e: Event) => void
 }
