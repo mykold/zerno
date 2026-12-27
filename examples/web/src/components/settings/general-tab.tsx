@@ -12,7 +12,9 @@ import { NotifyChoice } from "@/components/settings/notify-choice"
 import { NOTIFY_ABOUT_TEXT } from "@/lib/notify-about"
 import { DownloadItem } from "@/components/settings/download-item"
 import { Setting } from "@/components/settings/setting"
+import { VoiceTextSettings } from "@/components/settings/voice-text-settings"
 import { useTheme } from "@/components/theme-provider"
+import { canMakeText } from "@/lib/speech/speech"
 import { useIsTouch } from "@/hooks/browser"
 import { useInstall } from "@/hooks/install"
 import { askToNotify, canNotify, notifyPermission } from "@/hooks/notifications"
@@ -106,6 +108,7 @@ export function GeneralTab() {
       </Setting>
 
       <NotificationSettings />
+      {canMakeText && <VoiceTextSettings />}
 
       <Setting
         title="Load files automatically"

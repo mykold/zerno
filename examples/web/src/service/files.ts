@@ -1,3 +1,4 @@
+import type { ImmutableString } from "@automerge/automerge"
 import type { WebSocketNetworkAdapter } from "@automerge/automerge-repo-subduction-network-websocket"
 import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
@@ -55,6 +56,8 @@ export interface ZernoVoice {
   seconds: number
   /** How loud it is from the start to the end, a bar in a byte */
   wave: Uint8Array
+  /** What is said in it, made by the device of the author */
+  text?: ImmutableString
 }
 
 /** A file picked on this device and not sent yet */

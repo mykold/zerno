@@ -278,6 +278,7 @@ function MessageBody({
           ) : (
             <MessageBubble
               message={message}
+              ownListUrl={isOwn ? listUrl : undefined}
               votes={votes}
               actions={actions}
               swipe={swipe}

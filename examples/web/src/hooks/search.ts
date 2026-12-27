@@ -8,7 +8,7 @@ import { useDeviceOwners, useNames } from "@/hooks/accounts"
 import { labelMentions } from "@/lib/mentions"
 import {
   isPhoto,
-  messageText,
+  searchedText,
   type FoundMessage,
   type ZernoChannel,
   type ZernoMessage,
@@ -75,7 +75,7 @@ export function useMessageSearch(args: {
     const stop = new AbortController()
     const matches = (message: ZernoMessage) => {
       if (kind && !hasKind(message, kind)) return false
-      const text = labelMentions(messageText(message), nameOf)
+      const text = labelMentions(searchedText(message), nameOf)
       return text.toLowerCase().includes(query)
     }
 

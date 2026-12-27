@@ -1,4 +1,4 @@
-import { MicIcon, SendHorizontalIcon, Trash2Icon } from "lucide-react"
+import { MicIcon, SendHorizontalIcon, TextIcon, Trash2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { VoiceWave } from "@/components/voice-wave"
+import { canMakeText } from "@/lib/speech/speech"
 import { secondsOf } from "@/lib/voice-recorder"
 import { formatDuration } from "@/utilities"
 
@@ -45,11 +46,18 @@ export function RecordButton({ disabled, onClick }: RecordButtonProps) {
 export interface RecordingBarProps {
   levels: number[]
   onDelete: () => void
+  /** Shows its text before it is sent */
+  onCheck: () => void
   onSend: () => void
 }
 
 /** Stands in place of the text while it is recording */
-export function RecordingBar({ levels, onDelete, onSend }: RecordingBarProps) {
+export function RecordingBar({
+  levels,
+  onDelete,
+  onCheck,
+  onSend,
+}: RecordingBarProps) {
   const latest = levels.slice(-SHOWN_LEVELS)
   const silence = Array<number>(SHOWN_LEVELS - latest.length).fill(0)
   const bars = [...silence, ...latest].map((level) => Math.min(level / LOUD, 1))
@@ -77,6 +85,25 @@ export function RecordingBar({ levels, onDelete, onSend }: RecordingBarProps) {
       >
         {formatDuration(secondsOf(levels))}
       </span>
+      {canMakeText && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Check the text first"
+              onClick={onCheck}
+              className="rounded-xl text-muted-foreground hover:text-foreground"
+            >
+              <TextIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="text-xs">
+            Check the text first
+          </TooltipContent>
+        </Tooltip>
+      )}
       <Button
         type="button"
         size="icon"
