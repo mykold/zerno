@@ -26,6 +26,14 @@ function readText(doc: unknown, path: Prop[]): string | undefined {
   return value;
 }
 
+/** A `<textarea>`, or an editor that can do the same */
+export interface TextField {
+  readonly value: string;
+  readonly selectionStart: number;
+  readonly selectionEnd: number;
+  setSelectionRange(start: number, end: number): void;
+}
+
 export interface UseDocTextOptions {
   /** How long typing has to pause before it is written, in ms. */
   pause?: number;
@@ -57,7 +65,7 @@ export interface UseDocTextOptions {
 export function useDocText<T>(
   handle: DocHandle<T>,
   path: Prop[],
-  textarea: React.RefObject<HTMLTextAreaElement | null>,
+  textarea: React.RefObject<TextField | null>,
   { message, pause = PAUSE_MS }: UseDocTextOptions = {},
 ): [string, (text: string) => void] {
   const pathKey = JSON.stringify(path);

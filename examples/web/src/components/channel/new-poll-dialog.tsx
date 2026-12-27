@@ -92,6 +92,7 @@ export function NewPollDialog({ open, setOpen, onSend }: NewPollDialogProps) {
           className="space-y-4"
         >
           <Input
+            data-emoji-codes
             autoFocus
             value={draft.question}
             maxLength={300}
@@ -105,6 +106,7 @@ export function NewPollDialog({ open, setOpen, onSend }: NewPollDialogProps) {
             {draft.options.map((option, index) => (
               <div key={index} className="flex items-center gap-1">
                 <Input
+                  data-emoji-codes
                   value={option}
                   maxLength={100}
                   onChange={(e) => setOption(index, e.target.value)}

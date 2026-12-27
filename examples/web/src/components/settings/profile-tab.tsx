@@ -85,6 +85,7 @@ function ProfileForm({ id, profile }: { id: string; profile: ZernoProfile }) {
         <InputGroup>
           <InputGroupInput
             id="profile-name"
+            data-emoji-codes
             value={name}
             maxLength={MAX_NAME_LENGTH}
             onChange={(e) => setName(e.target.value)}

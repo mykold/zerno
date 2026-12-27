@@ -177,14 +177,15 @@ export function useDroppedFiles(onFiles: (files: File[]) => void) {
     window.addEventListener("dragenter", onDragEnter)
     window.addEventListener("dragleave", onDragLeave)
     window.addEventListener("dragover", onDragOver)
-    window.addEventListener("drop", onDrop)
-    window.addEventListener("paste", onPaste)
+    // Before the editor of the message, which would take them as text
+    window.addEventListener("drop", onDrop, true)
+    window.addEventListener("paste", onPaste, true)
     return () => {
       window.removeEventListener("dragenter", onDragEnter)
       window.removeEventListener("dragleave", onDragLeave)
       window.removeEventListener("dragover", onDragOver)
-      window.removeEventListener("drop", onDrop)
-      window.removeEventListener("paste", onPaste)
+      window.removeEventListener("drop", onDrop, true)
+      window.removeEventListener("paste", onPaste, true)
     }
   }, [])
 

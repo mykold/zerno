@@ -84,7 +84,7 @@ export default function NoteText({ text, changes }: HistoryText) {
 
   return (
     <>
-      <div ref={parent} className="note-text text-base leading-7" />
+      <div ref={parent} className="live-text note-text text-base leading-7" />
       {cards}
     </>
   )

@@ -1,104 +1,120 @@
-.note-text .cm-editor {
+.live-text .cm-editor {
   height: 100%;
   outline: none;
 }
 
-.note-text .cm-scroller {
+.live-text .cm-scroller {
   overflow: visible;
   font-family: inherit;
   line-height: inherit;
 }
 
-.note-text .cm-content {
+.live-text .cm-content {
   min-height: 100%;
-  padding: 1.25rem 1.5rem 4rem;
+  padding: 0;
   caret-color: var(--foreground);
 }
 
-.note-text .cm-line {
+.note-text .cm-content {
+  padding: 1.25rem 1.5rem 4rem;
+}
+
+.live-text .cm-line {
   padding: 0;
 }
 
-.note-text .cm-placeholder {
+.live-text .cm-placeholder {
   color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
 }
 
 /* MARK: Markdown */
 
-.note-text .md-h1 {
+.live-text .md-h1 {
   padding-top: 0.5rem;
   font-size: 1.1875rem;
   line-height: 1.875rem;
   font-weight: 600;
 }
 
-.note-text .md-h2 {
+.live-text .md-h2 {
   padding-top: 0.5rem;
   font-size: 1.0625rem;
   line-height: 1.75rem;
   font-weight: 600;
 }
 
-.note-text .md-h3 {
+.live-text .md-h3 {
   padding-top: 0.25rem;
   font-weight: 600;
 }
 
-.note-text .md-strong {
+.live-text .md-strong {
   font-weight: 600;
 }
 
-.note-text .md-emphasis {
+.live-text .md-emphasis {
   font-style: italic;
 }
 
-.note-text .md-strike {
+.live-text .md-strike {
   text-decoration: line-through;
 }
 
-.note-text .md-mark {
+/* As in `Emoji`, but not a box of its own: the caret goes through it */
+.live-text .md-emoji {
+  font-family: var(--font-emoji);
+  font-size: 1.25em;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  vertical-align: -0.12em;
+  color: #010101;
+}
+
+.live-text .md-mark {
   color: var(--muted-foreground);
 }
 
-.note-text .md-done {
+.live-text .md-done {
   color: var(--muted-foreground);
   text-decoration: line-through;
 }
 
-.note-text .md-link {
+.live-text .md-link {
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.note-text .md-code,
-.note-text .md-code-line {
+.live-text .md-code,
+.live-text .md-code-line {
   background: color-mix(in oklab, var(--foreground) 10%, transparent);
   font-family: ui-monospace, monospace;
   font-size: 0.875em;
 }
 
-.note-text .md-code {
+.live-text .md-code {
+  line-height: 1;
   border-radius: 0.25rem;
   padding-inline: 0.25rem;
 }
 
-.note-text .md-code-line {
+.live-text .md-code-line {
   padding-inline: 0.5rem;
 }
 
-.note-text .md-quote {
+.live-text .md-quote {
   border-left: 2px solid var(--border);
   padding-left: 0.75rem;
   color: var(--muted-foreground);
 }
 
-.note-text .md-rule {
+.live-text .md-rule {
   background: linear-gradient(var(--border), var(--border)) center / 100% 1px
     no-repeat;
 }
 
-.note-text input[type="checkbox"] {
+.live-text input[type="checkbox"] {
   width: 1.125rem;
   height: 1.125rem;
   margin: 0 0.25rem 0 0;
@@ -108,12 +124,12 @@
   vertical-align: -0.2rem;
 }
 
-.note-text input[type="checkbox"]:checked {
+.live-text input[type="checkbox"]:checked {
   border-color: var(--foreground);
   background: var(--foreground);
 }
 
-.note-text input[type="checkbox"]:checked::after {
+.live-text input[type="checkbox"]:checked::after {
   display: block;
   width: 0.3125rem;
   height: 0.5625rem;
@@ -124,18 +140,18 @@
   content: "";
 }
 
-.note-text input[type="checkbox"]:enabled {
+.live-text input[type="checkbox"]:enabled {
   cursor: pointer;
 }
 
 @media (pointer: coarse) {
-  .note-text input[type="checkbox"] {
+  .live-text input[type="checkbox"] {
     width: 1.375rem;
     height: 1.375rem;
     vertical-align: -0.35rem;
   }
 
-  .note-text input[type="checkbox"]:checked::after {
+  .live-text input[type="checkbox"]:checked::after {
     margin-block: 0.1875rem;
   }
 }

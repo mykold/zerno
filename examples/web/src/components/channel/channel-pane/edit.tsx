@@ -46,6 +46,7 @@ export function EditView({ channelUrl, setView }: ViewProps) {
           <Label htmlFor="channel-name">Name</Label>
           <Input
             id="channel-name"
+            data-emoji-codes
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoFocus

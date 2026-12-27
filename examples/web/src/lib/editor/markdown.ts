@@ -31,6 +31,7 @@ import {
 } from "@lezer/markdown"
 
 import { isEmbed } from "@/lib/editor/embeds"
+import { emoji } from "@/lib/editor/emoji"
 
 // The text stays Markdown. It is shown the way it looks, and the marks appear
 // where the caret is.
@@ -356,6 +357,7 @@ export function liveMarkdown(onOpenLink: (href: string) => void): Extension {
       ],
     }),
     looks,
+    emoji,
     openLinks(onOpenLink),
     Prec.high(
       keymap.of([

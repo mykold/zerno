@@ -258,6 +258,7 @@ function ContactEditor({
       className="grid gap-2"
     >
       <Field
+        data-emoji-codes
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         aria-label={field === "name" ? "Your name for them" : "Note"}

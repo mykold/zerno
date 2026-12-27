@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react"
 
+import type { LiveField } from "@/components/live-input"
 import { isPressed, SHORTCUTS, type ShortcutName } from "@/lib/shortcuts"
 
 export function useMediaQuery(query: string): boolean {
@@ -265,7 +266,7 @@ export function useShortcut(
 
 /** A printable key pressed outside any field starts a message */
 export function useTypeAnywhere(
-  composerRef: React.RefObject<HTMLTextAreaElement | null>,
+  composerRef: React.RefObject<LiveField | null>,
   enabled: boolean
 ) {
   useEffect(() => {

@@ -231,7 +231,7 @@ const name = useDocSelector(handle, (doc) => doc.name);
 function useDocText<T>(
   handle: DocHandle<T>,
   path: Prop[],
-  textarea: React.RefObject<HTMLTextAreaElement | null>,
+  textarea: React.RefObject<TextField | null>,
   { message, pause = PAUSE_MS }: UseDocTextOptions = {},
 ): [string, (text: string) => void]
 ```
@@ -468,6 +468,17 @@ type DocumentProgress =
   | "unloaded"
   | "failed";
 ```
+
+```ts
+interface TextField {
+  readonly value: string;
+  readonly selectionStart: number;
+  readonly selectionEnd: number;
+  setSelectionRange(start: number, end: number): void;
+}
+```
+
+A `<textarea>`, or an editor that can do the same
 
 ```ts
 type UseDocumentChangeFn<T> = (
