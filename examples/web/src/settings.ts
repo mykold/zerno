@@ -38,6 +38,8 @@ export interface Settings {
   /** How a message is told about: with a sound, and by the system */
   sound: boolean
   notifications: boolean
+  /** What was written, or only by whom */
+  showsText: boolean
   notifyAbout: Exclude<NotifyAbout, "nothing">
   /** Nothing at all for now, whatever the others say */
   isMuted: boolean
@@ -72,6 +74,7 @@ export const defaultSettings: Settings = {
   sound: true,
   // A browser asks first
   notifications: isDesktopApp,
+  showsText: true,
   notifyAbout: "forYou",
   isMuted: false,
   channelNotifyAbout: {},
@@ -121,6 +124,7 @@ function storeSettings(next: Settings) {
 const LIVE_SETTINGS: (keyof Settings)[] = [
   "sound",
   "notifications",
+  "showsText",
   "notifyAbout",
   "isMuted",
   "channelNotifyAbout",

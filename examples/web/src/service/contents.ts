@@ -4,6 +4,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { CurrentChannel, ZernoChannel, ZernoInvite } from "./channels.js"
 import type { ZernoNoteInfo } from "./notes.js"
 import { isOldChannel, splitOldChannel } from "./old-channels.js"
+import { isPush, type ZernoPush } from "./push-format.js"
 
 export const DEVICE_KINDS = ["phone", "tablet", "desktop"] as const
 export type DeviceKind = (typeof DEVICE_KINDS)[number]
@@ -26,6 +27,14 @@ export interface ZernoIndex {
   profile?: AutomergeUrl /* ZernoProfile */
   /** Only while its account shows it */
   kind?: DeviceKind
+  /** Missing if the device is not to be told about the channel */
+  push?: ZernoPush
+}
+
+export interface DevicePush {
+  device: string
+  account: string
+  push: ZernoPush
 }
 
 export interface IndexInfo {
@@ -42,6 +51,8 @@ export interface ChannelContent extends ZernoShared {
   stickers: Record<string /* Device id */, AutomergeUrl /* ZernoStickerList */>
   profiles: NonNullable<ZernoChannel["profiles"]>
   kinds: Record<string /* Device id */, DeviceKind>
+  /** Also of those who left, ask who is a member now */
+  pushes: DevicePush[]
   /** Devices whose index did not arrive yet */
   missing: number
 }
@@ -53,6 +64,7 @@ export const NO_CONTENT: ChannelContent = {
   stickers: {},
   profiles: {},
   kinds: {},
+  pushes: [],
   notes: {},
   invites: {},
   missing: 0,
@@ -74,6 +86,7 @@ export function contentOf(args: {
     stickers: {},
     profiles: { ...channel.profiles },
     kinds: {},
+    pushes: [],
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
     missing: 0,
@@ -92,6 +105,9 @@ export function contentOf(args: {
     // Anyone can write anything in their own index
     if (index.kind && DEVICE_KINDS.includes(index.kind)) {
       content.kinds[device] = index.kind
+    }
+    if (isPush(index.push)) {
+      content.pushes.push({ device, account: index.account, push: index.push })
     }
   }
   return content

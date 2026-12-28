@@ -119,6 +119,16 @@ export class ChannelService {
     return power?.atLeast(Power.admin()) ?? false
   }
 
+  /** Whether this account can write in it, not before it is upgraded */
+  async canWrite(channel: ZernoChannel, account: string): Promise<boolean> {
+    if (isOldChannel(channel)) return false
+    return await this.zerno.power.hasAtLeast({
+      id: channel.shared,
+      member: account,
+      power: Power.edit(),
+    })
+  }
+
   /** The channel that is used now instead of this one, or this one */
   async findCurrent(
     channelUrl: AutomergeUrl

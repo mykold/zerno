@@ -12,6 +12,7 @@ import {
   type ZernoFile,
 } from "./files.js"
 import type { OutboxService } from "./outbox.js"
+import type { PushService } from "./push.js"
 import {
   lastVote,
   toggleOption,
@@ -131,6 +132,7 @@ export class MessageService {
   private readonly files: FileService
   private readonly contents: ContentService
   private readonly outbox: OutboxService
+  private readonly push: PushService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
   // Those whose account is not known yet are by their device
   private readonly devices = new Map<
@@ -146,12 +148,14 @@ export class MessageService {
     zerno: Zerno,
     files: FileService,
     contents: ContentService,
-    outbox: OutboxService
+    outbox: OutboxService,
+    push: PushService
   ) {
     this.zerno = zerno
     this.files = files
     this.contents = contents
     this.outbox = outbox
+    this.push = push
   }
 
   /**
@@ -381,6 +385,7 @@ export class MessageService {
       d.clock = clock
       d.messages.push(message)
     })
+    this.push.add(args.channel, message.id)
     this.outbox.add(messageList, message.id)
     await stored
     return messageList.url
