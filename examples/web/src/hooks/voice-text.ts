@@ -6,6 +6,7 @@ import { useAppContext } from "@/app-context"
 import {
   packOf,
   PACKS,
+  possibleLanguages,
   SHARED_SIZE,
   type LanguagePack,
 } from "@/lib/speech/packs"
@@ -17,7 +18,7 @@ import {
   textOf,
 } from "@/lib/speech/speech"
 import type { ZernoUnsentFile, ZernoVoiceFile } from "@/service"
-import { settings } from "@/settings"
+import { changeSettings, settings } from "@/settings"
 
 // MARK: useLanguagePacks
 
@@ -130,7 +131,9 @@ export type SpokenTextState =
 /** Makes the text of a sound, asks for the languages when there are none */
 export function useSpokenText(args: {
   load: () => Promise<Blob>
-  onText: (text: string) => void
+  onText: (text: string, language: string) => void
+  /** What you said yourself */
+  isOwn: boolean
 }) {
   const [state, setState] = useState<SpokenTextState>()
 
@@ -142,13 +145,16 @@ export function useSpokenText(args: {
         return
       }
       setState({ status: "making" })
-      const heard = await textOf(await args.load(), language)
+      const languages = language
+        ? [language]
+        : possibleLanguages(settings.spokenLanguage)
+      const heard = await textOf(await args.load(), languages)
       if ("missing" in heard) {
         setState({ status: "missing", language: heard.missing })
       } else if (!heard.text) {
         setState({ status: "silent" })
       } else {
-        args.onText(heard.text)
+        args.onText(heard.text, heard.language!)
         setState(undefined)
       }
     } catch (e) {
@@ -164,13 +170,24 @@ export function useSpokenText(args: {
     if (packs.own?.includes(pack) || (await getPack(pack))) await make(language)
   }
 
-  return { state, make, download }
+  /** The next ones are heard in it too, or it would be chosen each time */
+  const pick = async (language: string) => {
+    if (args.isOwn) changeSettings({ spokenLanguage: language })
+    await make(language)
+  }
+
+  return { state, make, pick, download }
 }
 
 // MARK: useVoiceText
 
+interface MadeText {
+  text: string
+  language?: string
+}
+
 // What was made for yourself out of the messages of others, until the page closes
-const made = new Map<string /* ZernoFile.id */, string>()
+const made = new Map<string /* ZernoFile.id */, MadeText>()
 
 /** `ownListUrl` is of the list with the message, when the message is yours */
 export function useVoiceText(
@@ -180,12 +197,13 @@ export function useVoiceText(
   const { service } = useAppContext()
   const [isAsked, setIsAsked] = useState(false)
   const [own, setOwn] = useState(() => made.get(file.id))
-  const text = own ?? file.voice.text?.val
+  const text = own?.text ?? file.voice.text?.val
+  const language = own?.language ?? file.voice.language?.val
 
-  const save = async (text: string) => {
+  const save = async (text: string, language?: string) => {
     if (!ownListUrl) {
-      made.set(file.id, text)
-      setOwn(text)
+      made.set(file.id, { text, language })
+      setOwn({ text, language })
       return
     }
     try {
@@ -193,6 +211,7 @@ export function useVoiceText(
         listUrl: ownListUrl,
         fileId: file.id,
         text,
+        language,
       })
     } catch (e) {
       const description = (e as Error).message
@@ -200,12 +219,13 @@ export function useVoiceText(
     }
   }
 
-  const { state, make, download } = useSpokenText({
+  const { state, make, pick, download } = useSpokenText({
     load: async () => new Blob((await service.files.load(file)) as BlobPart[]),
-    onText: async (text) => {
-      await save(text)
+    onText: async (text, language) => {
+      await save(text, language)
       setIsAsked(true)
     },
+    isOwn: !!ownListUrl,
   })
 
   // Asked for but not there, as when the languages were not chosen
@@ -220,7 +240,7 @@ export function useVoiceText(
     if (text === undefined && (!state || state.status === "missing")) make()
   }
 
-  return { text, isOpen, state, toggle, save, make, download }
+  return { text, language, isOpen, state, toggle, save, pick, download }
 }
 
 // MARK: useAddVoiceTexts
@@ -237,12 +257,16 @@ export function useAddVoiceTexts() {
       const own = packs.own ?? (await readPacks())
       if (own.length === 0) return
       for (const { id, bytes } of voices) {
-        const heard = await textOf(new Blob([bytes as BlobPart]))
+        const heard = await textOf(
+          new Blob([bytes as BlobPart]),
+          possibleLanguages(settings.spokenLanguage)
+        )
         if ("missing" in heard || !heard.text) continue
         await service.messages.setVoiceText({
           listUrl,
           fileId: id,
           text: heard.text,
+          language: heard.language,
         })
       }
     } catch (e) {

@@ -37,9 +37,35 @@ export function packOf(language: string): LanguagePack | undefined {
   return PACKS.find(({ languages }) => languages.includes(language))
 }
 
+// They sound alike, and the model takes one for the other
+const ALIKE = [
+  ["uk", "ru"],
+  ["cs", "sk"],
+]
+
+function browserLanguages(): string[] {
+  return navigator.languages.map((tag) => tag.split("-")[0])
+}
+
+/** What a voice message can be in: of those that sound alike only yours, when it is known */
+export function possibleLanguages(spoken: string): string[] {
+  const codes = browserLanguages()
+  let possible = PACKS.flatMap(({ languages }) => languages)
+  for (const alike of ALIKE) {
+    const yours = alike.includes(spoken)
+      ? [spoken]
+      : alike.filter((code) => codes.includes(code))
+    if (yours.length !== 1) continue
+    possible = possible.filter(
+      (code) => code === yours[0] || !alike.includes(code)
+    )
+  }
+  return possible
+}
+
 /** What the browser says that you read, to begin with */
 export function likelyPacks(): LanguagePack[] {
-  const codes = navigator.languages.map((tag) => tag.split("-")[0])
+  const codes = browserLanguages()
   const likely = PACKS.filter(({ languages }) =>
     languages.some((code) => codes.includes(code))
   )

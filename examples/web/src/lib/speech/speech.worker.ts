@@ -1,4 +1,5 @@
-import { openModelFolder } from "./model-folder"
+import { AppFiles, type FileAnswer, type FileCall } from "./app-files"
+import { BrowserFiles, type ModelFiles } from "./model-files"
 import {
   MODEL_VERSION,
   packOf,
@@ -17,52 +18,39 @@ const ERROR_SIZE = 512
 
 // MARK: Files
 
-/** Only in a worker, so not in the types of the page */
-interface SyncAccessHandle {
-  write(bytes: Uint8Array): number
-  truncate(size: number): void
-  flush(): void
-  close(): void
+let files: Promise<ModelFiles> | undefined
+
+function openFiles(inApp: boolean): Promise<ModelFiles> {
+  files ??= inApp ? AppFiles.open(askPage) : BrowserFiles.open()
+  return files
 }
 
-async function sizeOf(folder: FileSystemDirectoryHandle, name: string) {
-  try {
-    const file = await (await folder.getFileHandle(name)).getFile()
-    return file.size
-  } catch (e) {
-    if ((e as Error).name === "NotFoundError") return 0
-    throw e
-  }
+const calls = new Map<
+  number,
+  { resolve: (result: unknown) => void; reject: (error: Error) => void }
+>()
+let lastCall = 0
+
+function askPage(file: FileCall): Promise<unknown> {
+  const call = ++lastCall
+  return new Promise((resolve, reject) => {
+    calls.set(call, { resolve, reject })
+    tell({ call, file })
+  })
 }
 
-async function read(name: string): Promise<Blob> {
-  const folder = await openModelFolder()
-  return await (await folder.getFileHandle(name)).getFile()
+function onFileAnswer(answer: FileAnswer) {
+  const asked = calls.get(answer.call)!
+  calls.delete(answer.call)
+  if ("error" in answer) asked.reject(answer.error)
+  else asked.resolve(answer.result)
 }
 
-async function write(name: string, parts: Uint8Array[]) {
-  const folder = await openModelFolder()
-  const handle = await folder.getFileHandle(name, { create: true })
-  const access = await (
-    handle as unknown as {
-      createSyncAccessHandle(): Promise<SyncAccessHandle>
-    }
-  ).createSyncAccessHandle()
-  try {
-    access.truncate(0)
-    for (const part of parts) {
-      if (access.write(part) !== part.length) {
-        throw new Error("There is not enough space on this device")
-      }
-    }
-    access.flush()
-  } finally {
-    access.close()
-  }
-}
-
-async function unpacked(name: string): Promise<Uint8Array<ArrayBuffer>> {
-  const packed = (await read(name)).stream()
+async function unpacked(
+  files: ModelFiles,
+  name: string
+): Promise<Uint8Array<ArrayBuffer>> {
+  const packed = (await files.read(name)).stream()
   const stream = packed.pipeThrough(new DecompressionStream("gzip"))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
@@ -70,7 +58,7 @@ async function unpacked(name: string): Promise<Uint8Array<ArrayBuffer>> {
 async function download(
   name: string,
   onProgress: (bytes: number) => void
-): Promise<Uint8Array<ArrayBuffer>[]> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const response = await fetch(`/models/${MODEL_VERSION}/${name}`)
   // Where there are no models, the page of the app is the answer
   const isPage = response.headers.get("content-type")?.includes("text/html")
@@ -79,51 +67,51 @@ async function download(
   const reader = response.body!.getReader()
   for (;;) {
     const { done, value } = await reader.read()
-    if (done) return parts
+    if (done) break
     parts.push(value)
     onProgress(value.length)
   }
+  return new Uint8Array(await new Blob(parts).arrayBuffer())
 }
 
 /** The faster build, where the browser can run it */
 async function downloadEngine(onProgress: (bytes: number) => void) {
   const fast = await download("tinyasr-relaxed.wasm", onProgress)
-  const bytes = new Uint8Array(await new Blob(fast).arrayBuffer())
-  if (WebAssembly.validate(bytes)) return fast
+  if (WebAssembly.validate(fast)) return fast
   return await download("tinyasr.wasm", () => {})
 }
 
 /** A pack that came only in part is not there */
-async function packsOnDevice(): Promise<string[]> {
-  const folder = await openModelFolder()
+async function packsOnDevice(files: ModelFiles): Promise<string[]> {
+  const sizes = await files.sizes()
   const ids: string[] = []
   for (const { id, size } of PACKS) {
-    if ((await sizeOf(folder, id)) === size) ids.push(id)
+    if (sizes.get(id) === size) ids.push(id)
   }
   return ids
 }
 
 async function downloadPack(
+  files: ModelFiles,
   pack: LanguagePack,
   onProgress: (bytes: number) => void
 ) {
-  const folder = await openModelFolder()
+  const sizes = await files.sizes()
   for (const name of SHARED_FILES) {
-    if (await sizeOf(folder, name)) continue
-    await write(name, await download(name, onProgress))
+    if (sizes.has(name)) continue
+    await files.write(name, await download(name, onProgress))
   }
-  if (!(await sizeOf(folder, "engine"))) {
-    await write("engine", await downloadEngine(onProgress))
+  if (!sizes.has("engine")) {
+    await files.write("engine", await downloadEngine(onProgress))
   }
-  await write(pack.id, await download(pack.id, onProgress))
+  await files.write(pack.id, await download(pack.id, onProgress))
 }
 
 /** With the last pack goes all that they shared */
-async function removePack(id: string) {
-  const folder = await openModelFolder()
-  await folder.removeEntry(id)
-  if ((await packsOnDevice()).length > 0) return
-  for (const name of [...SHARED_FILES, "engine"]) await folder.removeEntry(name)
+async function removePack(files: ModelFiles, id: string) {
+  await files.remove(id)
+  if ((await packsOnDevice(files)).length > 0) return
+  for (const name of (await files.sizes()).keys()) await files.remove(name)
 }
 
 // MARK: Engine
@@ -172,12 +160,19 @@ interface Word {
 }
 
 class Engine {
+  private readonly files: ModelFiles
   private readonly api: Exports
   private readonly vad: Uint8Array
   private readonly detector: number
   private readonly models = new Map<string /* LanguagePack.id */, number>()
 
-  private constructor(api: Exports, vad: Uint8Array, detector: Uint8Array) {
+  private constructor(
+    files: ModelFiles,
+    api: Exports,
+    vad: Uint8Array,
+    detector: Uint8Array
+  ) {
+    this.files = files
     this.api = api
     this.vad = vad
     this.detector = this.lend([detector], (at) =>
@@ -187,15 +182,16 @@ class Engine {
     this.lend([vad], (at) => api.tinylid_set_vad(this.detector, at, vad.length))
   }
 
-  static async open(): Promise<Engine> {
-    const code = await (await read("engine")).arrayBuffer()
+  static async open(files: ModelFiles): Promise<Engine> {
+    const code = await (await files.read("engine")).arrayBuffer()
     const { instance } = await WebAssembly.instantiate(code, {
       env: { now: () => performance.now() / 1000 },
     })
     return new Engine(
+      files,
       instance.exports as unknown as Exports,
-      await unpacked("vad"),
-      await unpacked("language")
+      await unpacked(files, "vad"),
+      await unpacked(files, "language")
     )
   }
 
@@ -222,11 +218,10 @@ class Engine {
   }
 
   /** `undefined` when nobody speaks */
-  detect(samples: Float32Array): string | undefined {
+  detect(samples: Float32Array, languages: string[]): string | undefined {
     const part = samples.subarray(0, LANGUAGE_PART)
-    const candidates = PACKS.flatMap(({ languages }) => languages)
     return this.lend(
-      [bytesOf(part), cText(candidates.join()), new Uint8Array(32)],
+      [bytesOf(part), cText(languages.join()), new Uint8Array(32)],
       (samplesAt, candidatesAt, languageAt) => {
         const found = this.api.tinylid_detect(
           this.detector,
@@ -245,7 +240,7 @@ class Engine {
   private async model(pack: LanguagePack): Promise<number> {
     const loaded = this.models.get(pack.id)
     if (loaded) return loaded
-    const bytes = await unpacked(pack.id)
+    const bytes = await unpacked(this.files, pack.id)
     const model = this.lend(
       [bytes, this.vad, new Uint8Array(ERROR_SIZE)],
       (at, vadAt, errorAt) => {
@@ -320,35 +315,41 @@ function cText(text: string): Uint8Array {
 
 let engine: Promise<Engine> | undefined
 
-async function listen(samples: Float32Array, asked?: string): Promise<Heard> {
-  engine ??= Engine.open()
+async function listen(
+  files: ModelFiles,
+  samples: Float32Array,
+  languages: string[]
+): Promise<Heard> {
+  engine ??= Engine.open(files)
   const opened = await engine
-  const language = asked ?? opened.detect(samples)
+  const language =
+    languages.length === 1 ? languages[0] : opened.detect(samples, languages)
   if (!language) return { text: "" }
-  if (!(await packsOnDevice()).includes(packOf(language)!.id)) {
+  if (!(await packsOnDevice(files)).includes(packOf(language)!.id)) {
     return { missing: language }
   }
-  return { text: await opened.transcribe(samples, language) }
+  return { text: await opened.transcribe(samples, language), language }
 }
 
 async function answer(request: SpeechRequest): Promise<unknown> {
+  const files = await openFiles(request.inApp)
   switch (request.type) {
     case "list":
-      return await packsOnDevice()
+      return await packsOnDevice(files)
     case "download": {
       const pack = PACKS.find(({ id }) => id === request.pack)!
       let bytes = 0
-      await downloadPack(pack, (more) => {
+      await downloadPack(files, pack, (more) => {
         bytes += more
         tell({ id: request.id, progress: Math.min(bytes / pack.size, 1) })
       })
       return
     }
     case "remove":
-      await removePack(request.pack)
+      await removePack(files, request.pack)
       return
     case "listen":
-      return await listen(request.samples, request.language)
+      return await listen(files, request.samples, request.languages)
   }
 }
 
@@ -358,12 +359,21 @@ function tell(message: SpeechAnswer) {
 
 // One at a time: two would load the same model twice
 let last: Promise<void> = Promise.resolve()
-onmessage = ({ data }: MessageEvent<SpeechRequest>) => {
+
+function onRequest(request: SpeechRequest) {
   last = last.then(async () => {
     try {
-      tell({ id: data.id, result: await answer(data) })
+      tell({ id: request.id, result: await answer(request) })
     } catch (e) {
-      tell({ id: data.id, error: e as Error })
+      // The next one starts anew
+      files = undefined
+      engine = undefined
+      tell({ id: request.id, error: e as Error })
     }
   })
+}
+
+onmessage = ({ data }: MessageEvent<SpeechRequest | FileAnswer>) => {
+  if ("call" in data) onFileAnswer(data)
+  else onRequest(data)
 }

@@ -52,6 +52,8 @@ export interface Settings {
   voiceSpeed: VoiceSpeed
   /** Your voice messages get their text after they are sent */
   voiceText: boolean
+  /** The one you chose last for what you recorded, a code or empty */
+  spokenLanguage: string
   /** Percent, of everything that the app plays itself */
   volume: number
   /** In pixels, when the notes are next to the chat */
@@ -80,6 +82,7 @@ export const defaultSettings: Settings = {
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
   voiceSpeed: 1,
   voiceText: true,
+  spokenLanguage: "",
   volume: 100,
   notesWidth: 480,
   notesSort: "edited",
@@ -127,6 +130,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "loadLimit",
   "voiceSpeed",
   "voiceText",
+  "spokenLanguage",
   "volume",
   "notesWidth",
   "notesSort",

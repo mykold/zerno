@@ -60,6 +60,8 @@ export interface ZernoVoice {
   wave: Uint8Array
   /** What is said in it, made by the device of the author */
   text?: ImmutableString
+  /** The code of the language that it was heard in, missing in older ones */
+  language?: ImmutableString
 }
 
 /** A file picked on this device and not sent yet */
