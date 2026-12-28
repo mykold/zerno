@@ -1,17 +1,7 @@
-import { UsersIcon } from "lucide-react"
-
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountName, ProfileContent } from "@/components/account-name"
 import { AccountStatus } from "@/components/account-status"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useOnlineGroups, usePeople } from "@/hooks/presence"
 
@@ -34,7 +24,7 @@ function PeopleFrame({ children }: { children: React.ReactNode }) {
   return (
     <section
       aria-labelledby="home-people"
-      className="shrink-0 px-6 pb-10 @4xl/page:sticky @4xl/page:top-0 @4xl/page:h-dvh @4xl/page:w-72 @4xl/page:overflow-y-auto @4xl/page:border-l @4xl/page:px-4 @4xl/page:pt-10"
+      className="shrink-0 px-6 pb-10 max-md:px-4 @4xl/page:sticky @4xl/page:top-0 @4xl/page:h-dvh @4xl/page:w-72 @4xl/page:overflow-y-auto @4xl/page:border-l @4xl/page:px-4 @4xl/page:pt-10"
     >
       <div className="mx-auto max-w-4xl">
         <h2 id="home-people" className="text-lg font-semibold">
@@ -58,38 +48,6 @@ export function PeopleColumnSkeleton() {
         ))}
       </div>
     </PeopleFrame>
-  )
-}
-
-// MARK: PeopleItem
-
-/** On phones, where the channel list takes the place of the recent channels */
-export function PeopleItem() {
-  const people = usePeople()
-  if (!people || people.length === 0) return null
-
-  return (
-    <SidebarMenuItem>
-      <Dialog>
-        <DialogTrigger asChild>
-          <SidebarMenuButton className="hover:bg-sidebar-accent">
-            <UsersIcon />
-            People
-          </SidebarMenuButton>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>People</DialogTitle>
-            <DialogDescription className="sr-only">
-              Everyone in your channels
-            </DialogDescription>
-          </DialogHeader>
-          <div className="-mx-2 max-h-[70dvh] min-w-0 overflow-y-auto px-2">
-            <PeopleList people={people} />
-          </div>
-        </DialogContent>
-      </Dialog>
-    </SidebarMenuItem>
   )
 }
 

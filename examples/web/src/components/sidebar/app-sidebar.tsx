@@ -28,7 +28,6 @@ import { Channel } from "@/components/sidebar/channels/channel"
 import { AccountName } from "@/components/account-name"
 import { OnlyDevice } from "@/components/only-device"
 import { OwnStatus } from "@/components/own-status"
-import { PeopleItem } from "@/components/people"
 import { ShortcutKeys } from "@/components/shortcut-keys"
 import { useProfile } from "@/hooks/accounts"
 import { useChannelUrls, useSavedUrl } from "@/hooks/channels"
@@ -36,6 +35,8 @@ import { useIsMuted } from "@/hooks/notifications"
 import {
   openSearch,
   openSettings,
+  RECENT_PATH,
+  useIsChannelList,
   useSelectedChannelUrl,
 } from "@/hooks/navigation"
 import { channelPath } from "@/lib/channel-link"
@@ -116,9 +117,8 @@ export function AppSidebar() {
   const { isMobile, setOpenMobile } = useSidebar()
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
 
-  // On phones the channel list is the screen until a channel is picked
-  const selectedChannelUrl = useSelectedChannelUrl()
-  const isInline = isMobile && !selectedChannelUrl
+  const isInline = useIsChannelList()
+  const isRecent = !useSelectedChannelUrl() && !isInline
 
   return (
     <Sidebar
@@ -145,17 +145,18 @@ export function AppSidebar() {
           )}
           <SidebarGroup>
             <SidebarMenu>
-              {!isMobile && (
+              {(!isMobile || channelUrls.length > 0) && (
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     asChild
                     tooltip="Recent"
-                    isActive={pathname === "/"}
+                    isActive={isRecent}
                     className="hover:bg-sidebar-accent"
                   >
                     <Link
-                      to="/"
-                      aria-current={pathname === "/" ? "page" : undefined}
+                      to={RECENT_PATH}
+                      aria-current={isRecent ? "page" : undefined}
+                      onClick={() => setOpenMobile(false)}
                     >
                       <HistoryIcon />
                       <span>Recent</span>
@@ -199,7 +200,6 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </OpenChannelPopover>
               </SidebarMenuItem>
-              {isMobile && <PeopleItem />}
               <SavedItem />
             </SidebarMenu>
           </SidebarGroup>

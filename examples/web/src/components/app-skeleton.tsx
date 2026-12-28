@@ -14,11 +14,13 @@ import {
 import { ChannelItemSkeleton } from "@/components/sidebar/channels"
 import { SettingsItem } from "@/components/sidebar/settings-item"
 import { Skeleton } from "@/components/ui/skeleton"
+import { RECENT_PATH } from "@/hooks/navigation"
+import { cn } from "cn"
 
 // Mirrors AppSidebar, so the layout does not jump once the app is ready
-function SidebarSkeleton({ isChannel }: { isChannel: boolean }) {
+function SidebarSkeleton({ isChannelList }: { isChannelList: boolean }) {
   const { isMobile } = useSidebar()
-  const isInline = isMobile && !isChannel
+  const isInline = isMobile && isChannelList
 
   let collapsible: "none" | "icon" = "icon"
   if (isInline) collapsible = "none"
@@ -58,12 +60,19 @@ export function AppSkeleton() {
   // No router yet, so the location is read directly
   const isChannel = location.pathname.startsWith("/channels/")
 
-  let main = <HomeSkeleton />
+  // Only on phones, see `useIsChannelList`
+  const isChannelList = !isChannel && location.pathname !== RECENT_PATH
+
+  let main = (
+    <div className={cn(isChannelList && "max-md:hidden")}>
+      <HomeSkeleton />
+    </div>
+  )
   if (isChannel) main = <ChannelSkeleton />
 
   return (
     <Layout
-      sidebar={<SidebarSkeleton isChannel={isChannel} />}
+      sidebar={<SidebarSkeleton isChannelList={isChannelList} />}
       hasAccount={false}
     >
       {main}
