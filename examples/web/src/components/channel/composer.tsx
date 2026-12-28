@@ -39,6 +39,7 @@ import { useVoiceRecorder } from "@/hooks/voice"
 import { useAddVoiceTexts } from "@/hooks/voice-text"
 import { channelLink } from "@/lib/channel-link"
 import { createEvent } from "@/lib/create-event"
+import { fileUrl } from "@/lib/file-url"
 import { saveFiles } from "@/lib/save-files"
 import { canRecord } from "@/lib/voice-recorder"
 import {
@@ -47,6 +48,7 @@ import {
   type ZernoBoard,
   type ZernoChannel,
   type ZernoPoll,
+  type ZernoUnsentFile,
 } from "@/service"
 
 const FOOTER =
@@ -195,6 +197,16 @@ export function Composer({ channel }: ComposerProps) {
   }
 
   // At once and alone, what is typed stays
+  const makeSticker = async (file: ZernoUnsentFile, photoId: string) => {
+    await service.stickers.keep({ workspace, file })
+    unsent.remove(photoId)
+    setSticker({
+      hash: file.sticker!,
+      picture: fileUrl(file.id, [file.bytes], file.type),
+      load: () => service.stickers.save({ channel, author: account, file }),
+    })
+  }
+
   const sendSticker = async ({ load }: UnsentSticker) => {
     setSticker(undefined)
     if (replyToId) stopReplying()
@@ -319,6 +331,7 @@ export function Composer({ channel }: ComposerProps) {
             preparingCount={unsent.preparingCount}
             checkedId={checkedId}
             onChange={unsent.change}
+            onSticker={makeSticker}
             onRemove={unsent.remove}
             onRemoveSticker={() => {
               setSticker(undefined)

@@ -11,6 +11,7 @@ import { useDocSelector, type DocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { ActionIcon, type MenuAction } from "@/components/action-sheet"
 import { EmojiText } from "@/components/emoji"
+import { PictureEditor } from "@/components/picture-editor"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -26,9 +27,8 @@ import {
   useToggleMySticker,
   type UnsentSticker,
 } from "@/hooks/stickers"
-import { prepareSticker } from "@/lib/prepare-file"
+import { prepareFile } from "@/lib/prepare-file"
 import type { ZernoChannel, ZernoStickerFile, ZernoUnsentFile } from "@/service"
-import { NewStickerDialog } from "./new-sticker-dialog"
 import { UnsentPicture } from "./sticker"
 import {
   loadZernoSticker,
@@ -271,15 +271,14 @@ function StickerButton({
 }
 
 function AddButton() {
+  const { service, workspace } = useAppContext()
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<ZernoUnsentFile>()
 
   const prepare = async (original: File) => {
-    try {
-      setFile(await prepareSticker(original))
-    } catch {
-      toast.error(`${original.name} is not a picture that opens here`)
-    }
+    const prepared = await prepareFile(original)
+    if (prepared.photo) setFile(prepared)
+    else toast.error(`${original.name} is not a picture that opens here`)
   }
 
   return (
@@ -305,7 +304,16 @@ function AddButton() {
       >
         <PlusIcon className="size-5" />
       </button>
-      <NewStickerDialog file={file} onClose={() => setFile(undefined)} />
+      {file && (
+        <PictureEditor
+          file={file}
+          kind="sticker"
+          onDone={(sticker) =>
+            service.stickers.keep({ workspace, file: sticker })
+          }
+          onClose={() => setFile(undefined)}
+        />
+      )}
     </>
   )
 }

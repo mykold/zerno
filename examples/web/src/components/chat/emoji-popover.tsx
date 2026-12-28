@@ -29,6 +29,8 @@ export interface EmojiPopoverProps {
   /** A second tab with stickers, where they can be picked */
   stickers?: (close: () => void) => React.ReactNode
   onCloseAutoFocus?: (e: Event) => void
+  /** Over a dialog, which would not let it scroll */
+  isModal?: boolean
 }
 
 export function EmojiPopover({
@@ -37,6 +39,7 @@ export function EmojiPopover({
   closeOnPick,
   stickers,
   onCloseAutoFocus,
+  isModal,
 }: EmojiPopoverProps) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState("emoji")
@@ -55,7 +58,7 @@ export function EmojiPopover({
   )
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} modal={isModal}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         side="top"

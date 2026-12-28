@@ -1,5 +1,5 @@
 import type { ZernoPhoto, ZernoUnsentFile } from "@/service"
-import type { Prepared, PrepareRequest } from "./prepare-file"
+import type { DrawnPicture, Prepared, PrepareRequest } from "./prepare-file"
 
 const MAX_SIDE = 2048
 const PREVIEW_SIDE = 24
@@ -48,28 +48,40 @@ async function prepareFile(file: File): Promise<ZernoUnsentFile> {
     return original
   }
 
-  try {
-    const preview = await draw(bitmap, PREVIEW_SIDE, 0.5)
-    const photo: ZernoPhoto = {
-      width: bitmap.width,
-      height: bitmap.height,
-      preview: await bytesOf(preview.blob),
-    }
-    // Drawing it would keep only the first frame
-    if (file.type === "image/gif") return { ...original, photo }
+  // Drawing it would keep only the first frame
+  if (file.type === "image/gif") {
+    const photo = await photoOf(bitmap)
+    bitmap.close()
+    return { ...original, photo }
+  }
+  return await shrinkPhoto({ bitmap, name: file.name, type: file.type })
+}
 
+async function photoOf(bitmap: ImageBitmap): Promise<ZernoPhoto> {
+  const preview = await draw(bitmap, PREVIEW_SIDE, 0.5)
+  return {
+    width: bitmap.width,
+    height: bitmap.height,
+    preview: await bytesOf(preview.blob),
+  }
+}
+
+async function shrinkPhoto(picture: DrawnPicture): Promise<ZernoUnsentFile> {
+  const { bitmap, name, type } = picture
+  try {
+    const photo = await photoOf(bitmap)
     const drawn = await draw(bitmap, MAX_SIDE, 0.85)
     let { blob } = drawn
     // Safari cannot write WebP and gives a PNG, far too big for a photo
-    if (blob.type !== "image/webp" && file.type !== "image/png") {
+    if (blob.type !== "image/webp" && type !== "image/png") {
       blob = await drawn.canvas.convertToBlob({
         type: "image/jpeg",
         quality: 0.85,
       })
     }
     return {
-      id: original.id,
-      name: file.name.replace(/\.\w+$/, "") + "." + blob.type.slice(6),
+      id: crypto.randomUUID(),
+      name: name.replace(/\.\w+$/, "") + "." + blob.type.slice(6),
       type: blob.type,
       bytes: await bytesOf(blob),
       photo: { ...photo, width: drawn.width, height: drawn.height },
@@ -79,9 +91,10 @@ async function prepareFile(file: File): Promise<ZernoUnsentFile> {
   }
 }
 
-/** Only the first frame of an animation, and the edges stay transparent */
-async function prepareSticker(file: File): Promise<ZernoUnsentFile> {
-  const bitmap = await createImageBitmap(file)
+/** The edges stay transparent */
+async function prepareSticker({
+  bitmap,
+}: DrawnPicture): Promise<ZernoUnsentFile> {
   try {
     let drawn = await draw(bitmap, STICKER_SIDE, 0.85)
     if (drawn.blob.size > MAX_STICKER_SIZE) {
@@ -101,9 +114,14 @@ async function prepareSticker(file: File): Promise<ZernoUnsentFile> {
   }
 }
 
+function prepare({ original, isSticker }: PrepareRequest) {
+  if (original instanceof File) return prepareFile(original)
+  if (isSticker) return prepareSticker(original)
+  return shrinkPhoto(original)
+}
+
 self.onmessage = async ({ data }: MessageEvent<PrepareRequest>) => {
-  const prepare = data.isSticker ? prepareSticker : prepareFile
-  const answer: Prepared = await prepare(data.file).then(
+  const answer: Prepared = await prepare(data).then(
     (file) => ({ file }),
     (error: Error) => ({ error })
   )
