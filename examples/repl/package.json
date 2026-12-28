@@ -13,7 +13,7 @@
     "@automerge/automerge-repo-keyhive": "catalog:",
     "@automerge/automerge-repo-subduction-network-websocket": "catalog:",
     "@automerge/subduction": "catalog:",
-    "@keyhive/keyhive": "catalog:",
+    "@keyhive/keyhive": "file:../../vendor/keyhive/keyhive-0.11.0-faster.tgz",
     "zerno-core": "workspace:*"
   },
   "devDependencies": {

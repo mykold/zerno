@@ -126,7 +126,7 @@ catalogs:
 overrides:
   '@automerge/automerge': 3.6.0
   '@automerge/automerge-repo': 3.0.0
-  '@keyhive/keyhive': file:vendor/keyhive/keyhive-0.11.0-faster.tgz
+  '@automerge/automerge-repo-keyhive>@keyhive/keyhive': file:vendor/keyhive/keyhive-0.11.0-faster.tgz
 
 patchedDependencies:
   '@automerge/automerge-repo-subduction': 89b56b0c2294303d74189551a30795919848328b4c2ced699198f23955235da4
@@ -355,10 +355,6 @@ importers:
         version: 8.2.2(@types/node@24.13.3)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.12)
 
   packages/core:
-    dependencies:
-      '@keyhive/keyhive':
-        specifier: file:../../vendor/keyhive/keyhive-0.11.0-faster.tgz
-        version: file:vendor/keyhive/keyhive-0.11.0-faster.tgz
     devDependencies:
       '@automerge/automerge-repo':
         specifier: 3.0.0
@@ -369,6 +365,9 @@ importers:
       '@automerge/automerge-repo-subduction':
         specifier: 'catalog:'
         version: 3.0.0(patch_hash=89b56b0c2294303d74189551a30795919848328b4c2ced699198f23955235da4)(supports-color@8.1.1)
+      '@keyhive/keyhive':
+        specifier: file:../../vendor/keyhive/keyhive-0.11.0-faster.tgz
+        version: file:vendor/keyhive/keyhive-0.11.0-faster.tgz
       '@types/node':
         specifier: ^26.4.0
         version: 26.4.0
