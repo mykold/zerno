@@ -69,7 +69,7 @@ fn take_length(bytes: &mut &[u8]) -> Result<u32> {
 
 type Entry = (String, Option<Vec<u8>>);
 
-fn read_entries(request: &Request) -> Result<Vec<Entry>> {
+pub fn read_entries(request: &Request) -> Result<Vec<Entry>> {
     let body = match request.body() {
         InvokeBody::Raw(bytes) => bytes.clone(),
         InvokeBody::Json(bytes) => serde_json::from_value(bytes.clone())?,

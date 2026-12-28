@@ -51,6 +51,7 @@ Rust is needed only for that list, everything else is the site. Each file has on
 | `tray.rs`   | The icon next to the clock and its menu, opening at login |
 | `toast.rs`  | Notifications of the system                               |
 | `store.rs`  | `zerno.db`                                                |
+| `models.rs` | `models`, the files for text from voice messages          |
 | `update.rs` | Updates of the app itself                                 |
 | `marks.rs`  | What was already done once, as empty files                |
 | `error.rs`  | Errors as text for the page                               |

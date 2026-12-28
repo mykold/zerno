@@ -12,6 +12,10 @@ fn main() {
         "store_save",
         "store_swap",
         "store_remove_prefix",
+        "models_list",
+        "models_load",
+        "models_save",
+        "models_remove",
     ];
     let manifest = tauri_build::AppManifest::new().commands(commands);
     let attributes = tauri_build::Attributes::new().app_manifest(manifest);

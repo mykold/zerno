@@ -27,11 +27,13 @@ pub fn site() -> Url {
     site.parse().expect("the address of the site is broken")
 }
 
-/// For the site: which build this is, and that it has a store
+/// For the site: which build this is, that it has a store,
+/// and a folder for models
 fn build_info() -> serde_json::Value {
     serde_json::json!({
         "commit": option_env!("ZERNO_COMMIT").unwrap_or("dev"),
         "date": option_env!("ZERNO_DATE").and_then(|date| date.parse::<u64>().ok()),
+        "hasModels": true,
     })
 }
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 const STICK_THRESHOLD = 32
+// A finger moves a little in every tap
+const TAP_MOVE = 10
 const UNSTICK_KEYS = ["ArrowUp", "PageUp", "Home"]
 
 function isNearBottom(el: HTMLElement): boolean {
@@ -77,8 +79,13 @@ export function useStickToBottom(options: {
 
   const onHeightChange = useCallback(
     (height: number) => {
-      listRef.current?.style.setProperty("--list-height", `${height}px`)
-      if (isStuckRef.current) scrollToBottom()
+      const el = listRef.current
+      if (!el) return
+      el.style.setProperty("--list-height", `${height}px`)
+      if (!isStuckRef.current) return
+      // Before it is painted, and again once Virtuoso has moved the list itself
+      el.scrollTop = el.scrollHeight
+      scrollToBottom()
     },
     [scrollToBottom]
   )
@@ -121,7 +128,7 @@ export function useStickToBottom(options: {
         touchY = e.touches[0].clientY
       }
       const onTouchMove = (e: TouchEvent) => {
-        if (e.touches[0].clientY > touchY) onScrollUp()
+        if (e.touches[0].clientY > touchY + TAP_MOVE) onScrollUp()
       }
       const onKeyDown = (e: KeyboardEvent) => {
         if (UNSTICK_KEYS.includes(e.key)) onScrollUp()

@@ -48,18 +48,25 @@ import { EmptyChannel } from "./empty-channel"
 const FIRST_ITEM_INDEX = 1_000_000
 
 // Keeps its last height while its messages are replaced. Safari drops the old
-// ones before it adds the new, and would scroll up by their height meanwhile
+// ones before it adds the new, and would scroll up by their height meanwhile.
+// Around the list and not on it: Virtuoso measures the messages again when the
+// list itself changes its height, so one that became smaller would go unnoticed
 const VirtuosoList = forwardRef<
   HTMLDivElement,
   { style?: CSSProperties; children?: ReactNode }
 >(({ style, children }, ref) => (
   <div
-    ref={ref}
-    style={style}
+    style={{ marginTop: style?.marginTop }}
     // Without the spacer above it
-    className="min-h-[calc(var(--list-height)-1rem)] px-3 md:px-6"
+    className="min-h-[calc(var(--list-height)-1rem)]"
   >
-    {children}
+    <div
+      ref={ref}
+      style={{ ...style, marginTop: undefined }}
+      className="px-3 md:px-6"
+    >
+      {children}
+    </div>
   </div>
 ))
 
@@ -317,6 +324,8 @@ export function ChannelMessageList({
           atBottomStateChange={onAtBottomChange}
           isScrolling={onScrollingChange}
           totalListHeightChanged={onHeightChange}
+          // Or a message that grows is seen in a wrong place for a frame
+          skipAnimationFrameInResizeObserver
           className="flex-1 animate-in duration-200 fade-in"
           tabIndex={0}
           aria-label="Messages"
