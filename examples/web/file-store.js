@@ -9,10 +9,12 @@
 //   PUT    /files/<id>         the hashes of all pieces, `id` is the hash of them
 //            ?size=<bytes>     of all pieces together
 //            &seconds=<n>      when it should be kept for less
-//            &eraser=<hash>    of a secret that can delete it
+//            &eraser=<hash>    of a secret that can delete it. Announced with
+//                              several, it goes once all of them are used
 //   PUT    /files/<id>/<n>     a piece
 //   GET    /files/<id>         the hashes again
 //   GET    /files/<id>/<n>     a piece
+//   GET    /files/<id>/about   until when it is here, and what is missing
 //   DELETE /files/<id>         with `Authorization: Bearer <secret>`
 import { createHash } from "node:crypto"
 import {
@@ -40,6 +42,7 @@ const STALLED = 6 * HOUR
 const SWEEP_EVERY = 60_000
 /** Each holds a piece in memory */
 const MAX_AT_ONCE = 64
+const MAX_ERASERS = 100
 
 /**
  * @typedef {object} Options
@@ -53,7 +56,7 @@ const MAX_AT_ONCE = 64
  * @property {Buffer} hashes
  * @property {number} size
  * @property {number} until
- * @property {string | null} eraser
+ * @property {string[]} erasers empty if nobody can delete it
  * @property {Set<number>} pieces that are here
  * @property {number} changedAt
  * @property {string} [address] only in memory
@@ -63,8 +66,17 @@ const MAX_AT_ONCE = 64
 const sha256 = (content) => createHash("sha256").update(content).digest("hex")
 
 /** @param {StoredFile} file */
-const about = ({ size, until, eraser }) =>
-  JSON.stringify({ size, until, eraser })
+const about = ({ size, until, erasers }) =>
+  JSON.stringify({ size, until, erasers })
+
+/** @param {StoredFile} file */
+function missingOf({ hashes, pieces }) {
+  const missing = []
+  for (let n = 0; n < hashes.length / HASH; n++) {
+    if (!pieces.has(n)) missing.push(n)
+  }
+  return missing
+}
 
 class Refusal extends Error {
   /**
@@ -95,10 +107,7 @@ export class FileStore {
       try {
         const said = JSON.parse(await readFile(this.#path(id, "about"), "utf8"))
         const hashes = await readFile(this.#path(id, "hashes"))
-        const names = await readdir(this.#path(id))
-        const pieces = new Set(
-          names.filter((name) => /^\d+$/.test(name)).map(Number)
-        )
+        const pieces = await this.#onDisk(id)
         const file = { ...said, hashes, pieces, changedAt: Date.now() }
         this.#files.set(id, file)
       } catch {
@@ -115,6 +124,12 @@ export class FileStore {
    */
   #path(id, name = "") {
     return path.join(this.options.dir, id, name)
+  }
+
+  /** @param {string} id */
+  async #onDisk(id) {
+    const names = await readdir(this.#path(id)).catch(() => [])
+    return new Set(names.filter((name) => /^\d+$/.test(name)).map(Number))
   }
 
   /** What is promised counts too, not only what has come */
@@ -193,12 +208,17 @@ export class FileStore {
       hashes,
       size,
       until,
-      eraser,
+      erasers: eraser ? [eraser] : [],
       pieces: new Set(),
       changedAt: 0,
       address,
     }
     file.until = until
+    const { erasers } = file
+    if (!eraser || erasers.length >= MAX_ERASERS) file.erasers = []
+    else if (erasers.length > 0 && !erasers.includes(eraser)) {
+      erasers.push(eraser)
+    }
     file.changedAt = Date.now()
     // Forgotten in a restart
     file.address ??= address
@@ -207,9 +227,7 @@ export class FileStore {
     await writeFile(this.#path(id, "hashes"), hashes)
     await writeFile(this.#path(id, "about"), about(file))
 
-    const missing = []
-    for (let n = 0; n < count; n++) if (!file.pieces.has(n)) missing.push(n)
-    return { until, missing }
+    return { until, missing: missingOf(file) }
   }
 
   /**
@@ -237,6 +255,12 @@ export class FileStore {
   }
 
   /** @param {string} id */
+  about(id) {
+    const file = this.#find(id)
+    return { until: file.until, missing: missingOf(file) }
+  }
+
+  /** @param {string} id */
   hashes(id) {
     return this.#find(id).hashes
   }
@@ -246,8 +270,16 @@ export class FileStore {
    * @param {number} n
    */
   async read(id, n) {
-    if (!this.#find(id).pieces.has(n)) throw new Refusal(404, "Not here yet")
-    return await readFile(this.#path(id, String(n)))
+    const file = this.#find(id)
+    if (!file.pieces.has(n)) throw new Refusal(404, "Not here yet")
+    try {
+      return await readFile(this.#path(id, String(n)))
+    } catch (error) {
+      // Somebody cleaned the folder, so others can bring it back
+      console.error(error)
+      file.pieces = await this.#onDisk(id)
+      throw new Refusal(404, "Lost here")
+    }
   }
 
   /**
@@ -255,11 +287,12 @@ export class FileStore {
    * @param {string} secret
    */
   async erase(id, secret) {
-    const { eraser } = this.#find(id)
-    if (!eraser || sha256(secret) !== eraser) {
-      throw new Refusal(403, "Not yours to delete")
-    }
-    await this.#delete(id)
+    const file = this.#find(id)
+    const at = file.erasers.indexOf(sha256(secret))
+    if (at === -1) throw new Refusal(403, "Not yours to delete")
+    file.erasers.splice(at, 1)
+    if (file.erasers.length === 0) await this.#delete(id)
+    else await writeFile(this.#path(id, "about"), about(file))
   }
 
   /** Deletes what is over, by the clock of the server alone */
@@ -320,11 +353,12 @@ export function fileStoreHandler(store) {
    */
   const answer = async (request) => {
     const url = new URL(request.url ?? "/", "http://store")
-    const route = /^(?:\/files)?(?:\/([0-9a-f]{64})(?:\/(\d{1,5}))?)?\/?$/
+    const route = /^(?:\/files)?(?:\/([0-9a-f]{64})(?:\/(\d{1,5}|about))?)?\/?$/
     const match = route.exec(url.pathname)
     if (!match) throw new Refusal(404, "No such address")
     const id = match[1]
-    const n = match[2] === undefined ? undefined : Number(match[2])
+    const isAbout = match[2] === "about"
+    const n = match[2] && !isAbout ? Number(match[2]) : undefined
 
     const { addressHeader } = store.options
     const said = addressHeader && request.headers[addressHeader]
@@ -332,9 +366,10 @@ export function fileStoreHandler(store) {
 
     if (request.method === "GET") {
       if (!id) return await store.limits(address)
+      if (isAbout) return store.about(id)
       return n === undefined ? store.hashes(id) : await store.read(id, n)
     }
-    if (request.method === "PUT" && id) {
+    if (request.method === "PUT" && id && !isAbout) {
       const body = await readBody(request)
       if (n !== undefined) return await store.write(id, n, body)
 
@@ -357,7 +392,7 @@ export function fileStoreHandler(store) {
         address,
       })
     }
-    if (request.method === "DELETE" && id && n === undefined) {
+    if (request.method === "DELETE" && id && !match[2]) {
       const secret = request.headers.authorization?.replace("Bearer ", "")
       return await store.erase(id, secret ?? "")
     }
