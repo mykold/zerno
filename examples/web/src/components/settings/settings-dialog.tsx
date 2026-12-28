@@ -1,4 +1,5 @@
 import {
+  HardDriveIcon,
   LockIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
@@ -14,6 +15,7 @@ import { DevicesTab } from "@/components/settings/devices-tab"
 import { GeneralTab } from "@/components/settings/general-tab"
 import { PrivacyTab } from "@/components/settings/privacy-tab"
 import { ProfileTab } from "@/components/settings/profile-tab"
+import { StorageTab } from "@/components/settings/storage-tab"
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
   closeSettings,
@@ -55,6 +57,12 @@ const TABS: Tab[] = [
     title: "Devices",
     icon: SmartphoneIcon,
     content: <DevicesTab />,
+  },
+  {
+    value: "storage",
+    title: "Storage",
+    icon: HardDriveIcon,
+    content: <StorageTab />,
   },
   {
     value: "advanced",

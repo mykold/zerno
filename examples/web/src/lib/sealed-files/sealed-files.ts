@@ -4,6 +4,9 @@ import {
   canKeepLargeFiles,
   deleteOtherFiles,
   deleteTemporaryFiles,
+  FOLDER,
+  folderSizes,
+  TEMPORARY,
 } from "./folders"
 
 // MARK: What the worker does
@@ -26,7 +29,7 @@ export interface Calls {
   /** The file itself, on the disk until the next start */
   open: { args: { sealed: SealedFile }; result: File }
   isComplete: { args: Pick<SealedFile, "key" | "size">; result: boolean }
-  remove: { args: Pick<SealedFile, "key">; result: void }
+  remove: { args: { name: string }; result: void }
 }
 
 export type Request =
@@ -65,6 +68,14 @@ const KEPT_KEY = "zerno-web.large-files"
 
 function readKept(): Kept {
   return JSON.parse(localStorage.getItem(KEPT_KEY) ?? "{}")
+}
+
+/** A large file on this device, whole or a part of it */
+export interface KeptFile {
+  /** What it is called on the disk */
+  name: string
+  size: number /* bytes that it takes */
+  ids: string[] /* ZernoFile.id */
 }
 
 /** Whether the store or everyone else lost the file */
@@ -123,22 +134,49 @@ export class SealedFiles {
 
   /** Remembers that a message needs it, the rest goes at the next start */
   async keep({ key, size }: SealedFile, fileId: string) {
+    const name = await localName(key)
     const kept = readKept()
-    const file = (kept[await localName(key)] ??= { size, ids: [] })
+    const file = (kept[name] ??= { size, ids: [] })
     if (!file.ids.includes(fileId)) file.ids.push(fileId)
     localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
   }
 
   /** Frees the place, unless another message has the same file */
   async forget({ key }: SealedFile, fileId: string) {
-    const kept = readKept()
     const name = await localName(key)
+    const kept = readKept()
     const file = kept[name]
     if (!file) return
     file.ids = file.ids.filter((id) => id !== fileId)
     if (file.ids.length === 0) delete kept[name]
     localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
-    if (file.ids.length === 0) await this.call("remove", { key })
+    if (file.ids.length === 0) await this.call("remove", { name })
+  }
+
+  /** What messages have on this device, not what is being sent now */
+  async list(): Promise<KeptFile[]> {
+    const sizes = await folderSizes(FOLDER)
+    const files: KeptFile[] = []
+    for (const [name, { ids }] of Object.entries(readKept())) {
+      const size = sizes.get(name)
+      if (size !== undefined) files.push({ name, size, ids })
+    }
+    return files
+  }
+
+  /** Copies of opened files, they go at the next start */
+  async temporarySize(): Promise<number> {
+    let total = 0
+    for (const size of (await folderSizes(TEMPORARY)).values()) total += size
+    return total
+  }
+
+  /** Only from this device, whichever messages have it */
+  async remove({ name }: KeptFile) {
+    await this.call("remove", { name })
+    const kept = readKept()
+    delete kept[name]
+    localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
   }
 
   /** Deletes what the last run left: files that were not sent, open copies */
@@ -149,12 +187,24 @@ export class SealedFiles {
 
   /** Whether the store has all of it */
   async isInStore(sealed: SealedFile): Promise<boolean> {
+    if (!(await this.findStore())) return false
+    return (await this.storedUntil(sealed)) !== undefined
+  }
+
+  /**
+   * When the store deletes it, `undefined` if it does not have all of it.
+   * Throws when there is nobody to ask
+   */
+  async storedUntil(sealed: SealedFile): Promise<number | undefined> {
     const url = await this.findStore()
-    if (!url) return false
-    const response = await fetch(`${url}/${await storeId(sealed)}/about`)
-    if (!response.ok) return false
-    const { missing } = await response.json()
-    return missing.length === 0
+    if (!url) throw new Error("The server does not answer.")
+    const response = await fetch(`${url}/${await storeId(sealed)}/about`, {
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (response.status === 404) return undefined
+    if (!response.ok) throw new Error(`The server said ${response.status}`)
+    const { until, missing } = await response.json()
+    return missing.length === 0 ? until : undefined
   }
 
   /** Others can still have it on their devices */

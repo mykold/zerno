@@ -36,7 +36,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { DatabaseDialog } from "@/components/database/database-dialog"
 import { DeleteDataDialog } from "@/components/delete-data-dialog"
 import { Quoted } from "@/components/quoted"
 import { DeviceTimes } from "@/components/settings/device-row"
@@ -225,21 +224,9 @@ function AccountData() {
   }
 
   return (
-    <div className="grid gap-1">
-      <Setting
-        title="Database"
-        about="See what is stored on this device and how much it takes"
-      >
-        <DatabaseDialog>
-          <Button variant="outline" size="sm">
-            Open
-          </Button>
-        </DatabaseDialog>
-      </Setting>
-      <DeleteData about={about}>
-        <KeptAccount devices={others} />
-      </DeleteData>
-    </div>
+    <DeleteData about={about}>
+      <KeptAccount devices={others} />
+    </DeleteData>
   )
 }
 

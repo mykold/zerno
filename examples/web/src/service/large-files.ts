@@ -1,9 +1,15 @@
 import type { DocHandle } from "zerno-core"
 
-import { isGone, type SealedFiles } from "../lib/sealed-files/sealed-files.js"
+import {
+  isGone,
+  type KeptFile,
+  type SealedFiles,
+} from "../lib/sealed-files/sealed-files.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ChannelContent, ContentService } from "./contents.js"
 import type { FileService, ZernoLargeFile } from "./files.js"
+
+export type { KeptFile }
 
 export type LargeFileState =
   | { status: "waiting" }
@@ -103,6 +109,34 @@ export class LargeFileService {
   async isAvailable(file: ZernoLargeFile): Promise<boolean> {
     if (await this.sealed.isComplete(file)) return true
     return await this.sealed.isInStore(await this.files.sealedOf(file))
+  }
+
+  /** What of them is on this device */
+  async list(): Promise<KeptFile[]> {
+    return await this.sealed.list()
+  }
+
+  async temporarySize(): Promise<number> {
+    return await this.sealed.temporarySize()
+  }
+
+  /**
+   * When the server deletes it, `undefined` if it has already. Throws when the
+   * server cannot be asked
+   */
+  async storedUntil(file: ZernoLargeFile): Promise<number | undefined> {
+    return await this.sealed.storedUntil(await this.files.sealedOf(file))
+  }
+
+  /** Only from this device: the messages stay and it can be loaded again */
+  async remove(kept: KeptFile) {
+    for (const id of kept.ids) {
+      const loading = this.loading.get(id)
+      loading?.controller.abort()
+      await loading?.done.catch(() => {})
+    }
+    await this.sealed.remove(kept)
+    for (const id of kept.ids) this.setState(id, WAITING)
   }
 
   /** Brings back what others in a channel ask for and this device has */

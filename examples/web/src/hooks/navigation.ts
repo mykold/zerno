@@ -153,7 +153,7 @@ function subscribe(listener: () => void) {
 }
 
 export type SettingsTab =
-  "profile" | "privacy" | "devices" | "general" | "advanced"
+  "profile" | "privacy" | "devices" | "storage" | "general" | "advanced"
 
 // The tab stays while the dialog fades out
 let settingsDialog = { isOpen: false, tab: "profile" as SettingsTab }

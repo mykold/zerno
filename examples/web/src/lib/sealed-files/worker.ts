@@ -19,6 +19,8 @@ const RETRY_MS = 1000
 const MAX_RETRY_MS = 30_000
 const REQUEST_TIMEOUT_MS = 60_000
 const MAX_ROUNDS = 5
+const MAX_TRIES = 20
+const TRY_MS = 100
 
 /** Only in a worker, so not in the types of the page */
 interface AccessHandle {
@@ -158,7 +160,7 @@ async function withFile<T>(
   sealed: Pick<SealedFile, "key" | "size">,
   act: (file: LocalFile) => Promise<T>
 ): Promise<T> {
-  const name = toHex(sealed.key)
+  const name = await localName(sealed.key)
   let entry = opened.get(name)
   if (!entry) {
     entry = { file: LocalFile.open(sealed), users: 0 }
@@ -431,13 +433,21 @@ const handlers: Handlers = {
     return await withFile(sealed, async (file) => file.missing().length === 0)
   },
 
-  async remove({ key }) {
-    // Whoever plays it holds it for a moment
-    await opened.get(toHex(key))?.file
+  async remove({ name }, { signal }) {
     const files = await folder(FOLDER)
-    await files.removeEntry(await localName(key)).catch((e: Error) => {
-      if (e.name !== "NotFoundError") throw e
-    })
+    // Whoever plays it holds it for a moment, sending it takes longer
+    for (let tries = 0; tries < MAX_TRIES; tries++) {
+      try {
+        if (!opened.has(name)) return await files.removeEntry(name)
+      } catch (e) {
+        const { name } = e as Error
+        if (name === "NotFoundError") return
+        // Whoever had it is still closing it
+        if (name !== "NoModificationAllowedError") throw e
+      }
+      await sleep(TRY_MS, signal)
+    }
+    throw new Error("It is in use, try again later.")
   },
 }
 
