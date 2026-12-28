@@ -16,8 +16,9 @@ import { UNDO_MS, useCanWrite, useSavedUrl } from "@/hooks/channels"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useCopyMessages, useMessageSelection } from "@/hooks/message-selection"
 import { originalId, useSavedMessages, useSaveMessages } from "@/hooks/messages"
+import { useMyStickers, useToggleMySticker } from "@/hooks/stickers"
 import { channelLink } from "@/lib/channel-link"
-import type { ZernoChannel, ZernoMessage } from "@/service"
+import type { ZernoChannel, ZernoMessage, ZernoStickerFile } from "@/service"
 import {
   DeleteMessageDialog,
   type MessageToDelete,
@@ -36,6 +37,8 @@ export interface Chat {
   reply: (message: ZernoMessage) => void
   forward: (message: ZernoMessage) => void
   toggleSaved: (message: ZernoMessage) => void
+  isMySticker: (file: ZernoStickerFile) => boolean
+  toggleMySticker: (file: ZernoStickerFile) => void
   copy: (message: ZernoMessage) => void
   copyLink: (message: ZernoMessage) => void
   select: (message: ZernoMessage) => void
@@ -98,6 +101,9 @@ export function ChatProvider({
     [service, saved, saveMessages]
   )
 
+  const myStickers = useMyStickers()
+  const toggleMySticker = useToggleMySticker()
+
   const copyLink = useCallback(
     async (message: ZernoMessage) => {
       const link = channelLink({ channelUrl, messageId: message.id })
@@ -157,6 +163,9 @@ export function ChatProvider({
       reply: startReplying,
       forward: (message) => startForwarding([message]),
       toggleSaved,
+      isMySticker: ({ sticker }) =>
+        myStickers.some((mine) => mine.sticker === sticker),
+      toggleMySticker,
       copy: (message) => copyMessages([message]),
       copyLink,
       select: (message) => toggle(message.id),
@@ -173,6 +182,8 @@ export function ChatProvider({
       startReplying,
       startForwarding,
       toggleSaved,
+      myStickers,
+      toggleMySticker,
       copyMessages,
       copyLink,
       toggle,

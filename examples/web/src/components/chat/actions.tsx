@@ -7,6 +7,7 @@ import {
   LinkIcon,
   PencilIcon,
   ReplyIcon,
+  StickerIcon,
   Trash2Icon,
 } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
@@ -17,12 +18,22 @@ import { Button } from "@/components/ui/button"
 import { ContextMenuItem } from "@/components/ui/context-menu"
 import { useMessageSelection } from "@/hooks/message-selection"
 import { canEditMessage } from "@/lib/can-edit-message"
-import type { ZernoMessage } from "@/service"
+import { isSticker, type ZernoMessage, type ZernoStickerFile } from "@/service"
 import { cn } from "cn"
-import { useChat } from "./chat-provider"
+import { useChat, type Chat } from "./chat-provider"
 
 export interface MessageAction extends MenuAction {
   isInMenuOnly?: boolean
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function stickerAction(chat: Chat, file: ZernoStickerFile): MenuAction {
+  const isMine = chat.isMySticker(file)
+  return {
+    label: isMine ? "Remove from my stickers" : "Add to my stickers",
+    icon: StickerIcon,
+    onSelect: () => chat.toggleMySticker(file),
+  }
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -55,6 +66,10 @@ export function useMessageActions(
       onSelect: () => chat.toggleSaved(message),
       isDone: isSaved,
     })
+  }
+  const sticker = message.files?.find(isSticker)
+  if (sticker) {
+    actions.push({ ...stickerAction(chat, sticker), isInMenuOnly: true })
   }
   if (message.content.val) {
     actions.push({

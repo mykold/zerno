@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import type { Swipe } from "@/hooks/browser"
 import type { Votes } from "@/hooks/polls"
 import { sharedNote } from "@/lib/channel-link"
-import type { ZernoMessage } from "@/service"
+import { isSticker, type ZernoFile, type ZernoMessage } from "@/service"
 import { formatTimestamp } from "@/utilities"
 import { MessageActionButtons, type MessageAction } from "./actions"
 import { useChat } from "./chat-provider"
@@ -79,9 +79,24 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   const { canWrite } = useChat()
   const note = sharedNote(message.content.val)
+  const isStickerOnly =
+    !message.content.val && !!message.files?.every(isSticker)
+  let files = message.files ?? []
+  let stickersAbove: ZernoFile[] = []
+  // What was forwarded stays together
+  if (!isStickerOnly && !message.forwarded) {
+    stickersAbove = files.filter(isSticker)
+    files = files.filter((file) => !isSticker(file))
+  }
+  // A long caption wraps under the files, but a sticker is too narrow for it
+  const isAsWideAsFiles =
+    isStickerOnly || files.some((file) => !isSticker(file))
 
   return (
-    <Bubble variant="chat" className="max-w-[min(80%,40rem)]">
+    <Bubble
+      variant={isStickerOnly ? "ghost" : "chat"}
+      className="max-w-[min(80%,40rem)] data-[variant=ghost]:max-w-[min(80%,40rem)]"
+    >
       {!isAuthorLead && (
         <span
           className={cn(
@@ -92,11 +107,13 @@ export function MessageBubble({
           {formatTimestamp(message.createdAt).time}
         </span>
       )}
+      {stickersAbove.length > 0 && <Files files={stickersAbove} />}
       <BubbleContent
         className={cn(
           "border-0 p-0",
           // An outline sets it apart from the words of who forwarded it
-          message.forwarded && "ring-1 ring-border ring-inset"
+          message.forwarded && "ring-1 ring-border ring-inset",
+          message.forwarded && isStickerOnly && "rounded-2xl!"
         )}
       >
         {message.forwarded && (
@@ -104,21 +121,18 @@ export function MessageBubble({
             className={cn(
               "px-2.5 pt-1.5",
               message.files && "pb-1.5",
-              message.files && "w-0 min-w-full"
+              isAsWideAsFiles && "w-0 min-w-full"
             )}
           >
             <ForwardedAuthor forwarded={message.forwarded} />
           </div>
         )}
-        {/* As wide as the files, so a long caption wraps under them */}
-        {message.files && (
-          <Files files={message.files} ownListUrl={ownListUrl} />
-        )}
+        {files.length > 0 && <Files files={files} ownListUrl={ownListUrl} />}
         {(message.content.val || message.editedAt) && (
           <div
             className={cn(
               "border border-transparent px-2.5 py-1",
-              message.files && "w-0 min-w-full"
+              isAsWideAsFiles && "w-0 min-w-full"
             )}
           >
             {note ? (
@@ -138,7 +152,7 @@ export function MessageBubble({
           <div
             className={cn(
               "px-2.5 pb-1.5",
-              message.files && "w-0 min-w-full",
+              isAsWideAsFiles && "w-0 min-w-full",
               message.files && !message.content.val && "pt-1.5"
             )}
           >

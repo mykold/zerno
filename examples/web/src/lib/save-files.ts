@@ -39,7 +39,8 @@ export async function saveFiles(
   try {
     const saved: ZernoFile[] = []
     for (const file of files) {
-      const savedFile = await service.files.save({
+      const store = file.sticker ? service.stickers : service.files
+      const savedFile = await store.save({
         channel,
         author,
         file,

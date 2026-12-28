@@ -13,6 +13,7 @@ import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { OutboxService } from "./outbox.js"
 import { ProfileService } from "./profiles.js"
+import { StickerService } from "./stickers.js"
 import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
 
@@ -40,6 +41,7 @@ export class Service {
   public readonly drafts: DraftService
   public readonly channels: ChannelService
   public readonly files: FileService
+  public readonly stickers: StickerService
   public readonly outbox: OutboxService
   public readonly messages: MessageService
   public readonly notes: NoteService
@@ -59,6 +61,12 @@ export class Service {
     this.drafts = new DraftService()
     this.channels = new ChannelService(zerno, this.contents)
     this.files = new FileService(zerno, relays, this.stored, this.contents)
+    this.stickers = new StickerService(
+      zerno,
+      this.files,
+      this.contents,
+      this.channels
+    )
     this.outbox = new OutboxService(zerno)
     this.messages = new MessageService(
       zerno,

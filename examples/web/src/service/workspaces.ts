@@ -19,6 +19,7 @@ import {
   type ZernoOwnProfile,
   type ZernoPrivacy,
 } from "./profiles.js"
+import type { ZernoMyStickers } from "./stickers.js"
 
 const RECENT_EMOJI_MAX = 16
 
@@ -33,7 +34,8 @@ export interface ZernoWorkspace
     ZernoDrafts,
     ZernoInviteLinks,
     ZernoReadNotes,
-    ZernoOwnProfile {
+    ZernoOwnProfile,
+    ZernoMyStickers {
   account: string /* Account id */
   devices: Record<string /* Device id */, ZernoDevice>
   contacts: Record<string /* Account id */, ZernoContact>

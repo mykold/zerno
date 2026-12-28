@@ -7,6 +7,7 @@ import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import {
   isPhoto,
+  isSticker,
   isVoice,
   type ZernoFile,
   type ZernoPhoto,
@@ -19,6 +20,7 @@ import { formatSize } from "@/utilities"
 import { cn } from "cn"
 import { Photo } from "./photo"
 import { PhotoViewer } from "./photo-viewer"
+import { StickerMessage } from "./sticker-message"
 import { VoiceMessage } from "./voice-message"
 
 const MAX_WIDTH = 320
@@ -176,10 +178,14 @@ export interface FilesProps {
 
 /** The files of a message: photos together, then the rest */
 export function Files({ files, ownListUrl }: FilesProps) {
-  const photos = files.filter(isPhoto)
+  const stickers = files.filter(isSticker)
+  const photos = files.filter(isPhoto).filter((file) => !isSticker(file))
   const others = files.filter((file) => !isPhoto(file))
   return (
     <>
+      {stickers.map((file) => (
+        <StickerMessage key={file.id} file={file} />
+      ))}
       {photos.length > 0 && <Photos photos={photos} />}
       {others.map((file) =>
         isVoice(file) ? (
