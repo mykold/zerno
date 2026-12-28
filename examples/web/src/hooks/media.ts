@@ -64,7 +64,7 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
       const isLost =
         name === "NotSupportedError" &&
         isLarge(file) &&
-        !(await largeFiles.isAvailable(file).catch(() => true))
+        !(await largeFiles.isAvailable(file, source?.channel).catch(() => true))
       if (isLost) askOthers()
       else if (name === "NotSupportedError") {
         toast.error(`This browser cannot play the ${what}`, {

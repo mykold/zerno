@@ -344,7 +344,8 @@ function onUnsentChange(listener: () => void) {
   }
 }
 
-export function useUnsentFiles(channelUrl: AutomergeUrl) {
+export function useUnsentFiles(channel: DocHandle<ZernoChannel>) {
+  const channelUrl = channel.url
   const { service } = useAppContext()
   const read = () => unsent.get(channelUrl) ?? NOTHING
   const { files, preparing } = useSyncExternalStore(onUnsentChange, read)
@@ -393,7 +394,7 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     if (picked.some((file) => file.size > MAX_FILE_SIZE)) {
       limits.max = await service.files.largest()
       if (picked.some(isVideoFile)) {
-        limits.toLeave = await service.files.largestToLeave()
+        limits.toLeave = await service.files.largestToLeave(channel)
       }
     }
     for (const { id, original, signal } of accepted) {

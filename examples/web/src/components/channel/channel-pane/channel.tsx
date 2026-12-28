@@ -1,4 +1,10 @@
-import { CheckIcon, LinkIcon, PencilIcon, PlusIcon } from "lucide-react"
+import {
+  CheckIcon,
+  HardDriveIcon,
+  LinkIcon,
+  PencilIcon,
+  PlusIcon,
+} from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import { useDocHandle, useDocument, useGroupMembers } from "zerno-react"
@@ -23,6 +29,7 @@ import {
   useCloseChannel,
   useIsAdmin,
 } from "@/hooks/channels"
+import { useFileStores } from "@/hooks/file-stores"
 import type { ZernoChannel } from "@/service"
 
 import type { ViewProps } from "./index"
@@ -60,6 +67,7 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
   const canWrite = useCanWrite(channelUrl)
   const isAdmin = useIsAdmin(channelUrl)
   const canManage = useCanManage(channelUrl)
+  const stores = useFileStores(channelUrl)
   const [copied, showCopied] = useCopied()
   const closeChannel = useCloseChannel()
 
@@ -125,6 +133,14 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
               onClick={() => setView({ name: "edit" })}
             >
               <ItemTitle className="font-normal">Name and icon</ItemTitle>
+            </ListButton>
+          )}
+          {((canWrite && isAdmin) || stores.length > 0) && (
+            <ListButton
+              icon={<HardDriveIcon />}
+              onClick={() => setView({ name: "file-stores" })}
+            >
+              <ItemTitle className="font-normal">File stores</ItemTitle>
             </ListButton>
           )}
           <ListButton

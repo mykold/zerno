@@ -86,12 +86,14 @@ export function useGiveFiles() {
   }, [largeFiles, channels])
 
   useEffect(() => {
-    for (const { wanted } of contents.values()) {
+    for (const [channelUrl, { wanted }] of contents) {
+      const channel = channels.get(channelUrl)
+      if (!channel) continue
       largeFiles
-        .returnWanted(wanted, (r) => decideRef.current(r))
+        .returnWanted(channel, wanted, (r) => decideRef.current(r))
         .catch(console.error)
     }
-  }, [largeFiles, contents])
+  }, [largeFiles, channels, contents])
 }
 
 // MARK: useKeepFiles

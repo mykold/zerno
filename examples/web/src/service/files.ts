@@ -12,6 +12,7 @@ import {
   hasNoStore,
   type SealedFiles,
 } from "../lib/sealed-files/sealed-files.js"
+import type { FileStoreService } from "./file-stores.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
 import type { StorageService } from "./storage.js"
@@ -220,6 +221,7 @@ export class FileService {
   private readonly storage: StorageService
   private readonly contents: ContentService
   private readonly sealed: SealedFiles
+  private readonly stores: FileStoreService
 
   // Opening a list brings all of it from the relay, so only these are opened
   private readonly requested = new Set<AutomergeUrl /* ZernoFileList */>()
@@ -230,13 +232,15 @@ export class FileService {
     relays: WebSocketNetworkAdapter[],
     storage: StorageService,
     contents: ContentService,
-    sealed: SealedFiles
+    sealed: SealedFiles,
+    stores: FileStoreService
   ) {
     this.zerno = zerno
     this.relays = relays
     this.storage = storage
     this.contents = contents
     this.sealed = sealed
+    this.stores = stores
   }
 
   /** Lets the file load, with the others in its list */
@@ -267,8 +271,9 @@ export class FileService {
   }
 
   /** The largest one that others can load while this device is away */
-  async largestToLeave(): Promise<number> {
-    return Math.max(MAX_FILE_SIZE, await this.sealed.largestInStore())
+  async largestToLeave(channel: DocHandle<ZernoChannel>): Promise<number> {
+    const stores = this.stores.of(channel)
+    return Math.max(MAX_FILE_SIZE, await this.sealed.largestInStore(stores))
   }
 
   /**
@@ -341,12 +346,13 @@ export class FileService {
     signal?: AbortSignal
   }): Promise<ZernoFile> {
     const { signal } = args
+    const stores = this.stores.of(args.channel)
     let about: Omit<ZernoUnsentFile, "video" | "bytes">
     let sealed: SealedFile
     if ("sealed" in args.file) {
       ;({ sealed, ...about } = args.file)
       const isHere = await this.sealed.isComplete(sealed)
-      if (!isHere && !(await this.sealed.isInStore(sealed))) {
+      if (!isHere && !(await this.sealed.isInStore(sealed, stores))) {
         throw new Error(`Load ${about.name} first, the server has no copy.`)
       }
     } else {
@@ -359,14 +365,17 @@ export class FileService {
     }
 
     let sent = 0
+    const onProgress = (bytes: number) => {
+      args.onProgress(bytes - sent)
+      sent = bytes
+    }
+    let store: string | undefined
     try {
-      await this.sealed.upload(sealed, about.id, {
-        signal,
-        onProgress: (bytes) => {
-          args.onProgress(bytes - sent)
-          sent = bytes
-        },
-      })
+      store = await this.sealed.upload(
+        sealed,
+        { fileId: about.id, stores },
+        { signal, onProgress }
+      )
     } catch (e) {
       if (!hasNoStore(e)) throw e
     }
@@ -376,7 +385,7 @@ export class FileService {
     const saved = await this.write({ list, file })
     if (await this.sealed.isComplete(sealed)) {
       const { id, name: title } = about
-      await this.sealed.keep(sealed, id, { title, isMine: true })
+      await this.sealed.keep(sealed, id, { title, isMine: true, store })
     }
     return { ...saved, size, key }
   }
@@ -460,8 +469,9 @@ export class FileService {
   private async deletePieces(file: ZernoLargeFile) {
     try {
       const sealed = await this.sealedOf(file)
+      const store = (await this.sealed.about(file.key))?.store
       await this.sealed.forget(sealed, file.id)
-      await this.sealed.erase(sealed, file.id)
+      await this.sealed.erase(sealed, file.id, store ? [store] : [])
     } catch (e) {
       // The store deletes it by itself later
       console.warn(`Could not delete the pieces of ${file.name}`, e)

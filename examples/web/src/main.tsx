@@ -107,6 +107,7 @@ async function createService(): Promise<Service> {
     storage,
     proxyUrls: nextToRelay("/push"),
     storeUrls: nextToRelay("/files"),
+    allowsStore: (url) => settings.fileStores[url] === true,
   })
 }
 

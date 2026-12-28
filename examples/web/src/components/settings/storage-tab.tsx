@@ -327,7 +327,7 @@ function aboutRemoving(files: StoredFile[], copies: ServerCopies): string {
     return `The server does not have ${lost.length} of ${files.length} any more. A file that nobody else in the channel has is gone for good.`
   }
   if (isUnknown) {
-    return `The server does not answer, so ${them} may be impossible to load again.`
+    return `The server does not answer, so it may be impossible to load ${them} again.`
   }
   if (until === undefined) return "No message needs it any more."
   return `The messages stay in the chat. You can load ${them} again, the server keeps ${them} until ${formatDay(until)}.`

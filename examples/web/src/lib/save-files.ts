@@ -67,7 +67,7 @@ export async function saveFiles(
       saved.push(await service.files.save({ ...args, file, signal }))
     }
     // The message does not wait for it
-    tellIfOnlyHere(service, saved).catch(console.error)
+    tellIfOnlyHere(service, channel, saved).catch(console.error)
     return saved
   } finally {
     clearTimeout(timer)
@@ -77,11 +77,17 @@ export async function saveFiles(
 }
 
 /** Others cannot load it once this device is away */
-async function tellIfOnlyHere(service: Service, files: ZernoFile[]) {
+async function tellIfOnlyHere(
+  service: Service,
+  channel: DocHandle<ZernoChannel>,
+  files: ZernoFile[]
+) {
   const onlyHere: ZernoFile[] = []
   for (const file of files) {
     if (!isLarge(file)) continue
-    const isStored = await service.largeFiles.isInStore(file).catch(() => false)
+    const isStored = await service.largeFiles
+      .isInStore(file, channel)
+      .catch(() => false)
     if (!isStored) onlyHere.push(file)
   }
   if (onlyHere.length === 0) return

@@ -63,6 +63,8 @@ export interface Settings {
   /** Loads all large files by itself, for others and for later */
   keepsFiles: boolean
   largeFilesLimit: LargeFilesLimit
+  /** What you answered about the stores of channels */
+  fileStores: Record<string /* URL */, boolean>
   voiceSpeed: VoiceSpeed
   /** Your voice messages get their text after they are sent */
   voiceText: boolean
@@ -98,6 +100,7 @@ export const defaultSettings: Settings = {
   giveFiles: detectDevice().kind === "phone" ? "ask" : "always",
   keepsFiles: false,
   largeFilesLimit: 0,
+  fileStores: {},
   voiceSpeed: 1,
   voiceText: true,
   spokenLanguage: "",
@@ -150,6 +153,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "giveFiles",
   "keepsFiles",
   "largeFilesLimit",
+  "fileStores",
   "voiceSpeed",
   "voiceText",
   "spokenLanguage",

@@ -18,6 +18,8 @@ const AT_ONCE = 4
 const AHEAD = 3
 const RETRY_MS = 1000
 const MAX_RETRY_MS = 30_000
+/** How often a store is asked again when there is another one */
+const TRIES_WITH_OTHERS = 4
 const REQUEST_TIMEOUT_MS = 60_000
 const MAX_ROUNDS = 5
 const MAX_TRIES = 20
@@ -186,8 +188,9 @@ async function withFile<T>(
 async function ask(
   url: string,
   init: RequestInit,
-  signal: AbortSignal
+  { signal, isOnly }: { signal: AbortSignal; isOnly: boolean }
 ): Promise<Response | undefined> {
+  let tries = 0
   for (let wait = RETRY_MS; ; wait = Math.min(wait * 2, MAX_RETRY_MS)) {
     signal.throwIfAborted()
     try {
@@ -213,6 +216,10 @@ async function ask(
       signal.throwIfAborted()
       const { name } = e as Error
       if (name === "StoreFullError" || name === "StoreError") throw e
+    }
+    // Offline it is not the fault of the store
+    if (!isOnly && navigator.onLine && ++tries >= TRIES_WITH_OTHERS) {
+      throw new NamedError("StoreAwayError", "The server does not answer.")
     }
     await sleep(wait, signal)
   }
@@ -269,8 +276,9 @@ async function fetchPiece(
   file: LocalFile,
   n: number,
   url: string,
-  signal: AbortSignal
+  options: { signal: AbortSignal; isOnly: boolean }
 ): Promise<Bytes> {
+  const { signal } = options
   const address = `${url}/${await storeId(sealed)}/${n}`
   const other = fetching.get(address)
   if (other) {
@@ -284,7 +292,7 @@ async function fetchPiece(
   let piece = fetching.get(address)
   if (!piece) {
     piece = (async () => {
-      const response = await ask(address, {}, signal)
+      const response = await ask(address, {}, options)
       if (!response) throw gone()
       const bytes = new Uint8Array(await response.arrayBuffer())
       if (!(await isWhole(sealed, n, bytes))) {
@@ -332,7 +340,8 @@ const handlers: Handlers = {
     return hashes
   },
 
-  async upload({ sealed, url, eraser }, { signal, onProgress }) {
+  async upload({ sealed, url, eraser, isOnly }, { signal, onProgress }) {
+    const options = { signal, isOnly }
     const count = countPieces(sealed.size)
     const id = await storeId(sealed)
     const query = new URLSearchParams({
@@ -346,7 +355,7 @@ const handlers: Handlers = {
         const response = await ask(
           `${url}/${id}?${query}`,
           { method: "PUT", body: hashes },
-          signal
+          options
         )
         if (!response) throw gone()
         const { missing } = (await response.json()) as { missing: number[] }
@@ -361,7 +370,7 @@ const handlers: Handlers = {
           const answer = await ask(
             `${url}/${id}/${n}`,
             { method: "PUT", body },
-            signal
+            options
           )
           if (!answer) return
           sent++
@@ -372,26 +381,27 @@ const handlers: Handlers = {
     })
   },
 
-  async load({ sealed, url }, { signal, onProgress }) {
+  async load({ sealed, url, isOnly }, { signal, onProgress }) {
     await withFile(sealed, async (file) => {
       const missing = file.missing()
       let loaded = countPieces(sealed.size) - missing.length
       onProgress(bytesOf(loaded, sealed.size))
       if (missing.length > 0 && !url) throw gone()
       await forEach(missing, signal, async (n) => {
-        if (!file.has(n)) await fetchPiece(sealed, file, n, url!, signal)
+        if (!file.has(n))
+          await fetchPiece(sealed, file, n, url!, { signal, isOnly })
         loaded++
         onProgress(bytesOf(loaded, sealed.size))
       })
     })
   },
 
-  async read({ sealed, url, n }, { signal }) {
+  async read({ sealed, url, isOnly, n }, { signal }) {
     return await withFile(sealed, async (file) => {
       const get = async (n: number) => {
         if (file.has(n)) return file.readSealed(n)
         if (!url) throw gone()
-        return await fetchPiece(sealed, file, n, url, signal)
+        return await fetchPiece(sealed, file, n, url, { signal, isOnly })
       }
       const last = countPieces(sealed.size) - 1
       for (let next = n + 1; next <= Math.min(n + AHEAD, last); next++) {

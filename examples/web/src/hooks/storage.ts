@@ -148,7 +148,7 @@ export interface ServerCopies {
 
 /** Whether the files could be loaded again, `undefined` until it is known */
 export function useServerCopies(files: StoredFile[]): ServerCopies | undefined {
-  const { largeFiles } = useAppContext().service
+  const { service } = useAppContext()
   const [copies, setCopies] = useState<ServerCopies>()
 
   useEffect(() => {
@@ -163,7 +163,9 @@ export function useServerCopies(files: StoredFile[]): ServerCopies | undefined {
         files.map(async (stored) => {
           if (!stored.origin) return
           try {
-            const until = await largeFiles.storedUntil(stored.origin.file)
+            const { channelUrl, file } = stored.origin
+            const channel = await service.channels.find(channelUrl)
+            const until = await service.largeFiles.storedUntil(file, channel)
             if (until === undefined) copies.lost.push(stored)
             else copies.until = Math.min(copies.until ?? until, until)
           } catch {
@@ -177,7 +179,7 @@ export function useServerCopies(files: StoredFile[]): ServerCopies | undefined {
     return () => {
       isMounted = false
     }
-  }, [largeFiles, files])
+  }, [service, files])
 
   return copies
 }

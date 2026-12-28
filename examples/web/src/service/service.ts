@@ -8,6 +8,7 @@ import { ContentService } from "./contents.js"
 import { DatabaseService } from "./database.js"
 import { DraftService } from "./drafts.js"
 import { EventService } from "./events.js"
+import { FileStoreService } from "./file-stores.js"
 import { FileService } from "./files.js"
 import { LargeFileService } from "./large-files.js"
 import { MessageService } from "./messages.js"
@@ -37,6 +38,8 @@ export interface ServiceOptions {
   proxyUrls?: string[]
   /** Where `file-store.js` can be */
   storeUrls?: string[]
+  /** Whether this device can go to a store of a channel */
+  allowsStore?: (url: string) => boolean
 }
 
 export class Service {
@@ -74,18 +77,21 @@ export class Service {
     this.drafts = new DraftService()
     this.channels = new ChannelService(zerno, this.contents)
     const sealed = new SealedFiles(storeUrls)
+    const stores = new FileStoreService(options.allowsStore ?? (() => false))
     this.files = new FileService(
       zerno,
       relays,
       this.stored,
       this.contents,
-      sealed
+      sealed,
+      stores
     )
     this.largeFiles = new LargeFileService(
       zerno,
       this.files,
       this.contents,
-      sealed
+      sealed,
+      stores
     )
     this.stickers = new StickerService(
       zerno,

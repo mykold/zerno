@@ -35,6 +35,7 @@ import {
   useIsMetadataKept,
   useUnsentFiles,
 } from "@/hooks/files"
+import { useAskAboutStores } from "@/hooks/file-stores"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
@@ -109,7 +110,8 @@ export function Composer({ channel }: ComposerProps) {
     composerRef
   )
 
-  const unsent = useUnsentFiles(channel.url)
+  const unsent = useUnsentFiles(channel)
+  useAskAboutStores(channel.url)
   const isMetadataKept = useIsMetadataKept()
   const [sticker, setSticker] = useUnsentSticker(channel.url)
   const fileInputRef = useRef<HTMLInputElement>(null)

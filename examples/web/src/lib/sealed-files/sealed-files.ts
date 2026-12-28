@@ -11,19 +11,25 @@ import {
 
 // MARK: What the worker does
 
+interface Place {
+  url: string | undefined
+  /** Without another store it waits for this one however long it takes */
+  isOnly: boolean
+}
+
 export interface Calls {
   /** Encrypts it into the files of this device, answers with the hashes */
   seal: { args: { key: Uint8Array; blob: Blob }; result: Uint8Array }
   /** From this device to the store, waits for a connection */
   upload: {
-    args: { sealed: SealedFile; url: string; eraser: string }
+    args: { sealed: SealedFile; url: string; eraser: string; isOnly: boolean }
     result: void
   }
   /** The rest of it from the store to this device */
-  load: { args: { sealed: SealedFile; url: string | undefined }; result: void }
+  load: { args: { sealed: SealedFile } & Place; result: void }
   /** A piece for the player, from the store if it is not here */
   read: {
-    args: { sealed: SealedFile; url: string | undefined; n: number }
+    args: { sealed: SealedFile; n: number } & Place
     result: ArrayBuffer
   }
   /** The file itself, on the disk until the next start */
@@ -78,6 +84,8 @@ type Kept = Record<string, KeptAbout & { ids: string[] /* ZernoFile.id */ }>
 export interface KeptAbout {
   size: number /* bytes */
   title?: string
+  /** The store that you sent it to, to delete it there */
+  store?: string
   /** You sent it from this device */
   isMine?: boolean
   /** When it was last needed, the oldest go first. Missing before 2026-12-29 */
@@ -118,7 +126,11 @@ export const isGone = (e: unknown) => (e as Error).name === "FileGoneError"
 
 /** The file can stay on this device alone */
 export const hasNoStore = (e: unknown) =>
-  ["NoStoreError", "StoreFullError"].includes((e as Error).name)
+  ["NoStoreError", "StoreFullError", "StoreAwayError"].includes(
+    (e as Error).name
+  )
+
+const isAway = (e: unknown) => (e as Error).name === "StoreAwayError"
 
 class NoStoreError extends Error {
   name = "NoStoreError"
@@ -130,19 +142,27 @@ export class SealedFiles {
   private worker: Worker | undefined
   private lastId = 0
   private readonly waiting = new Map<number, Waiting>()
-  private url: Promise<string | undefined> | undefined
+  /** Whether there is a store at an address */
+  private readonly answers = new Map<string, Promise<boolean>>()
+  /** Where the pieces of a file were found last */
+  private readonly places = new Map<string /* localName */, string>()
 
-  /** `urls` is where a store can be */
+  /**
+   * `urls` is where a store can be for every file. The methods take others in
+   * `stores`, those are tried first
+   */
   constructor(urls: string[]) {
     this.urls = urls
   }
 
-  /** The largest file that the store takes now, 0 without one */
-  async largestInStore(): Promise<number> {
-    const url = await this.findStore()
-    if (!url) return 0
-    const limits = await askLimits(url)
-    return limits ? largestIn(limits.largest) : 0
+  /** The largest file that a store takes now, 0 without one */
+  async largestInStore(stores: string[]): Promise<number> {
+    let largest = 0
+    const urls = await this.findStores(stores)
+    for (const limits of await Promise.all(urls.map(askLimits))) {
+      if (limits) largest = Math.max(largest, largestIn(limits.largest))
+    }
+    return largest
   }
 
   /** The largest file that this device can keep, 0 if it cannot at all */
@@ -156,21 +176,75 @@ export class SealedFiles {
     return await this.call("seal", args, options)
   }
 
-  async upload(sealed: SealedFile, fileId: string, options?: CallOptions) {
-    const url = await this.findStore()
-    if (!url) throw new NoStoreError("The server does not keep large files.")
+  /** To the first store that has room */
+  async upload(
+    sealed: SealedFile,
+    { fileId, stores }: { fileId: string; stores: string[] },
+    options?: CallOptions
+  ) {
+    const found = await this.findPlace(sealed, stores)
+    const urls = new Set(await this.findStores(stores))
+    const isOnly = urls.size < 2
+    // It keeps the file for longer
+    if (found) urls.delete(found)
     const eraser = await eraserOf(sealed, fileId)
-    await this.call("upload", { sealed, url, eraser: eraser.hash }, options)
+    let reason: unknown = new NoStoreError("No server keeps large files.")
+    for (const url of found ? [found, ...urls] : urls) {
+      const args = { sealed, url, eraser: eraser.hash, isOnly }
+      try {
+        await this.call("upload", args, options)
+        this.places.set(await localName(sealed.key), url)
+        return url
+      } catch (e) {
+        if (!hasNoStore(e)) throw e
+        if (isAway(e)) this.answers.delete(url)
+        reason = e
+      }
+    }
+    throw reason
   }
 
-  async load(sealed: SealedFile, options?: CallOptions) {
-    const url = await this.findStore()
-    await this.call("load", { sealed, url }, options)
+  async load(sealed: SealedFile, stores: string[], options?: CallOptions) {
+    await this.withPlace(sealed, stores, (place) =>
+      this.call("load", { sealed, ...place }, options)
+    )
   }
 
-  async read(sealed: SealedFile, n: number): Promise<ArrayBuffer> {
-    const url = await this.findStore()
-    return await this.call("read", { sealed, url, n })
+  async read(
+    sealed: SealedFile,
+    stores: string[],
+    n: number
+  ): Promise<ArrayBuffer> {
+    return await this.withPlace(sealed, stores, (place) =>
+      this.call("read", { sealed, ...place, n })
+    )
+  }
+
+  /** Again from another store when the first one is gone or lost the file */
+  private async withPlace<T>(
+    sealed: SealedFile,
+    stores: string[],
+    act: (place: { url: string | undefined; isOnly: boolean }) => Promise<T>
+  ): Promise<T> {
+    const name = await localName(sealed.key)
+    const urls = await this.findStores(stores)
+    const isOnly = urls.length < 2
+    let url = this.places.get(name)
+    if (!url || !urls.includes(url)) {
+      url = isOnly ? urls[0] : await this.findPlace(sealed, stores)
+    }
+    try {
+      const result = await act({ url, isOnly })
+      if (url) this.places.set(name, url)
+      return result
+    } catch (e) {
+      this.places.delete(name)
+      if (isOnly || !url || !(isGone(e) || isAway(e))) throw e
+      if (isAway(e)) this.answers.delete(url)
+      const other = await this.findPlace(sealed, stores)
+      if (!other || other === url) throw new FileGoneError()
+      return await act({ url: other, isOnly })
+    }
   }
 
   async open(sealed: SealedFile): Promise<File> {
@@ -212,7 +286,7 @@ export class SealedFiles {
   async keep(
     { key, size }: SealedFile,
     fileId: string,
-    { title, isMine, usedAt = Date.now() }: Omit<KeptAbout, "size">
+    { title, isMine, store, usedAt = Date.now() }: Omit<KeptAbout, "size">
   ) {
     const name = await localName(key)
     const kept = readKept()
@@ -220,6 +294,7 @@ export class SealedFiles {
     if (!file.ids.includes(fileId)) file.ids.push(fileId)
     file.title = title
     if (isMine) file.isMine = true
+    if (store) file.store = store
     file.usedAt = Math.max(file.usedAt ?? 0, usedAt)
     localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
   }
@@ -283,46 +358,89 @@ export class SealedFiles {
     await deleteOtherFiles(new Set(Object.keys(readKept())))
   }
 
-  /** Whether the store has all of it */
-  async isInStore(sealed: SealedFile): Promise<boolean> {
-    if (!(await this.findStore())) return false
-    return (await this.storedUntil(sealed)) !== undefined
+  /** Whether a store has all of it */
+  async isInStore(sealed: SealedFile, stores: string[]): Promise<boolean> {
+    return (await this.findPlace(sealed, stores)) !== undefined
   }
 
   /**
-   * When the store deletes it, `undefined` if it does not have all of it.
-   * Throws when there is nobody to ask
+   * When the last store deletes it, `undefined` if none has all of it. Throws
+   * when one that could have it does not answer
    */
-  async storedUntil(sealed: SealedFile): Promise<number | undefined> {
-    const url = await this.findStore()
-    if (!url) throw new Error("The server does not answer.")
-    const response = await fetch(`${url}/${await storeId(sealed)}/about`, {
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (response.status === 404) return undefined
-    if (!response.ok) throw new Error(`The server said ${response.status}`)
-    const { until, missing } = await response.json()
-    return missing.length === 0 ? until : undefined
+  async storedUntil(
+    sealed: SealedFile,
+    stores: string[]
+  ): Promise<number | undefined> {
+    const urls = await this.findStores(stores)
+    const answers = await Promise.allSettled(
+      urls.map((url) => askUntil(url, sealed))
+    )
+    // Of its own addresses only one has to have a store
+    let isUnknown =
+      stores.some((url) => !urls.includes(url)) ||
+      !this.urls.some((url) => urls.includes(url))
+    let latest: number | undefined
+    for (const answer of answers) {
+      if (answer.status === "rejected") isUnknown = true
+      else if (answer.value) latest = Math.max(latest ?? 0, answer.value)
+    }
+    if (latest === undefined && isUnknown) {
+      throw new Error("The server does not answer.")
+    }
+    return latest
   }
 
   /** Others can still have it on their devices */
-  async erase(sealed: SealedFile, fileId: string) {
-    const url = await this.findStore()
-    if (!url) return
+  async erase(sealed: SealedFile, fileId: string, stores: string[]) {
     const { secret } = await eraserOf(sealed, fileId)
-    await fetch(`${url}/${await storeId(sealed)}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${secret}` },
-    })
+    const id = await storeId(sealed)
+    await Promise.allSettled(
+      (await this.findStores(stores)).map((url) =>
+        fetch(`${url}/${id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${secret}` },
+        })
+      )
+    )
   }
 
-  private async findStore(): Promise<string | undefined> {
-    if (!canKeepLargeFiles) return undefined
-    this.url ??= findFileStore(this.urls)
-    const url = await this.url
-    // Maybe only this device was offline
-    if (!url) this.url = undefined
-    return url
+  private allUrls(stores: string[]): string[] {
+    return canKeepLargeFiles ? [...new Set([...stores, ...this.urls])] : []
+  }
+
+  /** Those that answer, in their order */
+  private async findStores(stores: string[]): Promise<string[]> {
+    const urls = this.allUrls(stores)
+    const areThere = await Promise.all(urls.map((url) => this.answersAt(url)))
+    return urls.filter((_, i) => areThere[i])
+  }
+
+  private async answersAt(url: string): Promise<boolean> {
+    let answer = this.answers.get(url)
+    if (!answer) {
+      answer = askLimits(url).then((limits) => limits !== undefined)
+      this.answers.set(url, answer)
+      const forget = () => this.answers.delete(url)
+      answer.then((isThere) => {
+        if (isThere) return
+        // Maybe only this device was offline
+        if (navigator.onLine) setTimeout(forget, ASK_AGAIN_MS)
+        else forget()
+      })
+    }
+    return await answer
+  }
+
+  /** The first store that has all of the file */
+  private async findPlace(
+    sealed: SealedFile,
+    stores: string[]
+  ): Promise<string | undefined> {
+    const urls = await this.findStores(stores)
+    const untils = await Promise.all(
+      urls.map((url) => askUntil(url, sealed).catch(() => undefined))
+    )
+    return urls.find((_, i) => untils[i] !== undefined)
   }
 
   private async call<Name extends keyof Calls>(
@@ -373,9 +491,16 @@ export class SealedFiles {
 
 // MARK: The store, see file-store.js
 
-async function askLimits(
-  url: string
-): Promise<{ largest: number } | undefined> {
+/** After a store did not answer */
+const ASK_AGAIN_MS = 30_000
+
+export interface StoreLimits {
+  largest: number /* bytes */
+  free: number /* bytes */
+}
+
+/** `undefined` if there is no store */
+export async function askLimits(url: string): Promise<StoreLimits | undefined> {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
     const limits = await response.json()
@@ -386,8 +511,16 @@ async function askLimits(
   }
 }
 
-/** The first of the addresses that has one */
-async function findFileStore(urls: string[]): Promise<string | undefined> {
-  for (const url of urls) if (await askLimits(url)) return url
-  return undefined
+/** `undefined` if it does not have all of the file */
+async function askUntil(
+  url: string,
+  sealed: SealedFile
+): Promise<number | undefined> {
+  const response = await fetch(`${url}/${await storeId(sealed)}/about`, {
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (response.status === 404) return undefined
+  if (!response.ok) throw new Error(`The server said ${response.status}`)
+  const { until, missing } = await response.json()
+  return missing.length === 0 ? until : undefined
 }
