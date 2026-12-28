@@ -3,6 +3,7 @@ import {
   BookmarkIcon,
   CircleCheckIcon,
   CopyIcon,
+  DownloadIcon,
   ForwardIcon,
   LinkIcon,
   PencilIcon,
@@ -16,9 +17,15 @@ import { useAppContext } from "@/app-context"
 import { ActionIcon, type MenuAction } from "@/components/action-sheet"
 import { Button } from "@/components/ui/button"
 import { ContextMenuItem } from "@/components/ui/context-menu"
+import { useDownloadFile } from "@/hooks/files"
 import { useMessageSelection } from "@/hooks/message-selection"
 import { canEditMessage } from "@/lib/can-edit-message"
-import { isSticker, type ZernoMessage, type ZernoStickerFile } from "@/service"
+import {
+  isSticker,
+  isVideo,
+  type ZernoMessage,
+  type ZernoStickerFile,
+} from "@/service"
 import { cn } from "cn"
 import { useChat, type Chat } from "./chat-provider"
 
@@ -43,6 +50,7 @@ export function useMessageActions(
 ): MessageAction[] {
   const { account } = useAppContext()
   const chat = useChat()
+  const download = useDownloadFile()
   const isOwn = message.author === account
   const isSaved = chat.isSaved(message)
 
@@ -70,6 +78,15 @@ export function useMessageActions(
   const sticker = message.files?.find(isSticker)
   if (sticker) {
     actions.push({ ...stickerAction(chat, sticker), isInMenuOnly: true })
+  }
+  const videos = message.files?.filter(isVideo) ?? []
+  if (videos.length > 0) {
+    actions.push({
+      label: "Download",
+      icon: DownloadIcon,
+      onSelect: () => videos.forEach(download),
+      isInMenuOnly: true,
+    })
   }
   if (message.content.val) {
     actions.push({

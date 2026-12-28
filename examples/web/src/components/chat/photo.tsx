@@ -16,11 +16,13 @@ import { cn } from "cn"
 export interface PhotoProps {
   file: ZernoPhotoFile
   fit: "cover" | "contain"
+  /** Whether it says that the photo is loading or waits for a tap */
+  hasStatus?: boolean
   className?: string
 }
 
 /** Fills its parent: a blurred preview first, then the photo over it */
-export function Photo({ file, fit, className }: PhotoProps) {
+export function Photo({ file, fit, hasStatus = true, className }: PhotoProps) {
   const { id, type, name, photo } = file
   const [state] = useFile(file)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -44,13 +46,13 @@ export function Photo({ file, fit, className }: PhotoProps) {
       {isBroken && (
         <ImageOffIcon className="absolute inset-0 m-auto size-6 text-white drop-shadow" />
       )}
-      {state.status === "waiting" && (
+      {hasStatus && state.status === "waiting" && (
         <PhotoStatus>
           <ArrowDownIcon className="size-3.5" />
           {formatSize(file.size)}
         </PhotoStatus>
       )}
-      {state.status === "loading" && <LoadingStatus />}
+      {hasStatus && state.status === "loading" && <LoadingStatus />}
       {state.status === "loaded" && !isBroken && (
         <img
           src={fileUrl(id, state.chunks, type)}

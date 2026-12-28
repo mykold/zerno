@@ -185,8 +185,8 @@ export function useTouchGestures({
       y: e.clientY,
       canSwipe:
         !!onSwipeLeft &&
-        // A finger moves along a voice message
-        !target.closest("input") &&
+        // A finger moves along a voice message or a video
+        !target.closest("input, [data-slot=slider]") &&
         !scrollsSideways(target, e.currentTarget),
     }
     isFired.current = false
@@ -226,7 +226,12 @@ export function useTouchGestures({
     if (distance !== undefined && distance >= SWIPE_PX) onSwipeLeft?.()
 
     // Links, photos and polls have a tap of their own
-    if (!isTap || (e.target as Element).closest("a, button, input, video")) {
+    if (
+      !isTap ||
+      (e.target as Element).closest(
+        "a, button, input, video, [data-slot=slider]"
+      )
+    ) {
       lastTap.current = 0
       return
     }
