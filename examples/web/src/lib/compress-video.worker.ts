@@ -27,6 +27,8 @@ import type {
   CompressAnswer,
   CompressedVideo,
   CompressRequest,
+  ReadAnswer,
+  ReadRequest,
 } from "./compress-video"
 import type { FileMetadata } from "./metadata"
 
@@ -42,22 +44,28 @@ const TOLERANCE = 1.25
 /** Where Android and QuickTime write the place and the camera */
 const PLACE_KEY = "©xyz"
 const CAMERA_KEY = "©mod"
+/** Otherwise the time when it was sent would look like that of filming */
+const NOTHING: MetadataTags = { creationTime: null }
 /** Encoders do not hit the bitrate exactly */
 const RESERVE = 1.05
 const STATS_PACKETS = 200
 
 type Compressed = CompressedVideo | { maxSeconds: number }
 
-const tell = (answer: CompressAnswer) => self.postMessage(answer)
+const tell = (answer: CompressAnswer | ReadAnswer) => self.postMessage(answer)
+
+function open(video: Blob): Input {
+  return new Input({
+    source: new BlobSource(video),
+    formats: [MP4, QTFF, WEBM, MATROSKA],
+  })
+}
 
 async function prepare({
   file,
   maxSize,
 }: CompressRequest): Promise<Compressed> {
-  const input = new Input({
-    source: new BlobSource(file),
-    formats: [MP4, QTFF, WEBM, MATROSKA],
-  })
+  const input = open(file)
   const track = (await input.canRead()) && (await input.getPrimaryVideoTrack())
   // Not a video, whatever its name says
   if (!track) return { video: file }
@@ -213,7 +221,7 @@ async function convert(args: {
   audio?: ConversionAudioOptions
   tags?: MetadataTags
 }): Promise<ArrayBuffer | undefined> {
-  const { input, format, video, audio, tags = {} } = args
+  const { input, format, video, audio, tags = NOTHING } = args
   const target = new BufferTarget()
   const conversion = await Conversion.init({
     input,
@@ -259,9 +267,18 @@ async function prepareAudio(
   return { options: { codec: "aac", quality }, bitrate: AUDIO_BITRATE }
 }
 
-self.onmessage = async ({ data }: MessageEvent<CompressRequest>) => {
+async function read({ readFrom }: ReadRequest): Promise<ReadAnswer> {
+  const input = open(readFrom)
+  if (!(await input.canRead())) return {}
+  return { metadata: await readMetadata(input) }
+}
+
+self.onmessage = async ({
+  data,
+}: MessageEvent<CompressRequest | ReadRequest>) => {
   try {
-    tell(await prepare(data))
+    if ("readFrom" in data) tell(await read(data))
+    else tell(await prepare(data))
   } catch (e) {
     tell({ error: e as Error })
   }

@@ -27,6 +27,14 @@ const TYPE_SIZES = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8]
 /** A part of a JPEG says its size in two bytes */
 const MAX_EXIF_SIZE = 65_000
 
+/** Not every system knows the type of these */
+const PHOTO_NAME = /\.(heic|heif|avif|dng|tiff?)$/i
+
+export function isPhotoFile({ name, type }: { name: string; type: string }) {
+  if (type === "image/svg+xml") return false
+  return type.startsWith("image/") || PHOTO_NAME.test(name)
+}
+
 interface Entry {
   at: number
   tag: number

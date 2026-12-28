@@ -1,5 +1,5 @@
 import type { ZernoPhoto, ZernoUnsentFile } from "@/service"
-import { addExif, eraseExif, readExif } from "./exif"
+import { addExif, eraseExif, isPhotoFile, readExif } from "./exif"
 import type { FileMetadata, UnsentFile } from "./metadata"
 import type { DrawnPicture, Prepared, PrepareRequest } from "./prepare-file"
 
@@ -9,9 +9,6 @@ const STICKER_SIDE = 512
 // Safari cannot write WebP, and a photo as a PNG is ten times larger
 const SMALL_STICKER_SIDE = 320
 const MAX_STICKER_SIZE = 150 * 1024
-
-/** Not every system knows the type of these */
-const PHOTO_NAME = /\.(heic|heif|avif|dng|tiff?)$/i
 
 async function draw(bitmap: ImageBitmap, maxSide: number, quality: number) {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
@@ -42,8 +39,7 @@ async function prepareFile(file: File): Promise<UnsentFile> {
     type: file.type || "application/octet-stream",
     bytes: await bytesOf(file),
   }
-  const isPhoto = file.type.startsWith("image/") || PHOTO_NAME.test(file.name)
-  if (!isPhoto || file.type === "image/svg+xml") return original
+  if (!isPhotoFile(file)) return original
 
   const metadata = readExif(original.bytes)
   let bitmap: ImageBitmap

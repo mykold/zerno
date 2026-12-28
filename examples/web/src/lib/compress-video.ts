@@ -7,6 +7,13 @@ export interface CompressRequest {
   maxSize?: number
 }
 
+/** Only what the video says about itself */
+export interface ReadRequest {
+  readFrom: Blob
+}
+
+export type ReadAnswer = { metadata?: FileMetadata } | { error: Error }
+
 export interface CompressedVideo {
   video: File
   /** What was removed, and the video with it */
@@ -28,7 +35,7 @@ export interface CompressOptions {
 /** Not every system knows the type of these */
 const VIDEO_NAME = /\.(mp4|m4v|mov|3gp|webm|mkv)$/i
 
-export function isVideoFile({ name, type }: File): boolean {
+export function isVideoFile({ name, type }: { name: string; type: string }) {
   return type.startsWith("video/") || (!type && VIDEO_NAME.test(name))
 }
 
@@ -40,11 +47,7 @@ export async function compressVideo(
   file: File,
   { maxSize, signal, onPercent }: CompressOptions = {}
 ): Promise<CompressedVideo> {
-  // Vite finds the worker only by the address written in the call
-  const worker = new Worker(
-    new URL("./compress-video.worker.ts", import.meta.url),
-    { type: "module" }
-  )
+  const worker = startWorker()
   // A phone that turns its screen off stops the page too
   const lock = navigator.wakeLock?.request("screen").catch(() => undefined)
   try {
@@ -67,4 +70,30 @@ export async function compressVideo(
     worker.terminate()
     lock?.then((lock) => lock?.release())
   }
+}
+
+/** `undefined` if it does not say where or when it was filmed */
+export async function readVideoMetadata(
+  readFrom: Blob
+): Promise<FileMetadata | undefined> {
+  const worker = startWorker()
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onerror = ({ message }) => reject(new Error(message))
+      worker.onmessage = ({ data }: MessageEvent<ReadAnswer>) => {
+        if ("error" in data) reject(data.error)
+        else resolve(data.metadata)
+      }
+      worker.postMessage({ readFrom } satisfies ReadRequest)
+    })
+  } finally {
+    worker.terminate()
+  }
+}
+
+function startWorker(): Worker {
+  // Vite finds the worker only by the address written in the call
+  return new Worker(new URL("./compress-video.worker.ts", import.meta.url), {
+    type: "module",
+  })
 }

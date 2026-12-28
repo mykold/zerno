@@ -16,9 +16,10 @@ import {
   type CompressedVideo,
 } from "@/lib/compress-video"
 import { downloadFile } from "@/lib/file-url"
-import type { UnsentFile } from "@/lib/metadata"
+import type { FileMetadata, UnsentFile } from "@/lib/metadata"
 import { prepareWithMetadata } from "@/lib/prepare-file"
 import { prepareVideo } from "@/lib/prepare-video"
+import { readMetadata } from "@/lib/read-metadata"
 import {
   fileChunks,
   MAX_FILE_SIZE,
@@ -76,6 +77,43 @@ export function useFile(file: ZernoFile): [FileState, request: () => void] {
 function useLoadLimit(): number {
   const limit = useSyncExternalStore(onSettingsChange, () => settings.loadLimit)
   return limit * 1024 * 1024
+}
+
+// MARK: useFileMetadata
+
+export type MetadataState =
+  | { status: "waiting" | "loading" }
+  | { status: "loaded"; metadata: FileMetadata | undefined }
+
+/** Where and when it was taken, once the file is on this device */
+export function useFileMetadata(
+  file: ZernoFile
+): [MetadataState, request: () => void] {
+  const { files } = useAppContext().service
+  const [{ status }, request] = useFile(file)
+  const [read, setRead] = useState<{ id: string; metadata?: FileMetadata }>()
+
+  useEffect(() => {
+    if (status !== "loaded") return
+    let isGone = false
+    files
+      .load(file)
+      .then((chunks) => readMetadata(file, chunks))
+      .catch((e) => {
+        console.warn(`Could not read what ${file.name} says`, e)
+        return undefined
+      })
+      .then((metadata) => {
+        if (!isGone) setRead({ id: file.id, metadata })
+      })
+    return () => {
+      isGone = true
+    }
+  }, [files, file, status])
+
+  if (status === "waiting") return [{ status }, request]
+  if (read?.id !== file.id) return [{ status: "loading" }, request]
+  return [{ status: "loaded", metadata: read.metadata }, request]
 }
 
 // MARK: useIsMetadataKept

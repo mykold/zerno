@@ -19,11 +19,17 @@ import { useCopyMessages, useMessageSelection } from "@/hooks/message-selection"
 import { originalId, useSavedMessages, useSaveMessages } from "@/hooks/messages"
 import { useMyStickers, useToggleMySticker } from "@/hooks/stickers"
 import { channelLink } from "@/lib/channel-link"
-import type { ZernoChannel, ZernoMessage, ZernoStickerFile } from "@/service"
+import type {
+  ZernoChannel,
+  ZernoFile,
+  ZernoMessage,
+  ZernoStickerFile,
+} from "@/service"
 import {
   DeleteMessageDialog,
   type MessageToDelete,
 } from "./delete-message-dialog"
+import { FileDetailsDialog } from "./file-details"
 import { ForwardDialog } from "./forward-dialog"
 
 /**
@@ -49,6 +55,7 @@ export interface Chat {
   react: (message: ZernoMessage, emoji: string) => void
   vote: (message: ZernoMessage, option: number) => void
   jumpTo: (id: string) => void
+  showDetails: (files: ZernoFile[]) => void
 }
 
 const ChatContext = createContext<Chat | null>(null)
@@ -155,6 +162,7 @@ export function ChatProvider({
   )
 
   const [removing, setRemoving] = useState<MessageToDelete>()
+  const [detailed, setDetailed] = useState<ZernoFile[]>()
 
   const chat = useMemo<Chat>(
     () => ({
@@ -175,6 +183,7 @@ export function ChatProvider({
       react,
       vote,
       jumpTo,
+      showDetails: setDetailed,
     }),
     [
       canWrite,
@@ -202,6 +211,10 @@ export function ChatProvider({
       <DeleteMessageDialog
         message={removing}
         onClose={() => setRemoving(undefined)}
+      />
+      <FileDetailsDialog
+        files={detailed}
+        onClose={() => setDetailed(undefined)}
       />
     </ChatContext.Provider>
   )

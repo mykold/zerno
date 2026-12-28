@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
+  InfoIcon,
   XIcon,
 } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -12,6 +13,7 @@ import type { ZernoPhotoFile } from "@/service"
 import { useFile } from "@/hooks/files"
 import { downloadFile } from "@/lib/file-url"
 import { cn } from "cn"
+import { FileDetails } from "./file-details"
 import { Photo } from "./photo"
 
 const SWIPE_PX = 50
@@ -60,6 +62,7 @@ function PhotoViewerContent({
     if (isWaiting) request()
   })
   const touchX = useRef<number>(null)
+  const [hasDetails, setHasDetails] = useState(false)
 
   const move = (step: number) => {
     const next = index + step
@@ -101,6 +104,16 @@ function PhotoViewerContent({
         <Button
           variant="ghost"
           size="icon"
+          aria-label={hasDetails ? "Hide details" : "Show details"}
+          aria-expanded={hasDetails}
+          onClick={() => setHasDetails(!hasDetails)}
+          className="hover:bg-white/15 hover:text-white aria-expanded:bg-white/15 aria-expanded:text-white dark:hover:bg-white/15"
+        >
+          <InfoIcon />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label="Download"
           disabled={state.status !== "loaded"}
           onClick={() => {
@@ -122,32 +135,47 @@ function PhotoViewerContent({
         </DialogPrimitive.Close>
       </div>
       <div
-        className="relative flex min-h-0 flex-1 items-center justify-center p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-16"
-        onClick={(e) => e.target === e.currentTarget && onIndexChange(null)}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col [--details:0rem] md:flex-row",
+          hasDetails && "max-md:[--details:16rem]"
+        )}
       >
         <div
-          key={file.id}
-          className="relative max-h-full max-w-full overflow-hidden"
-          style={{
-            aspectRatio: `${width} / ${height}`,
-            width: `min(${width}px, 100%, calc((100dvh - 5rem) * ${width / height}))`,
-          }}
+          className="relative flex min-h-0 flex-1 items-center justify-center p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-16"
+          onClick={(e) => e.target === e.currentTarget && onIndexChange(null)}
         >
-          <Photo file={file} fit="contain" />
+          <div
+            key={file.id}
+            className="relative max-h-full max-w-full overflow-hidden"
+            style={{
+              aspectRatio: `${width} / ${height}`,
+              width: `min(${width}px, 100%, calc((100dvh - 5rem - var(--details)) * ${width / height}))`,
+            }}
+          >
+            <Photo file={file} fit="contain" />
+          </div>
+          {photos.length > 1 && (
+            <>
+              <StepButton
+                side="left"
+                disabled={index === 0}
+                onClick={() => move(-1)}
+              />
+              <StepButton
+                side="right"
+                disabled={index === photos.length - 1}
+                onClick={() => move(1)}
+              />
+            </>
+          )}
         </div>
-        {photos.length > 1 && (
-          <>
-            <StepButton
-              side="left"
-              disabled={index === 0}
-              onClick={() => move(-1)}
-            />
-            <StepButton
-              side="right"
-              disabled={index === photos.length - 1}
-              onClick={() => move(1)}
-            />
-          </>
+        {hasDetails && (
+          <aside
+            aria-label="Details"
+            className="dark shrink-0 overflow-y-auto border-t bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground select-text max-md:h-(--details) md:w-80 md:border-t-0 md:border-l"
+          >
+            <FileDetails file={file} />
+          </aside>
         )}
       </div>
     </DialogPrimitive.Content>
