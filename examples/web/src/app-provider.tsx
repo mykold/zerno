@@ -26,6 +26,7 @@ import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import {
   useJoinNotifications,
   useMessageNotifications,
+  usePush,
   useTrayMenu,
 } from "@/hooks/notifications"
 import { OnlineProvider } from "@/hooks/presence"
@@ -124,6 +125,7 @@ function Background() {
   useShareProfile()
   useMarkDevice()
   useJoinNotifications()
+  usePush()
   useOpenedPaths()
   return null
 }

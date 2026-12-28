@@ -4,6 +4,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { CurrentChannel, ZernoChannel, ZernoInvite } from "./channels.js"
 import type { ZernoNoteInfo } from "./notes.js"
 import { isOldChannel, splitOldChannel } from "./old-channels.js"
+import type { ZernoPush } from "./push.js"
 
 /** What everyone who can write in a channel changes together */
 export interface ZernoShared {
@@ -21,6 +22,14 @@ export interface ZernoIndex {
   files?: AutomergeUrl /* ZernoFileList, the newest one */
   stickers?: AutomergeUrl /* ZernoStickerList, the newest one */
   profile?: AutomergeUrl /* ZernoProfile */
+  /** Missing if the device is not to be told about the channel */
+  push?: ZernoPush
+}
+
+export interface DevicePush {
+  device: string
+  account: string
+  push: ZernoPush
 }
 
 export interface IndexInfo {
@@ -36,6 +45,8 @@ export interface ChannelContent extends ZernoShared {
   files: NonNullable<ZernoChannel["files"]>
   stickers: Record<string /* Device id */, AutomergeUrl /* ZernoStickerList */>
   profiles: NonNullable<ZernoChannel["profiles"]>
+  /** Also of those who left, ask who is a member now */
+  pushes: DevicePush[]
   /** Devices whose index did not arrive yet */
   missing: number
 }
@@ -46,6 +57,7 @@ export const NO_CONTENT: ChannelContent = {
   files: {},
   stickers: {},
   profiles: {},
+  pushes: [],
   notes: {},
   invites: {},
   missing: 0,
@@ -66,6 +78,7 @@ export function contentOf(args: {
     files: { ...channel.files },
     stickers: {},
     profiles: { ...channel.profiles },
+    pushes: [],
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
     missing: 0,
@@ -81,6 +94,9 @@ export function contentOf(args: {
     if (index.files) content.files[device] = index.files
     if (index.stickers) content.stickers[device] = index.stickers
     if (index.profile) content.profiles[index.account] = index.profile
+    if (index.push) {
+      content.pushes.push({ device, account: index.account, push: index.push })
+    }
   }
   return content
 }

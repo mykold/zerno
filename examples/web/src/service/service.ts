@@ -13,6 +13,8 @@ import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { OutboxService } from "./outbox.js"
 import { ProfileService } from "./profiles.js"
+import { PushAddressService } from "./push-address.js"
+import { PushService } from "./push.js"
 import { StickerService } from "./stickers.js"
 import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
@@ -28,6 +30,8 @@ export interface ServiceOptions {
   zerno: Zerno
   relays: WebSocketNetworkAdapter[]
   storage: AppStorage
+  /** Where `push-proxy.js` can be */
+  proxyUrls?: string[]
 }
 
 export class Service {
@@ -43,6 +47,8 @@ export class Service {
   public readonly files: FileService
   public readonly stickers: StickerService
   public readonly outbox: OutboxService
+  public readonly push: PushService
+  public readonly pushAddress: PushAddressService
   public readonly messages: MessageService
   public readonly notes: NoteService
   public readonly boards: BoardService
@@ -50,7 +56,7 @@ export class Service {
   public readonly database: DatabaseService
   private readonly stored: StorageService
 
-  constructor({ zerno, relays, storage }: ServiceOptions) {
+  constructor({ zerno, relays, storage, proxyUrls = [] }: ServiceOptions) {
     this.zerno = zerno
     this.relays = relays
     this.stored = new StorageService(storage)
@@ -68,13 +74,22 @@ export class Service {
       this.channels
     )
     this.outbox = new OutboxService(zerno)
+    this.notes = new NoteService(zerno, this.contents, this.stored)
+    this.push = new PushService({
+      zerno,
+      contents: this.contents,
+      notes: this.notes,
+      outbox: this.outbox,
+      proxyUrls,
+    })
+    this.pushAddress = new PushAddressService(zerno, this.contents)
     this.messages = new MessageService(
       zerno,
       this.files,
       this.contents,
-      this.outbox
+      this.outbox,
+      this.push
     )
-    this.notes = new NoteService(zerno, this.contents, this.stored)
     this.boards = new BoardService()
     this.events = new EventService(zerno, this.contents)
     this.database = new DatabaseService(zerno, this.stored, this.contents)

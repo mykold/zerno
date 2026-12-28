@@ -10,7 +10,11 @@ import type {
 
 import type { ContentService, ZernoShared } from "./contents.js"
 import { addToList } from "./channel-list.js"
-import { splitOldChannel, type OldChannel } from "./old-channels.js"
+import {
+  isOldChannel,
+  splitOldChannel,
+  type OldChannel,
+} from "./old-channels.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
@@ -112,6 +116,16 @@ export class ChannelService {
   private async isAdmin({ group }: ZernoChannel, account: string) {
     const power = await this.zerno.groups.getPower({ group, member: account })
     return power?.atLeast(Power.admin()) ?? false
+  }
+
+  /** Whether this account can write in it, not before it is upgraded */
+  async canWrite(channel: ZernoChannel, account: string): Promise<boolean> {
+    if (isOldChannel(channel)) return false
+    return await this.zerno.power.hasAtLeast({
+      id: channel.shared,
+      member: account,
+      power: Power.edit(),
+    })
   }
 
   /** The channel that is used now instead of this one, or this one */

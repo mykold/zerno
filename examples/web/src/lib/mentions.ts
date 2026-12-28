@@ -1,5 +1,5 @@
-import { sharedNote, type NoteLink } from "@/lib/channel-link"
-import type { NoteKind, ZernoMessage } from "@/service"
+import { sharedNote, type NoteLink } from "./channel-link.js"
+import type { NoteKind, ZernoMessage } from "../service/index.js"
 
 // Messages store mentions as `@<account id>`, names are only yours
 export const MENTION_PATTERN = /@([0-9a-f]{64})\b/g

@@ -17,7 +17,12 @@ import { useTheme } from "@/components/theme-provider"
 import { canMakeText } from "@/lib/speech/speech"
 import { useIsTouch } from "@/hooks/browser"
 import { useInstall } from "@/hooks/install"
-import { askToNotify, canNotify, notifyPermission } from "@/hooks/notifications"
+import {
+  askToNotify,
+  canNotify,
+  notifyPermission,
+  useCanPush,
+} from "@/hooks/notifications"
 import { showShortcuts, startTour } from "@/hooks/navigation"
 import { desktop, isDesktopApp } from "@/lib/desktop"
 import { detectDevice, systemOf } from "@/lib/device"
@@ -153,10 +158,9 @@ export function GeneralTab() {
 
 /** What to tell about first, then how */
 function NotificationSettings() {
-  const { sound, notifications, isMuted, notifyAbout } = useSyncExternalStore(
-    onSettingsChange,
-    () => settings
-  )
+  const { sound, notifications, showsText, isMuted, notifyAbout } =
+    useSyncExternalStore(onSettingsChange, () => settings)
+  const canPush = useCanPush()
   const isBlocked = canNotify && notifyPermission() === "denied"
   const about = isMuted ? "nothing" : notifyAbout
 
@@ -189,7 +193,9 @@ function NotificationSettings() {
             about={
               isBlocked
                 ? "Blocked in the browser settings"
-                : "While Zerno is in the background"
+                : canPush
+                  ? "Also when Zerno is closed"
+                  : "While Zerno is in the background"
             }
             htmlFor="settings-notifications"
           >
@@ -198,6 +204,19 @@ function NotificationSettings() {
               checked={notifications && !isBlocked}
               disabled={isBlocked}
               onCheckedChange={turnNotifications}
+            />
+          </Setting>
+        )}
+        {canNotify && notifications && !isBlocked && (
+          <Setting
+            title="Show the message text"
+            about="Off: only who wrote"
+            htmlFor="settings-shows-text"
+          >
+            <Switch
+              id="settings-shows-text"
+              checked={showsText}
+              onCheckedChange={(showsText) => changeSettings({ showsText })}
             />
           </Setting>
         )}

@@ -92,7 +92,12 @@ async function createService(): Promise<Service> {
     relays: [fromBase64(settings.relay.key)],
   })
   const zerno = new Zerno({ repo: new Repo({ backend }), backend })
-  return new Service({ zerno, relays, storage })
+  // Next to the relay, or in the dev server of this page
+  const proxyUrls = settings.relay.endpoints.map(
+    (url) => new URL("/push", url.replace(/^ws/, "http")).href
+  )
+  proxyUrls.push(new URL("/push", location.origin).href)
+  return new Service({ zerno, relays, storage, proxyUrls })
 }
 
 function renderApp(service: Service, problem: AccountProblem | undefined) {

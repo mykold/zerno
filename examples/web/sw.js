@@ -7,6 +7,9 @@ const ASSETS = []
 const VERSION = ""
 
 const CACHE = `zerno-${VERSION}`
+// What the page tells about the settings, a worker cannot read them. The name is
+// also in src/hooks/notifications.ts
+const SETTINGS_CACHE = "zerno-settings"
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (
   /** @type {unknown} */ (self)
@@ -33,7 +36,7 @@ async function install() {
 async function activate() {
   const keys = await caches.keys()
   for (const key of keys) {
-    if (key === CACHE) continue
+    if (key === CACHE || key === SETTINGS_CACHE) continue
     await caches.delete(key)
   }
   await sw.clients.claim()
@@ -79,6 +82,45 @@ async function openNotification(notification) {
   await client.focus()
   client.postMessage({ type: "open", path })
 }
+
+/** @returns {Promise<{ showsText: boolean, sound: boolean }>} */
+async function readSettings() {
+  const response = await caches.match("/push", { cacheName: SETTINGS_CACHE })
+  if (!response) return { showsText: false, sound: true }
+  return response.json()
+}
+
+/** @param {PushEvent & { notification?: Notification }} event */
+async function showPush(event) {
+  // An iPhone gives the notification that it would show by itself, others the
+  // whole message. See toPayload() in src/service/push.ts
+  const proposed = event.notification ?? event.data?.json().notification
+  const { title, body, path, tag } = proposed.data
+  const windows = await sw.clients.matchAll({ type: "window" })
+  const isOpen = windows.some((client) => client.focused)
+  // An iPhone shows it anyway
+  if (isOpen && !event.notification) return
+
+  const { showsText, sound } = await readSettings()
+  /** @type {NotificationOptions & { navigate: string }} */
+  const options = {
+    body: showsText ? body : "New message",
+    tag,
+    silent: !sound || isOpen,
+    icon: "/icon-192.png",
+    data: { path },
+    // Without it an iPhone takes the one that it has
+    navigate: new URL(path, sw.location.origin).href,
+  }
+  await sw.registration.showNotification(title, options)
+  if (!isOpen) return
+  const shown = await sw.registration.getNotifications({ tag })
+  for (const notification of shown) notification.close()
+}
+
+sw.addEventListener("push", (event) => {
+  event.waitUntil(showPush(event))
+})
 
 sw.addEventListener("notificationclick", (event) => {
   event.notification.close()

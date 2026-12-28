@@ -4,6 +4,11 @@ import type { ZernoMessageList } from "./messages.js"
 
 const OUTBOX_KEY = "zerno-web.outbox"
 
+type DeliveredListener = (
+  list: DocHandle<ZernoMessageList>,
+  ids: string[] /* ZernoMessage.id */
+) => void
+
 /** Messages written on this device that no relay has yet, also over a restart */
 export class OutboxService {
   private readonly zerno: Zerno
@@ -13,6 +18,7 @@ export class OutboxService {
   >
   private readonly followed = new Set<AutomergeUrl>()
   private readonly listeners = new Set<() => void>()
+  private delivered: DeliveredListener = () => {}
   /** Another set after every change */
   ids: ReadonlySet<string> = new Set()
 
@@ -45,6 +51,11 @@ export class OutboxService {
     return () => void this.listeners.delete(listener)
   }
 
+  /** One listener, called when a relay has the messages */
+  onDelivered(listener: DeliveredListener) {
+    this.delivered = listener
+  }
+
   private async resume(listUrl: AutomergeUrl) {
     const list = await this.zerno.documents.lookUp<ZernoMessageList>(listUrl)
     if (list) await this.follow(list)
@@ -55,8 +66,10 @@ export class OutboxService {
     this.followed.add(list.url)
     await this.zerno.documents.delivered(list)
     this.followed.delete(list.url)
+    const ids = this.lists[list.url] ?? []
     delete this.lists[list.url]
     this.save()
+    this.delivered(list, ids)
   }
 
   private save() {
