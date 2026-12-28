@@ -1,6 +1,6 @@
 // Writes the API part of README.md from the sources: pnpm --filter zerno-react docs
 import path from "node:path";
-import ts from "typescript";
+import * as ts from "typescript/ast";
 
 import {
   about,

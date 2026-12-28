@@ -15,7 +15,7 @@ pnpm dev
 |---|---|
 | `pnpm dev` | Runs the app at `localhost:5173`, with the relay from `src/relay.ts` |
 | `pnpm typecheck` | Checks the types |
-| `pnpm lint`, `pnpm format` | ESLint and Prettier, the second rewrites files |
+| `pnpm lint`, `pnpm format` | Oxlint and Prettier, the second rewrites files |
 | `pnpm build` | Makes `dist`, with the service worker that starts the app offline |
 
 An account made at `localhost` is a real one on that relay, only its data is apart from that of the site.
