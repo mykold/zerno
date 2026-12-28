@@ -18,6 +18,7 @@ import { channelPath } from "@/lib/channel-link"
 import { POWERS } from "@/lib/powers"
 import {
   contentOf,
+  isOldChannel,
   orderedChannels,
   type ChannelContent,
   type IndexInfo,
@@ -134,8 +135,8 @@ export function useChannelContents(
 
   const partUrls = useMemo(() => {
     const partUrls: AutomergeUrl[] = []
-    for (const { shared } of channels.values()) {
-      if (shared) partUrls.push(shared)
+    for (const channel of channels.values()) {
+      if (!isOldChannel(channel)) partUrls.push(channel.shared)
     }
     for (const infos of indexes.values()) {
       for (const { url } of infos) partUrls.push(url)
@@ -151,12 +152,15 @@ export function useChannelContents(
     for (const [channelUrl, channel] of channels) {
       const infos = indexes.get(channelUrl)
       if (!infos) continue
-      const { shared } = channel
+      let shared: ZernoShared | undefined
+      if (!isOldChannel(channel)) {
+        shared = parts.get(channel.shared) as ZernoShared | undefined
+      }
       contents.set(
         channelUrl,
         contentOf({
           channel,
-          shared: shared && (parts.get(shared) as ZernoShared | undefined),
+          shared,
           indexes: infos,
           find: (url) => parts.get(url) as ZernoIndex | undefined,
         })
@@ -189,10 +193,11 @@ export function useChannelPower(
 ): Power | null | undefined {
   const [channel] = useDocument<ZernoChannel>(channelUrl, { suspense: false })
   const power = usePower(channelUrl)
-  const sharedPower = usePower(channel?.shared)
+  const isOld = channel && isOldChannel(channel)
+  const sharedPower = usePower(isOld ? undefined : channel?.shared)
   if (!power || power.atLeast(Power.admin())) return power
   if (!channel) return undefined
-  if (!channel.shared) return power // TODO(old-channels)
+  if (isOld) return power
   return sharedPower
 }
 

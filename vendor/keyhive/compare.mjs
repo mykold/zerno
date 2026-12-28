@@ -1,4 +1,4 @@
-// TODO(keyhive-speed)
+// UPSTREAM(keyhive-speed)
 // compare.mjs <dist of the release> <dist of our build> [documents] [people] [removed devices]
 // Opens one archive with both builds: how long it takes, and whether everyone gets the same events
 import { createHash } from "node:crypto"

@@ -12,6 +12,7 @@ import type { ZernoChannelList } from "./channel-list.js"
 import type { ZernoInviteLinks } from "./channels.js"
 import type { ZernoDrafts } from "./drafts.js"
 import type { ZernoReadNotes } from "./notes.js"
+import { addMissing, renameLinks, type OldLinks } from "./old-workspaces.js"
 import {
   DEFAULT_PRIVACY,
   type ProfileService,
@@ -57,33 +58,6 @@ export interface ZernoContact {
   note?: string
 }
 
-// TODO(old-accounts)
-/** What an account from before version 4 calls the links in it */
-interface OldLinks {
-  channels?: AutomergeUrl[]
-  saved?: AutomergeUrl
-  profile?: AutomergeUrl
-}
-
-// TODO(old-accounts)
-function renameLinks(d: ZernoWorkspace & OldLinks): void {
-  d.channelUrls = [...d.channels!]
-  if (d.saved) d.savedUrl = d.saved
-  d.profileUrl = d.profile!
-  delete d.channels
-  delete d.saved
-  delete d.profile
-}
-
-// TODO(old-accounts)
-/** Fields that came one by one, so an older account can be without any of them */
-function addMissing(d: ZernoWorkspace): void {
-  d.order ??= {}
-  d.invites ??= {}
-  d.audience ??= {}
-  d.recentEmoji ??= []
-}
-
 export class WorkspaceService {
   private readonly zerno: Zerno
   private readonly profiles: ProfileService
@@ -102,7 +76,7 @@ export class WorkspaceService {
     })
   }
 
-  // TODO(old-accounts): accounts from before 2026-12-16 have neither
+  /** Accounts from before 2026-12-16 have neither */
   private async addProfile(workspace: DocHandle<ZernoWorkspace>) {
     const { account, profile }: ZernoWorkspace & OldLinks = workspace.fullDoc()
     const url = profile ?? (await this.profiles.create({ account })).url

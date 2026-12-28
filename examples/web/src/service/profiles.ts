@@ -3,6 +3,7 @@ import { isSignalAddress, Power, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
+import { isOldChannel } from "./old-channels.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
 export const MAX_NAME_LENGTH = 32
@@ -179,8 +180,9 @@ export class ProfileService {
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
     const { profileUrl, account } = args.workspace.fullDoc()
-    const { shared } = args.channel.fullDoc()
-    if (!shared) return // TODO(old-channels)
+    const channel = args.channel.fullDoc()
+    if (isOldChannel(channel)) return
+    const { group, shared } = channel
     const canEdit = await this.zerno.power.hasAtLeast({
       id: shared,
       member: account,
@@ -190,7 +192,7 @@ export class ProfileService {
     const index = await this.contents.index(args.channel, account)
     if (index.fullDoc().profile === profileUrl) return
     await this.zerno.groups.addDocument({
-      group: args.channel.fullDoc().group,
+      group,
       id: profileUrl,
       power: Power.read(),
     })

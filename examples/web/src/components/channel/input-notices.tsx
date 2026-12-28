@@ -67,7 +67,6 @@ export function ReadOnlyNotice() {
   )
 }
 
-// TODO(old-channels)
 /** For a channel of an older version: only an admin can upgrade it */
 export function UpgradeNotice({ channel }: NoticeProps) {
   const { account } = useAppContext()

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react"
 import { useDocSelector, type AutomergeUrl, type DocMap } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import type { ZernoMessageList } from "@/service"
+import { olderReactions, type ZernoMessageList } from "@/service"
 
 export interface Reaction {
   emoji: string
@@ -22,9 +22,9 @@ export function pagesWithReactions(
     let list = messageLists.get(newestUrl)
     while (list) {
       lists.push(list)
-      if (!list.keepsReactions) break // TODO(old-pages)
-      if (!list.previous) break
-      list = messageLists.get(list.previous)
+      const olderUrl = olderReactions(list)
+      if (!olderUrl) break
+      list = messageLists.get(olderUrl)
     }
   }
   return lists

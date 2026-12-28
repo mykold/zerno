@@ -1,5 +1,5 @@
 #!/bin/bash
-# TODO(keyhive-speed): builds keyhive-0.11.0-faster.tgz, keyhive 0.11.0 with faster.patch. The patch
+# UPSTREAM(keyhive-speed): builds keyhive-0.11.0-faster.tgz, keyhive 0.11.0 with faster.patch. The patch
 # changes no format and no check, only work that was done many times over. Git Bash, needs
 # Rust with wasm32-unknown-unknown, wasm-bodge 0.5.0, wasm-bindgen-cli 0.2.128, wasm-opt and esbuild:
 #   vendor/keyhive/build.sh <empty folder for the sources>

@@ -1,5 +1,3 @@
-// TODO(self-removals): delete this file once every account that lost its
-// devices is back and nobody is left on a build from before 2026-12-24
 import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
 import type { StorageAdapter } from "@automerge/automerge-repo-subduction";
 import {
@@ -8,9 +6,9 @@ import {
   Signer,
   type Event,
 } from "@keyhive/keyhive/slim";
-import { toHex } from "./bytes.js";
-import { isMemberWithout, type Delegation } from "./delegations.js";
-import { idOf, toGroupId, toIdentifier } from "./ids.js";
+import { toHex } from "../bytes.js";
+import { isMemberWithout, type Delegation } from "../delegations.js";
+import { idOf, toGroupId, toIdentifier } from "../ids.js";
 
 const ARCHIVE_KEY = "keyhive/archive";
 const SECRETS_KEY = "keyhive/prekey-secrets";
@@ -20,8 +18,9 @@ const IGNORED_PREFIX = "keyhive/ignored/";
 const BACKUP_PREFIX = "keyhive/before-repair/";
 
 /**
- * A device could remove the one that linked it. That took away its own power as
- * well, and that of every device linked the same way, so the account had none.
+ * Until 2026-12-24 a device could remove the one that linked it. That took away
+ * its own power as well, and that of every device linked the same way, so the
+ * account had none.
  * Such a removal does not count: it is left out of what is stored, and
  * {@link ignoreEvents} keeps it out when others send it again.
  */
