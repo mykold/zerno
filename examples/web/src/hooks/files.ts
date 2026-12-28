@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { compressVideo, isVideoFile } from "@/lib/compress-video"
 import { downloadFile } from "@/lib/file-url"
 import { prepareFile } from "@/lib/prepare-file"
 import { prepareVideo } from "@/lib/prepare-video"
@@ -94,52 +95,155 @@ export async function prepareOrTell(
   original: File
 ): Promise<ZernoUnsentFile | undefined> {
   try {
-    const file = await prepareFile(original)
-    if (file.bytes.length <= MAX_FILE_SIZE) return file
-    toast.error(`${original.name} is larger than ${formatSize(MAX_FILE_SIZE)}`)
+    const isVideo = isVideoFile(original) && original.size <= MAX_FILE_SIZE
+    return await prepareSmall(
+      isVideo ? await compressVideo(original) : original
+    )
   } catch (e) {
-    toast.error(`Could not add ${original.name}`, {
-      description: (e as Error).message,
-    })
+    tellNotAdded(original, e as Error)
+    return undefined
   }
+}
+
+async function prepareSmall(
+  picked: File
+): Promise<ZernoUnsentFile | undefined> {
+  // Only pictures get smaller, the rest need not be read
+  if (picked.type.startsWith("image/") || picked.size <= MAX_FILE_SIZE) {
+    const file = await prepareFile(picked)
+    if (file.bytes.length <= MAX_FILE_SIZE) return file
+  }
+  tellTooLarge(picked)
   return undefined
+}
+
+function tellNotAdded({ name }: File, { message }: Error) {
+  toast.error(`Could not add ${name}`, { description: message })
+}
+
+function tellTooLarge({ name }: File, description?: string) {
+  toast.error(`${name} is larger than ${formatSize(MAX_FILE_SIZE)}`, {
+    description,
+  })
+}
+
+/** The same for a video, which is made smaller too */
+async function prepareVideoOrTell(
+  original: File,
+  signal: AbortSignal,
+  onChange: (change: Partial<PreparingFile>) => void
+): Promise<ZernoUnsentFile | undefined> {
+  const video = await prepareVideo(original)
+  onChange({ poster: video?.poster })
+  try {
+    const compressed = await compressVideo(original, {
+      maxSize: MAX_FILE_SIZE,
+      signal,
+      onPercent: (percent) => onChange({ percent }),
+    })
+    const file = await prepareSmall(compressed)
+    // Some browsers play only the copy
+    if (file) file.video = video ?? (await prepareVideo(compressed))
+    return file
+  } catch (e) {
+    if (signal.aborted) return undefined
+    if (original.size > MAX_FILE_SIZE) {
+      tellTooLarge(original, (e as Error).message)
+    } else tellNotAdded(original, e as Error)
+    return undefined
+  }
 }
 
 // MARK: useUnsentFiles
 
+/** A picked file that is still being shrunk */
+export interface PreparingFile {
+  id: string
+  name: string
+  /** Only of a video */
+  poster?: ZernoUnsentFile
+  /** Missing where nobody knows how long it takes */
+  percent?: number
+  cancel: () => void
+}
+
+interface Unsent {
+  files: ZernoUnsentFile[]
+  preparing: PreparingFile[]
+}
+
+const NOTHING: Unsent = { files: [], preparing: [] }
+
 // Survives a visit to another channel, on this device only
-const unsent = new Map<AutomergeUrl /* channel */, ZernoUnsentFile[]>()
+const unsent = new Map<AutomergeUrl /* channel */, Unsent>()
+const unsentListeners = new Set<() => void>()
+
+function onUnsentChange(listener: () => void) {
+  unsentListeners.add(listener)
+  return () => {
+    unsentListeners.delete(listener)
+  }
+}
 
 export function useUnsentFiles(channelUrl: AutomergeUrl) {
-  const [files, setFiles] = useState(() => unsent.get(channelUrl) ?? [])
-  const [preparingCount, setPreparingCount] = useState(0)
+  const read = () => unsent.get(channelUrl) ?? NOTHING
+  const { files, preparing } = useSyncExternalStore(onUnsentChange, read)
 
-  const update = (change: (files: ZernoUnsentFile[]) => ZernoUnsentFile[]) => {
-    const next = change(unsent.get(channelUrl) ?? [])
-    unsent.set(channelUrl, next)
-    setFiles(next)
+  const set = (change: Partial<Unsent>) => {
+    unsent.set(channelUrl, { ...read(), ...change })
+    for (const listener of unsentListeners) listener()
   }
+  const update = (change: (files: ZernoUnsentFile[]) => ZernoUnsentFile[]) =>
+    set({ files: change(read().files) })
+
+  const changePreparing = (id: string, change: Partial<PreparingFile>) =>
+    set({
+      preparing: read().preparing.map((file) =>
+        file.id === id ? { ...file, ...change } : file
+      ),
+    })
+  const removePreparing = (id: string) =>
+    set({ preparing: read().preparing.filter((file) => file.id !== id) })
 
   const add = async (picked: File[]) => {
-    const room = MAX_FILES_PER_MESSAGE - files.length - preparingCount
+    const { files, preparing } = read()
+    const room = MAX_FILES_PER_MESSAGE - files.length - preparing.length
     if (picked.length > room) {
       toast.error(`A message holds up to ${MAX_FILES_PER_MESSAGE} files`)
     }
-    const accepted = picked.slice(0, Math.max(room, 0))
-    setPreparingCount((count) => count + accepted.length)
-    for (const original of accepted) {
-      const file = await prepareOrTell(original)
-      if (file && original.type.startsWith("video/")) {
-        file.video = await prepareVideo(original)
+
+    const accepted = picked.slice(0, Math.max(room, 0)).map((original) => {
+      const id = crypto.randomUUID()
+      const controller = new AbortController()
+      const cancel = () => {
+        controller.abort()
+        removePreparing(id)
       }
+      return { id, original, cancel, signal: controller.signal }
+    })
+    const added = accepted.map(({ id, original, cancel }) => ({
+      id,
+      name: original.name,
+      cancel,
+    }))
+    set({ preparing: [...preparing, ...added] })
+
+    for (const { id, original, signal } of accepted) {
+      if (signal.aborted) continue
+      const file = isVideoFile(original)
+        ? await prepareVideoOrTell(original, signal, (change) =>
+            changePreparing(id, change)
+          )
+        : await prepareOrTell(original)
+      if (signal.aborted) continue
       if (file) update((files) => [...files, file])
-      setPreparingCount((count) => count - 1)
+      removePreparing(id)
     }
   }
 
   return {
     files,
-    preparingCount,
+    preparing,
     add,
     /** `id` when the changed one has another */
     change: (changed: ZernoUnsentFile, id: string = changed.id) =>

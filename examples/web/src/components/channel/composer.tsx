@@ -116,7 +116,7 @@ export function Composer({ channel }: ComposerProps) {
   const [isNewEventOpen, setIsNewEventOpen] = useState(false)
 
   const isEmpty = !content.trim() && !sticker && unsent.files.length === 0
-  const canSend = !isEmpty && unsent.preparingCount === 0
+  const canSend = !isEmpty && unsent.preparing.length === 0
 
   // Left in the middle of it, the recording waits here like a picked file
   const recorder = useVoiceRecorder((voice) => unsent.restore([voice]))
@@ -329,7 +329,7 @@ export function Composer({ channel }: ComposerProps) {
           <UnsentFiles
             sticker={sticker}
             files={unsent.files}
-            preparingCount={unsent.preparingCount}
+            preparing={unsent.preparing}
             checkedId={checkedId}
             onChange={unsent.change}
             onSticker={makeSticker}
@@ -394,7 +394,7 @@ export function Composer({ channel }: ComposerProps) {
               )}
               onClose={() => composerRef.current?.focus()}
             />
-            {canRecord && isEmpty && unsent.preparingCount === 0 ? (
+            {canRecord && isEmpty && unsent.preparing.length === 0 ? (
               <RecordButton
                 disabled={recorder.isStarting}
                 onClick={recorder.start}
