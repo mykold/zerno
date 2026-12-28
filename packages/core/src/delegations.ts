@@ -12,6 +12,9 @@ export interface Delegation {
   isRevoked: boolean;
 }
 
+/** Which delegation a revocation ends, by the ids of both: slow to decode, never changes */
+const revokedBy = new Map<string, string>();
+
 /** Every delegation behind what `id` is or reaches, the revoked ones included */
 export async function delegations(
   local: LocalKeyhive,
@@ -23,8 +26,17 @@ export async function delegations(
     const events = await keyhive.membershipOpsForAgent(principal);
     const revoked = new Set<string>();
     for (const event of events.values()) {
-      const revocation = event.asSignedRevocation()?.revocation;
-      if (revocation) revoked.add(toHex(revocation.revoked));
+      const signed = event.asSignedRevocation();
+      if (!signed) continue;
+      const id = toHex(signed.id);
+      let delegation = revokedBy.get(id);
+      if (delegation === undefined) {
+        const revocation = signed.revocation;
+        if (!revocation) continue;
+        delegation = toHex(revocation.revoked);
+        revokedBy.set(id, delegation);
+      }
+      revoked.add(delegation);
     }
 
     const found: Delegation[] = [];

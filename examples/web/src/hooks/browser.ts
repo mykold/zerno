@@ -66,6 +66,35 @@ export function useMinute(): number {
   return useSyncExternalStore(onTick, () => Math.floor(Date.now() / MINUTE_MS))
 }
 
+// MARK: useDay
+
+const dayListeners = new Set<() => void>()
+let midnight: ReturnType<typeof setTimeout> | undefined
+
+function waitForMidnight() {
+  const now = new Date()
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  midnight = setTimeout(() => {
+    waitForMidnight()
+    for (const listener of dayListeners) listener()
+  }, next.getTime() - now.getTime())
+}
+
+/** One timer for everyone: every message on screen has a date */
+function onDay(listener: () => void) {
+  if (dayListeners.size === 0) waitForMidnight()
+  dayListeners.add(listener)
+  return () => {
+    dayListeners.delete(listener)
+    if (dayListeners.size === 0) clearTimeout(midnight)
+  }
+}
+
+/** Renders again at midnight, so "today" stays true */
+export function useDay(): string {
+  return useSyncExternalStore(onDay, () => new Date().toDateString())
+}
+
 // MARK: useCopied
 
 const COPIED_MS = 2000
