@@ -1,4 +1,5 @@
 import type { ZernoPhoto, ZernoUnsentFile } from "@/service"
+import { erasePlace } from "./erase-place"
 import type { DrawnPicture, Prepared, PrepareRequest } from "./prepare-file"
 
 const MAX_SIDE = 2048
@@ -7,6 +8,9 @@ const STICKER_SIDE = 512
 // Safari cannot write WebP, and a photo as a PNG is ten times larger
 const SMALL_STICKER_SIDE = 320
 const MAX_STICKER_SIZE = 150 * 1024
+
+/** Not every system knows the type of these */
+const PHOTO_NAME = /\.(heic|heif|avif|dng|tiff?)$/i
 
 async function draw(bitmap: ImageBitmap, maxSide: number, quality: number) {
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
@@ -27,8 +31,8 @@ async function bytesOf(blob: Blob) {
 }
 
 /**
- * Shrinks a photo and drops its metadata, such as where it was taken. Other
- * files, and photos this browser cannot decode, go as they are.
+ * Shrinks a photo and drops its metadata, such as where it was taken. One that
+ * this browser cannot decode loses only the place. Other files go as they are.
  */
 async function prepareFile(file: File): Promise<ZernoUnsentFile> {
   const original = {
@@ -37,14 +41,14 @@ async function prepareFile(file: File): Promise<ZernoUnsentFile> {
     type: file.type || "application/octet-stream",
     bytes: await bytesOf(file),
   }
-  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
-    return original
-  }
+  const isPhoto = file.type.startsWith("image/") || PHOTO_NAME.test(file.name)
+  if (!isPhoto || file.type === "image/svg+xml") return original
 
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
   } catch {
+    erasePlace(original.bytes)
     return original
   }
 
