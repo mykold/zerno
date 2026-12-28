@@ -338,3 +338,39 @@
 [data-sonner-toast][data-type="success"]:not(:has(button)) {
   pointer-events: none;
 }
+
+/* A line at the bottom of a toast. It runs out with the time that is left,
+   and fills while a file is sent. One that stays has none */
+[data-sonner-toast][data-styled="true"][data-mounted] {
+  background-image: linear-gradient(var(--toast-line), var(--toast-line));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 0 2px;
+}
+[data-sonner-toast][data-styled="true"]:not([data-type="loading"]) {
+  --toast-line: --alpha(var(--foreground) / 35%);
+  /* 4s is how long sonner shows one that names no time */
+  animation: toast-time var(--toast-time, 4s) linear;
+}
+[data-sonner-toast][data-expanded="true"],
+[data-sonner-toast][data-swiping="true"],
+.is-hidden [data-sonner-toast] {
+  animation-play-state: paused !important;
+}
+[data-sonner-toast][data-styled="true"][data-type="loading"] {
+  --toast-line: --alpha(var(--foreground) / 70%);
+  background-size: var(--toast-part, 0) 2px;
+  transition:
+    transform 400ms,
+    opacity 400ms,
+    height 400ms,
+    background-size 300ms;
+}
+@keyframes toast-time {
+  from {
+    background-size: 100% 2px;
+  }
+  to {
+    background-size: 0 2px;
+  }
+}

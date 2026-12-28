@@ -12,7 +12,8 @@ import { toast } from "sonner"
 import { useDocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { UNDO_MS, useCanWrite, useSavedUrl } from "@/hooks/channels"
+import { showUndoToast } from "@/components/app-toast"
+import { useCanWrite, useSavedUrl } from "@/hooks/channels"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useCopyMessages, useMessageSelection } from "@/hooks/message-selection"
 import { originalId, useSavedMessages, useSaveMessages } from "@/hooks/messages"
@@ -93,9 +94,9 @@ export function ChatProvider({
         toast.error("Could not remove it from Saved", { description })
         return
       }
-      toast("Removed from Saved", {
-        duration: UNDO_MS,
-        action: { label: "Undo", onClick: () => saveRef.current([message]) },
+      showUndoToast({
+        title: "Removed from Saved",
+        onUndo: () => saveRef.current([message]),
       })
     },
     [service, saved, saveMessages]

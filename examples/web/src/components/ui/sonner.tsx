@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { cn } from "cn"
 import { useTheme } from "@/components/theme-provider"
 import {
   CircleCheckIcon,
@@ -8,13 +10,20 @@ import {
   Loader2Icon,
 } from "lucide-react"
 
+const onVisibility = (onChange: () => void) => {
+  document.addEventListener("visibilitychange", onChange)
+  return () => document.removeEventListener("visibilitychange", onChange)
+}
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme()
+  // Nobody sees them then, and their time stands still
+  const isHidden = useSyncExternalStore(onVisibility, () => document.hidden)
 
   return (
     <Sonner
       theme={theme}
-      className="toaster group"
+      className={cn("toaster group", isHidden && "is-hidden")}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
