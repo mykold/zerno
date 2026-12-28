@@ -14,7 +14,7 @@ import {
 import { ChannelItemSkeleton } from "@/components/sidebar/channels"
 import { SettingsItem } from "@/components/sidebar/settings-item"
 import { Skeleton } from "@/components/ui/skeleton"
-import { RECENT_PATH } from "@/hooks/navigation"
+import { HOME_PATH } from "@/hooks/navigation"
 import { cn } from "cn"
 
 // Mirrors AppSidebar, so the layout does not jump once the app is ready
@@ -61,7 +61,7 @@ export function AppSkeleton() {
   const isChannel = location.pathname.startsWith("/channels/")
 
   // Only on phones, see `useIsChannelList`
-  const isChannelList = !isChannel && location.pathname !== RECENT_PATH
+  const isChannelList = !isChannel && location.pathname !== HOME_PATH
 
   let main = (
     <div className={cn(isChannelList && "max-md:hidden")}>

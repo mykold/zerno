@@ -31,14 +31,14 @@ export function useSelectedChannelUrl(): AutomergeUrl | undefined {
 }
 
 /** The recent channels and people. On a computer `/` shows them too */
-export const RECENT_PATH = "/recent"
+export const HOME_PATH = "/home"
 
 /** On phones the channel list is the screen until something is picked */
 export function useIsChannelList(): boolean {
   const isMobile = useIsMobile()
   const { pathname } = useLocation()
   const selectedChannelUrl = useSelectedChannelUrl()
-  return isMobile && !selectedChannelUrl && pathname !== RECENT_PATH
+  return isMobile && !selectedChannelUrl && pathname !== HOME_PATH
 }
 
 /** Goes to a message of the open channel, what is next to the chat stays */

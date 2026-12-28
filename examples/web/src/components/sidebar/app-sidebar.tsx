@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
 import {
   BellOffIcon,
-  HistoryIcon,
+  HouseIcon,
   Link2Icon,
   SearchIcon,
   SquarePenIcon,
@@ -35,7 +35,7 @@ import { useIsMuted } from "@/hooks/notifications"
 import {
   openSearch,
   openSettings,
-  RECENT_PATH,
+  HOME_PATH,
   useIsChannelList,
   useSelectedChannelUrl,
 } from "@/hooks/navigation"
@@ -118,7 +118,7 @@ export function AppSidebar() {
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
 
   const isInline = useIsChannelList()
-  const isRecent = !useSelectedChannelUrl() && !isInline
+  const isHome = !useSelectedChannelUrl() && !isInline
 
   return (
     <Sidebar
@@ -149,17 +149,17 @@ export function AppSidebar() {
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     asChild
-                    tooltip="Recent"
-                    isActive={isRecent}
+                    tooltip="Home"
+                    isActive={isHome}
                     className="hover:bg-sidebar-accent"
                   >
                     <Link
-                      to={RECENT_PATH}
-                      aria-current={isRecent ? "page" : undefined}
+                      to={HOME_PATH}
+                      aria-current={isHome ? "page" : undefined}
                       onClick={() => setOpenMobile(false)}
                     >
-                      <HistoryIcon />
-                      <span>Recent</span>
+                      <HouseIcon />
+                      <span>Home</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

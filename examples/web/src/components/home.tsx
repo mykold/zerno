@@ -286,12 +286,12 @@ function HomeFrame({
     <div className="@container/page h-dvh w-full overflow-y-auto bg-background">
       <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 md:hidden">
         <SidebarTrigger />
-        <h1 className="text-base font-semibold">Recent</h1>
+        <h1 className="text-base font-semibold">Home</h1>
       </header>
       <div className="flex flex-col @4xl/page:flex-row">
         <div className="@container/home min-w-0 flex-1 px-6 py-10 max-md:px-4 max-md:py-4">
           <div className="mx-auto max-w-4xl">
-            <h1 className="pb-3 text-lg font-semibold max-md:hidden">Recent</h1>
+            <h1 className="pb-3 text-lg font-semibold max-md:hidden">Home</h1>
             {children}
           </div>
         </div>
