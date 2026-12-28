@@ -1,6 +1,12 @@
 import { useEffect } from "react"
-import { useLocation, useNavigate } from "react-router"
-import { BellOffIcon, Link2Icon, SearchIcon, SquarePenIcon } from "lucide-react"
+import { Link, useLocation, useNavigate } from "react-router"
+import {
+  BellOffIcon,
+  HouseIcon,
+  Link2Icon,
+  SearchIcon,
+  SquarePenIcon,
+} from "lucide-react"
 
 import {
   SidebarTrigger,
@@ -29,6 +35,8 @@ import { useIsMuted } from "@/hooks/notifications"
 import {
   openSearch,
   openSettings,
+  HOME_PATH,
+  useIsChannelList,
   useSelectedChannelUrl,
 } from "@/hooks/navigation"
 import { channelPath } from "@/lib/channel-link"
@@ -109,9 +117,8 @@ export function AppSidebar() {
   const { isMobile, setOpenMobile } = useSidebar()
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
 
-  // On phones the channel list is the screen until a channel is picked
-  const selectedChannelUrl = useSelectedChannelUrl()
-  const isInline = isMobile && !selectedChannelUrl
+  const isInline = useIsChannelList()
+  const isHome = !useSelectedChannelUrl() && !isInline
 
   return (
     <Sidebar
@@ -138,6 +145,25 @@ export function AppSidebar() {
           )}
           <SidebarGroup>
             <SidebarMenu>
+              {(!isMobile || channelUrls.length > 0) && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip="Home"
+                    isActive={isHome}
+                    className="hover:bg-sidebar-accent"
+                  >
+                    <Link
+                      to={HOME_PATH}
+                      aria-current={isHome ? "page" : undefined}
+                      onClick={() => setOpenMobile(false)}
+                    >
+                      <HouseIcon />
+                      <span>Home</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   tooltip="Search"

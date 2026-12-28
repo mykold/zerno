@@ -5,18 +5,17 @@ import { useDocHandle, useDocument, useGroupMembers } from "zerno-react"
 
 import { ItemTitle } from "@/components/ui/item"
 import { CLOSE_CHANNEL } from "@/components/close-channel"
-import { MemberRow, type Member } from "@/components/member-row"
+import { MemberRow } from "@/components/member-row"
 import { NotifyChoice } from "@/components/settings/notify-choice"
 import { NOTIFY_ABOUT_TEXT } from "@/lib/notify-about"
 import { Setting } from "@/components/settings/setting"
 import { useCopied } from "@/hooks/browser"
-import { useOnline, useSortedMembers, useTypers } from "@/hooks/presence"
+import { useOnlineGroups, useSortedMembers, useTypers } from "@/hooks/presence"
 import {
   setNotifyAbout,
   useIsMuted,
   useNotifyAbout,
 } from "@/hooks/notifications"
-import { useRelayConnected } from "@/hooks/relay"
 import { channelLink } from "@/lib/channel-link"
 import {
   useCanManage,
@@ -48,21 +47,6 @@ function NotifySetting({ channelUrl }: { channelUrl: AutomergeUrl }) {
   )
 }
 
-// MARK: useOnlineGroups
-
-/** Who is here now and who is not; one group while the relay is away */
-function useOnlineGroups(members: Member[]) {
-  const online = useOnline()
-  const isConnected = useRelayConnected()
-  if (!isConnected) return [{ title: "Members", members }]
-
-  const groups = [
-    { title: "Online", members: members.filter(({ id }) => online.has(id)) },
-    { title: "Offline", members: members.filter(({ id }) => !online.has(id)) },
-  ]
-  return groups.filter(({ members }) => members.length > 0)
-}
-
 // MARK: ChannelView
 
 export function ChannelView({ channelUrl, setView }: ViewProps) {
@@ -71,7 +55,7 @@ export function ChannelView({ channelUrl, setView }: ViewProps) {
     useGroupMembers(channel.group),
     channel.owner
   )
-  const groups = useOnlineGroups(members)
+  const groups = useOnlineGroups(members, "Members")
   const typers = useTypers(useDocHandle<ZernoChannel>(channelUrl))
   const canWrite = useCanWrite(channelUrl)
   const isAdmin = useIsAdmin(channelUrl)

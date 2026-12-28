@@ -3,7 +3,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router"
 import { toast } from "sonner"
 
 import { Home } from "@/components/home"
-import { useSelectedChannelUrl } from "@/hooks/navigation"
+import { HOME_PATH, useSelectedChannelUrl } from "@/hooks/navigation"
 import { App, Channel } from "./app"
 
 function BrokenLink() {
@@ -42,6 +42,7 @@ export function AppRouter() {
     <Routes>
       <Route path="/" element={<App />}>
         <Route index element={<Home />} />
+        <Route path={HOME_PATH} element={<Home />} />
         <Route path="channels/:channelUrl" element={<ChannelRoute />}>
           <Route index element={null} />
           {IN_CHANNEL.map((path) => (
