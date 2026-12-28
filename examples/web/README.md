@@ -18,7 +18,7 @@ pnpm dev
 | `pnpm lint`, `pnpm format` | Oxlint and Prettier, the second rewrites files |
 | `pnpm build` | Makes `dist`, with the service worker that starts the app offline |
 
-An account made at `localhost` is a real one on that relay, only its data is apart from that of the site.
+An account made at `localhost` is a real one on that relay, only its data is apart from that of the site. To run a relay of your own, see [the main README](../../README.md#relay).
 
 | Folder of `src` | What is in it |
 |---|---|
@@ -221,6 +221,6 @@ The device that made a document always keeps its own power over it: that is how 
 
 Only Apple, Google and the other makers of browsers can wake a closed app, and most of them
 take nothing straight from a page. `push-proxy.js` passes it on: it keeps nothing, has no
-keys and cannot read what it passes. `pnpm dev` has it built in. Next to a relay of your own
-run `node push-proxy.js 8945` and lead `/push` of the relay's address to it. The app looks
+keys and cannot read what it passes. `pnpm dev` has it built in, [the main README](../../README.md#relay)
+shows how to run it next to a relay of your own. The app looks
 for it there, then on its own address, and says nothing about closed apps if there is none.
