@@ -1,4 +1,3 @@
-import { ImmutableString } from "@automerge/automerge"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
 import { channelPath } from "../lib/channel-link.js"
@@ -14,6 +13,7 @@ import {
 import type { NoteService } from "./notes.js"
 import type { OutboxService } from "./outbox.js"
 import { readProfile, type ZernoProfile } from "./profiles.js"
+import type { ZernoPush } from "./push-format.js"
 
 const QUEUE_KEY = "zerno-web.push-queue"
 const DAY = 24 * 60 * 60_000
@@ -21,19 +21,6 @@ const DAY = 24 * 60 * 60_000
 const MAX_TEXT = 300 /* characters */
 // The service has no such address any more
 const GONE = [404, 410]
-
-/** How a device is told about a channel while its app is closed */
-export interface ZernoPush {
-  endpoint: ImmutableString
-  publicKey: Uint8Array
-  secret: Uint8Array
-  senderKey: Uint8Array
-  senderSecret: Uint8Array
-  /** Whoever writes decides whether to tell, an iPhone cannot stay silent */
-  about: ImmutableString /* "all" or "forYou" */
-  /** Where the app of this device is, it can be another one than yours */
-  origin: ImmutableString
-}
 
 /** What `sw.js` gets, it decides how much of it to show */
 export interface PushData {

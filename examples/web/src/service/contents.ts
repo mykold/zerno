@@ -4,7 +4,10 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import type { CurrentChannel, ZernoChannel, ZernoInvite } from "./channels.js"
 import type { ZernoNoteInfo } from "./notes.js"
 import { isOldChannel, splitOldChannel } from "./old-channels.js"
-import type { ZernoPush } from "./push.js"
+import { isPush, type ZernoPush } from "./push-format.js"
+
+export const DEVICE_KINDS = ["phone", "tablet", "desktop"] as const
+export type DeviceKind = (typeof DEVICE_KINDS)[number]
 
 /** What everyone who can write in a channel changes together */
 export interface ZernoShared {
@@ -22,6 +25,8 @@ export interface ZernoIndex {
   files?: AutomergeUrl /* ZernoFileList, the newest one */
   stickers?: AutomergeUrl /* ZernoStickerList, the newest one */
   profile?: AutomergeUrl /* ZernoProfile */
+  /** Only while its account shows it */
+  kind?: DeviceKind
   /** Missing if the device is not to be told about the channel */
   push?: ZernoPush
 }
@@ -45,6 +50,7 @@ export interface ChannelContent extends ZernoShared {
   files: NonNullable<ZernoChannel["files"]>
   stickers: Record<string /* Device id */, AutomergeUrl /* ZernoStickerList */>
   profiles: NonNullable<ZernoChannel["profiles"]>
+  kinds: Record<string /* Device id */, DeviceKind>
   /** Also of those who left, ask who is a member now */
   pushes: DevicePush[]
   /** Devices whose index did not arrive yet */
@@ -57,6 +63,7 @@ export const NO_CONTENT: ChannelContent = {
   files: {},
   stickers: {},
   profiles: {},
+  kinds: {},
   pushes: [],
   notes: {},
   invites: {},
@@ -78,6 +85,7 @@ export function contentOf(args: {
     files: { ...channel.files },
     stickers: {},
     profiles: { ...channel.profiles },
+    kinds: {},
     pushes: [],
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
@@ -94,7 +102,11 @@ export function contentOf(args: {
     if (index.files) content.files[device] = index.files
     if (index.stickers) content.stickers[device] = index.stickers
     if (index.profile) content.profiles[index.account] = index.profile
-    if (index.push) {
+    // Anyone can write anything in their own index
+    if (index.kind && DEVICE_KINDS.includes(index.kind)) {
+      content.kinds[device] = index.kind
+    }
+    if (isPush(index.push)) {
       content.pushes.push({ device, account: index.account, push: index.push })
     }
   }

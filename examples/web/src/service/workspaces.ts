@@ -10,6 +10,7 @@ import type {
 
 import type { ZernoChannelList } from "./channel-list.js"
 import type { ZernoInviteLinks } from "./channels.js"
+import type { DeviceKind } from "./contents.js"
 import type { ZernoDrafts } from "./drafts.js"
 import type { ZernoReadNotes } from "./notes.js"
 import { addMissing, renameLinks, type OldLinks } from "./old-workspaces.js"
@@ -44,7 +45,7 @@ export interface ZernoWorkspace
 }
 
 export interface ZernoDevice {
-  kind: "phone" | "tablet" | "desktop"
+  kind: DeviceKind
   name: string
   /** Missing if another device named it before it opened Zerno */
   added?: number /* ms */
@@ -82,7 +83,7 @@ export class WorkspaceService {
     const url = profile ?? (await this.profiles.create({ account })).url
     return (d: ZernoWorkspace & OldLinks) => {
       d.profile ??= url
-      d.privacy ??= { ...DEFAULT_PRIVACY }
+      d.privacy ??= { ...DEFAULT_PRIVACY, device: false }
     }
   }
 

@@ -4,7 +4,7 @@ import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 import { createSenderKey, fromBase64Url, toBase64Url } from "../lib/web-push.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService, ZernoIndex } from "./contents.js"
-import type { ZernoPush } from "./push.js"
+import type { ZernoPush } from "./push-format.js"
 
 const ADDRESS_KEY = "zerno-web.push-address"
 

@@ -1,5 +1,6 @@
 import { Power } from "zerno-core"
 import type {
+  AddedBy,
   AutomergeUrl,
   DocHandle,
   NetworkAdapter,
@@ -352,6 +353,21 @@ export class ChannelService {
       channel: args.channel,
       member: { account: args.member },
       power: args.power,
+    })
+  }
+
+  /** Who let someone into the channel, if keyhive can tell */
+  async addedBy(args: {
+    channel: ZernoChannel
+    member: string /* Account id */
+  }): Promise<AddedBy | undefined> {
+    const { channel, member } = args
+    let through: string | undefined
+    if (!isOldChannel(channel)) through = channel.directory
+    return await this.zerno.groups.addedBy({
+      group: channel.group,
+      member,
+      through,
     })
   }
 

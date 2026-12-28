@@ -26,6 +26,8 @@ export interface ActionSheetProps {
   setOpen: (open: boolean) => void
   /** Above the actions */
   children?: React.ReactNode
+  /** Below them */
+  footer?: React.ReactNode
 }
 
 /** A menu on a phone */
@@ -35,6 +37,7 @@ export function ActionSheet({
   open,
   setOpen,
   children,
+  footer,
 }: ActionSheetProps) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -66,6 +69,7 @@ export function ActionSheet({
             {action.label}
           </Button>
         ))}
+        {footer}
       </SheetContent>
     </Sheet>
   )
