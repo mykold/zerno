@@ -52,6 +52,11 @@ export class PushAddressService {
     this.contents = contents
   }
 
+  /** Whether others tell this device about the channel while it is hidden */
+  isTold(channelUrl: AutomergeUrl): boolean {
+    return readStored()?.members[channelUrl] !== undefined
+  }
+
   /** Lets exactly these channels tell this device about messages */
   async settle(args: {
     registration: ServiceWorkerRegistration
