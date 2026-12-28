@@ -42,6 +42,8 @@ pnpm install
 
 - [`zerno-react`](./packages/react) provides React bindings for `zerno-core`. Its hooks read documents, powers and who is online, and render again when any of it changes.
 
+Keyhive itself comes from [`vendor/keyhive`](./vendor/keyhive): the released version with a patch that makes it load faster. Its README says what the patch does and how to move it to a new version.
+
 ## Examples
 
 - [`zerno-repl`](./examples/repl/) is the smallest setup: one shared document in a terminal

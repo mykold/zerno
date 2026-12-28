@@ -29,7 +29,7 @@
   "devDependencies": {
     "@automerge/automerge-repo": "catalog:",
     "@automerge/automerge-repo-keyhive": "catalog:",
-    "@keyhive/keyhive": "catalog:",
+    "@keyhive/keyhive": "file:../../vendor/keyhive/keyhive-0.11.0-faster.tgz",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.5",
     "react": "^19.2.8",

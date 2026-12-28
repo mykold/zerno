@@ -1,0 +1,459 @@
+diff --git a/keyhive_core/src/certificate.rs b/keyhive_core/src/certificate.rs
+index 2e7c6dc..f322047 100644
+--- a/keyhive_core/src/certificate.rs
++++ b/keyhive_core/src/certificate.rs
+@@ -67,7 +67,9 @@ where
+ {
+     let mut standing = Standing::new(keyline);
+     let closure = closure_delegations(keyline, doc).await?;
+-    route_through_with(&mut standing, &closure, doc, issuer, delegation, who).await
++    Routes::new(doc, &closure)
++        .through(&mut standing, issuer, delegation, who)
++        .await
+ }
+ 
+ /// Every delegation in `doc`'s closure, with its issuer.
+@@ -92,67 +94,117 @@ where
+         .collect())
+ }
+ 
+-/// [`route_through`] with standing remembered across calls and `doc`'s
+-/// closure delegations already read: for a caller that asks many routes of
+-/// one store.
+-async fn route_through_with<F: FutureForm, K: Keyline<F>>(
+-    standing: &mut Standing<'_, F, K>,
+-    closure: &[(Identifier, Delegation)],
++/// The audiences of delegations, by their issuer and subject: a route that can
++/// pass through one of them can pass through all.
++type Edges = BTreeMap<(Identifier, Identifier), BTreeSet<Identifier>>;
++
++/// The routes through one subject's closure, remembered: which delegations a
++/// route can pass through, and where each delegation's authority ends up.
++/// Neither depends on who a route is asked for.
++struct Routes<'c> {
+     doc: Identifier,
+-    issuer: Identifier,
+-    delegation: &Delegation,
+-    who: Identifier,
+-) -> Result<bool, KeylineStorageError<K::Error>>
+-where
+-    K::Error: 'static,
+-{
+-    let subject = delegation.subject;
+-    if !standing.over(subject, issuer).await? || !standing.over(doc, subject).await? {
+-        return Ok(false);
+-    }
++    closure: &'c [(Identifier, Delegation)],
++
++    /// By a delegation's subject: the delegations about subjects between it
++    /// and `doc`.
++    edges: BTreeMap<Identifier, Edges>,
+ 
+-    // Keep the delegations about subjects between `subject` and `doc`: those
+-    // the route can pass through. `closure(doc)` holds at least those; a
+-    // store may return more, so both bounds are checked here.
+-    let mut edges: Vec<&(Identifier, Delegation)> = Vec::new();
+-    for edge in closure {
+-        let d = &edge.1;
+-        if standing.over(d.subject, subject).await? && standing.over(doc, d.subject).await? {
+-            edges.push(edge);
++    /// By a delegation's audience and subject: every node its authority
++    /// reaches.
++    reached: BTreeMap<(Identifier, Identifier), BTreeSet<Identifier>>,
++}
++
++impl<'c> Routes<'c> {
++    fn new(doc: Identifier, closure: &'c [(Identifier, Delegation)]) -> Self {
++        Routes {
++            doc,
++            closure,
++            edges: BTreeMap::new(),
++            reached: BTreeMap::new(),
+         }
+     }
+ 
+-    // (node, the subject it is reached at)
+-    let mut reached: Vec<(Identifier, Identifier)> = vec![(delegation.audience, subject)];
+-    let mut grew = true;
+-    while grew {
+-        grew = false;
+-        for (edge_issuer, edge) in edges.iter().copied() {
+-            if reached.contains(&(edge.audience, edge.subject)) {
+-                continue;
++    /// [`route_through`] for a caller that asks many routes of one store.
++    async fn through<F: FutureForm, K: Keyline<F>>(
++        &mut self,
++        standing: &mut Standing<'_, F, K>,
++        issuer: Identifier,
++        delegation: &Delegation,
++        who: Identifier,
++    ) -> Result<bool, KeylineStorageError<K::Error>>
++    where
++        K::Error: 'static,
++    {
++        let subject = delegation.subject;
++        if !standing.over(subject, issuer).await? || !standing.over(self.doc, subject).await? {
++            return Ok(false);
++        }
++        let from = (delegation.audience, subject);
++        if !self.reached.contains_key(&from) {
++            let nodes = self.reached_from(standing, from).await?;
++            self.reached.insert(from, nodes);
++        }
++        for node in &self.reached[&from] {
++            if *node == who || standing.over(*node, who).await? {
++                return Ok(true);
+             }
+-            let mut carried = false;
+-            for (node, level) in reached.clone() {
+-                if (node == *edge_issuer || standing.over(node, *edge_issuer).await?)
+-                    && standing.over(edge.subject, level).await?
++        }
++        Ok(false)
++    }
++
++    /// Every node that authority over `from`'s subject reaches once its node
++    /// holds it.
++    async fn reached_from<F: FutureForm, K: Keyline<F>>(
++        &mut self,
++        standing: &mut Standing<'_, F, K>,
++        from: (Identifier, Identifier),
++    ) -> Result<BTreeSet<Identifier>, KeylineStorageError<K::Error>>
++    where
++        K::Error: 'static,
++    {
++        let subject = from.1;
++        if !self.edges.contains_key(&subject) {
++            // Keep the delegations about subjects between `subject` and `doc`:
++            // those the route can pass through. `closure(doc)` holds at least
++            // those; a store may return more, so both bounds are checked here.
++            let mut edges = Edges::new();
++            for (issuer, d) in self.closure {
++                if standing.over(d.subject, subject).await?
++                    && standing.over(self.doc, d.subject).await?
+                 {
+-                    carried = true;
+-                    break;
++                    edges
++                        .entry((*issuer, d.subject))
++                        .or_default()
++                        .insert(d.audience);
+                 }
+             }
+-            if carried {
+-                reached.push((edge.audience, edge.subject));
+-                grew = true;
+-            }
++            self.edges.insert(subject, edges);
+         }
+-    }
+-
+-    for (node, _) in reached {
+-        if node == who || standing.over(node, who).await? {
+-            return Ok(true);
++        let edges = &self.edges[&subject];
++
++        // Each (node, the subject it is reached at) is tried once against the
++        // edges nothing has reached yet.
++        let mut reached = BTreeSet::from([from]);
++        let mut untried = vec![from];
++        let mut waiting: Vec<_> = edges.iter().collect();
++        while let Some((node, level)) = untried.pop() {
++            let mut still_waiting = Vec::with_capacity(waiting.len());
++            for (key, audiences) in waiting {
++                let (issuer, about) = *key;
++                if standing.over(node, issuer).await? && standing.over(about, level).await? {
++                    for audience in audiences {
++                        if reached.insert((*audience, about)) {
++                            untried.push((*audience, about));
++                        }
++                    }
++                } else {
++                    still_waiting.push((key, audiences));
++                }
++            }
++            waiting = still_waiting;
+         }
++        Ok(reached.into_iter().map(|(node, _)| node).collect())
+     }
+-    Ok(false)
+ }
+ 
+ /// What a principal with positive but no effective standing over `subject`
+@@ -169,15 +221,36 @@ pub(crate) async fn explanation<F: FutureForm, K: Keyline<F>>(
+ where
+     K::Error: 'static,
+ {
+-    let mut delegations = Vec::new();
+-    let mut revocations = Vec::new();
+     let closure = keyline
+         .closure(subject)
+         .await
+         .map_err(KeylineStorageError::new)?
+         .value;
++    let explained =
++        explanations(&mut Standing::new(keyline), &closure, subject, [audience]).await?;
++    Ok(explained.into_iter().flat_map(|(_, certs)| certs).collect())
++}
++
++/// The [`explanation`] for each of `audiences`, from `subject`'s closure and
++/// with standing remembered across calls: for a caller that explains many
++/// principals from one store.
++#[allow(clippy::type_complexity)]
++pub(crate) async fn explanations<F: FutureForm, K: Keyline<F>>(
++    standing: &mut Standing<'_, F, K>,
++    closure: &[VerifiedCertificate<K::RetentionWatermark>],
++    subject: Identifier,
++    audiences: impl IntoIterator<Item = Identifier>,
++) -> Result<
++    Vec<(Identifier, Vec<VerifiedCertificate<K::RetentionWatermark>>)>,
++    KeylineStorageError<K::Error>,
++>
++where
++    K::Error: 'static,
++{
++    let mut delegations = Vec::new();
++    let mut revocations = Vec::new();
+     for cert in closure {
+-        match &cert {
++        match cert {
+             VerifiedCertificate::Delegation(v) => {
+                 delegations.push((v.issuer(), *v.payload(), v.digest(), cert));
+             }
+@@ -186,46 +259,47 @@ where
+             }
+         }
+     }
+-
+-    // One store, one closure: every route below shares the standing it asks
+-    // and the delegations already decoded.
+-    let mut standing = Standing::new(keyline);
+-    let closure: Vec<(Identifier, Delegation)> = delegations
++    let decoded: Vec<(Identifier, Delegation)> = delegations
+         .iter()
+         .map(|(issuer, d, _, _)| (*issuer, *d))
+         .collect();
+-
+-    let mut kept = BTreeMap::new();
+-    let mut routes = BTreeSet::new();
+-    for (issuer, d, digest, cert) in &delegations {
+-        if route_through_with(&mut standing, &closure, subject, *issuer, d, audience).await? {
+-            routes.insert(*digest);
+-            kept.insert(cert.id(), cert.clone());
++    let mut routes = Routes::new(subject, &decoded);
++
++    let mut explained = Vec::new();
++    for audience in audiences {
++        let mut kept = BTreeMap::new();
++        let mut former = BTreeSet::new();
++        for (issuer, d, digest, cert) in &delegations {
++            if routes.through(standing, *issuer, d, audience).await? {
++                former.insert(*digest);
++                kept.insert(cert.id(), *cert);
++            }
+         }
+-    }
+-    let mut revokers = BTreeSet::new();
+-    for (issuer, revoked, cert) in &revocations {
+-        if routes.contains(revoked) {
+-            revokers.insert(*issuer);
+-            kept.insert(cert.id(), cert.clone());
++        let mut revokers = BTreeSet::new();
++        for (issuer, revoked, cert) in &revocations {
++            if former.contains(revoked) {
++                revokers.insert(*issuer);
++                kept.insert(cert.id(), *cert);
++            }
+         }
+-    }
+-    for revoker in revokers {
+-        for (issuer, d, _, cert) in &delegations {
+-            if !kept.contains_key(&cert.id())
+-                && route_through_with(&mut standing, &closure, subject, *issuer, d, revoker).await?
+-            {
+-                kept.insert(cert.id(), cert.clone());
++        for revoker in revokers {
++            for (issuer, d, _, cert) in &delegations {
++                if !kept.contains_key(&cert.id())
++                    && routes.through(standing, *issuer, d, revoker).await?
++                {
++                    kept.insert(cert.id(), *cert);
++                }
+             }
+         }
++        explained.push((audience, kept.into_values().cloned().collect()));
+     }
+-    Ok(kept.into_values().collect())
++    Ok(explained)
+ }
+ 
+ /// Positive standing, asked of a store and remembered: whether `audience` has
+ /// power over `subject` in the positive graph. Every subject stands over
+ /// itself.
+-struct Standing<'a, F: FutureForm, K: Keyline<F>> {
++pub(crate) struct Standing<'a, F: FutureForm, K: Keyline<F>> {
+     keyline: &'a K,
+     known: BTreeMap<(Identifier, Identifier), bool>,
+     _form: PhantomData<F>,
+@@ -235,7 +309,7 @@ impl<'a, F: FutureForm, K: Keyline<F>> Standing<'a, F, K>
+ where
+     K::Error: 'static,
+ {
+-    fn new(keyline: &'a K) -> Self {
++    pub(crate) fn new(keyline: &'a K) -> Self {
+         Standing {
+             keyline,
+             known: BTreeMap::new(),
+diff --git a/keyhive_core/src/keyhive.rs b/keyhive_core/src/keyhive.rs
+index 3872a3e..79a63bc 100644
+--- a/keyhive_core/src/keyhive.rs
++++ b/keyhive_core/src/keyhive.rs
+@@ -3,7 +3,9 @@
+ use crate::{
+     all_agent_events::{AllAgentEvents, EventDigest},
+     archive::Archive,
+-    certificate::{explanation, root_edges, CertificateError, KeylineStorageError},
++    certificate::{
++        explanation, explanations, root_edges, CertificateError, KeylineStorageError, Standing,
++    },
+     cgka::{
+         certificate_sets::{CertificateSets, CitationSet},
+         citations::{citation_of, KeylineImplicitRemovesProtocol, Members, SharedCitations},
+@@ -149,6 +151,10 @@ pub struct KeyhiveState<
+     /// after a document's lock or `unjoined` when both are held.
+     certificate_sets: Mutex<CertificateSets>,
+ 
++    /// The prekey operations that verified as key proofs, by their bytes. A
++    /// member is added to every document with the same proof.
++    key_proofs: Mutex<HashMap<Vec<u8>, KeyOp>>,
++
+     /// Verified events that are still awaiting dependencies.
+     pending_events: Mutex<Vec<Arc<VerifiedEvent<T>>>>,
+ 
+@@ -300,6 +306,7 @@ where
+             all_agent_events: Mutex::new(None),
+             all_agent_events_build: Mutex::new(()),
+             certificate_sets: Mutex::new(CertificateSets::new()),
++            key_proofs: Mutex::new(HashMap::new()),
+             pending_events: Mutex::new(Vec::new()),
+             ciphertext_store,
+             event_listener,
+@@ -2521,6 +2528,7 @@ where
+     /// What selection for every principal is computed from, once per subject.
+     async fn subject_views(&self) -> Result<Vec<SubjectView<T>>, KeylineStorageError<K::Error>> {
+         let mut views = Vec::new();
++        let mut standing = Standing::new(self.keyline());
+         for subject in self.subjects().await? {
+             let closure = self.closure(subject).await?;
+             let live: BTreeSet<Identifier> = self.members_of(subject).await?.into_keys().collect();
+@@ -2530,16 +2538,14 @@ where
+             }
+             let mut cut = Vec::new();
+             for audience in referenced {
+-                let id = audience;
+-                if audience == subject
+-                    || live.contains(&id)
+-                    || self.positive_power(subject, audience).await?.is_none()
++                if audience != subject
++                    && !live.contains(&audience)
++                    && self.positive_power(subject, audience).await?.is_some()
+                 {
+-                    continue;
++                    cut.push(audience);
+                 }
+-                let explained = explanation(self.keyline(), subject, audience).await?;
+-                cut.push((id, explained));
+             }
++            let cut = explanations(&mut standing, &closure, subject, cut).await?;
+             views.push(SubjectView {
+                 subject,
+                 closure,
+@@ -3177,6 +3183,23 @@ where
+             .await
+     }
+ 
++    /// Whether `proof` is a prekey operation, signed by `member`, whose key is
++    /// `pk`.
++    async fn proves_key(&self, proof: Option<&[u8]>, member: &MemberId, pk: &ShareKey) -> bool {
++        let Some(proof) = proof else {
++            return false;
++        };
++        let mut verified = self.key_proofs.lock().await;
++        if !verified.contains_key(proof) {
++            let Some(key_op) = KeyOp::from_key_proof(proof) else {
++                return false;
++            };
++            verified.insert(proof.to_vec(), key_op);
++        }
++        let key_op = &verified[proof];
++        key_op.issuer() == Identifier::from(*member) && key_op.new_key() == pk
++    }
++
+     /// Whether `signed_op` is authorized on this document, evaluated over that
+     /// op's certificate sets. `predecessor_set` is everything its predecessors
+     /// and their causal ancestors cite or `None` if any are missing from the
+@@ -3282,7 +3305,7 @@ where
+                 key_proof,
+                 ..
+             } => {
+-                if !proves_key(key_proof.as_deref(), added_id, pk) {
++                if !self.proves_key(key_proof.as_deref(), added_id, pk).await {
+                     return Ok(Err(Denied));
+                 }
+                 let mut certificate_set = signing_set;
+@@ -3794,6 +3817,7 @@ where
+             all_agent_events: Mutex::new(None),
+             all_agent_events_build: Mutex::new(()),
+             certificate_sets: Mutex::new(CertificateSets::new()),
++            key_proofs: Mutex::new(HashMap::new()),
+             pending_events: Mutex::new(
+                 archive
+                     .pending_events
+@@ -4592,13 +4616,6 @@ fn cgka_ops_for(cgka: &Cgka<KeylineImplicitRemovesProtocol>) -> Vec<Arc<Verified
+         .unwrap_or_default()
+ }
+ 
+-/// Whether `proof` is a prekey operation, signed by `member`, whose key is `pk`.
+-fn proves_key(proof: Option<&[u8]>, member: &MemberId, pk: &ShareKey) -> bool {
+-    proof.and_then(KeyOp::from_key_proof).is_some_and(|key_op| {
+-        key_op.issuer() == Identifier::from(*member) && key_op.new_key() == pk
+-    })
+-}
+-
+ /// Merge one operation into `cgka`, adopting the secrets `me` has for the
+ /// keys it provides `me` in the CGKA group. `true` if the CGKA graph did not
+ /// have it.
+diff --git a/keyhive_crypto/src/share_key.rs b/keyhive_crypto/src/share_key.rs
+index aae15f2..0e6aa31 100644
+--- a/keyhive_crypto/src/share_key.rs
++++ b/keyhive_crypto/src/share_key.rs
+@@ -270,14 +270,26 @@ fn is_canonical_u(u: &[u8; 32]) -> bool {
+     top_clear && !at_least_p
+ }
+ 
+-/// Whether `u` has order dividing 8, on the curve or its twist.
++/// Whether canonical `u` has order dividing 8, on the curve or its twist.
+ ///
+ /// X25519 clamps every scalar to a multiple of 8, so such a point maps to the
+-/// identity, which encodes as zero, and no point of large order does.
++/// identity, which encodes as zero, and no point of large order does. There are
++/// five such u-coordinates below p, so they are compared rather than multiplied:
++/// a scalar multiplication here costs as much as checking a signature, and every
++/// key of every stored operation comes through on load.
+ fn has_small_order(u: &[u8; 32]) -> bool {
+-    x25519_dalek::x25519([1; 32], *u) == [0; 32]
++    SMALL_ORDER_U.contains(u)
+ }
+ 
++/// 0, 1, p − 1 and the two u-coordinates of order 8, little-endian.
++const SMALL_ORDER_U: [[u8; 32]; 5] = [
++    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
++    [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
++    [0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f],
++    [0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4, 0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49, 0xb8, 0x00],
++    [0x5f, 0x9c, 0x95, 0xbc, 0xa3, 0x50, 0x8c, 0x24, 0xb1, 0xd0, 0xb1, 0x55, 0x9c, 0x83, 0xef, 0x5b, 0x04, 0x44, 0x5c, 0xc4, 0x58, 0x1c, 0x8e, 0x86, 0xd8, 0x22, 0x4e, 0xdd, 0xd0, 0x9f, 0x11, 0x57],
++];
++
+ // Fails to compile unless the key is marked `ZeroizeOnDrop` and has a
+ // destructor, which a `Copy` type cannot have. Its `Box` gives it one today;
+ // the check keeps that true if the bytes are ever held inline.
