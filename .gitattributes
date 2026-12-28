@@ -1,2 +1,4 @@
 *.patch text eol=lf
 *.sh text eol=lf
+vendor/keyhive/** text eol=lf
+vendor/keyhive/*.tgz binary
