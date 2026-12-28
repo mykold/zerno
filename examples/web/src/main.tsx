@@ -99,8 +99,9 @@ function renderApp(service: Service, problem: AccountProblem | undefined) {
   root.render(
     <StrictMode>
       <ZernoProvider zerno={service.zerno}>
-        <Suspense fallback={<AppSkeleton />}>
-          <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+        {/* Around the skeleton too, the settings open from it */}
+        <ThemeProvider defaultTheme="dark" storageKey="zerno-web.theme">
+          <Suspense fallback={<AppSkeleton />}>
             {/* Clear of the header and of the bar at the bottom */}
             <Toaster
               position="top-center"
@@ -119,8 +120,8 @@ function renderApp(service: Service, problem: AccountProblem | undefined) {
                 </AppProvider>
               </BrowserRouter>
             </ErrorBoundary>
-          </ThemeProvider>
-        </Suspense>
+          </Suspense>
+        </ThemeProvider>
       </ZernoProvider>
     </StrictMode>
   )

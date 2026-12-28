@@ -20,6 +20,10 @@
     "allow-store-load",
     "allow-store-save",
     "allow-store-swap",
-    "allow-store-remove-prefix"
+    "allow-store-remove-prefix",
+    "allow-models-list",
+    "allow-models-load",
+    "allow-models-save",
+    "allow-models-remove"
   ]
 }

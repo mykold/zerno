@@ -8,6 +8,8 @@ interface Tauri {
 export interface DesktopBuild {
   commit: string
   date: number | null /* ms */
+  /** `desktop.models` works, older builds do not have it */
+  hasModels?: true
 }
 
 const { __TAURI__: tauri, __ZERNO__: build } = window as {
@@ -141,5 +143,21 @@ export const desktop = {
   },
   async removePrefix(prefix: string): Promise<void> {
     await tauri!.core.invoke("store_remove_prefix", { prefix })
+  },
+
+  /** Big files in a folder, a name is of `a-z`, digits and dashes */
+  models: {
+    async list(): Promise<[name: string, size: number][]> {
+      return await tauri!.core.invoke("models_list")
+    },
+    async load(name: string): Promise<ArrayBuffer> {
+      return await tauri!.core.invoke("models_load", { name })
+    },
+    async save(name: string, bytes: Uint8Array): Promise<void> {
+      await tauri!.core.invoke("models_save", toBytes([[name, bytes]]))
+    },
+    async remove(name: string): Promise<void> {
+      await tauri!.core.invoke("models_remove", { name })
+    },
   },
 }

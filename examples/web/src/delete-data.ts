@@ -1,5 +1,5 @@
 import { desktop } from "./lib/desktop.ts"
-import { deleteModels } from "./lib/speech/model-folder.ts"
+import { deleteBrowserFiles } from "./lib/speech/model-files.ts"
 
 const DELETE_KEY = "zerno-web.delete"
 
@@ -15,7 +15,12 @@ export async function deletePendingStorage(database: string) {
   if (!localStorage.getItem(DELETE_KEY)) return
   await deleteDatabase(database)
   if (desktop.build) await desktop.removePrefix("")
-  await deleteModels()
+  if (desktop.build?.hasModels) {
+    for (const [name] of await desktop.models.list()) {
+      await desktop.models.remove(name)
+    }
+  }
+  await deleteBrowserFiles()
   localStorage.removeItem(DELETE_KEY)
 }
 

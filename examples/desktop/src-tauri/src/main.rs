@@ -6,6 +6,7 @@
 
 mod error;
 mod marks;
+mod models;
 mod store;
 mod toast;
 mod tray;
@@ -18,7 +19,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_window_state::StateFlags;
 
-use crate::{error::Result, store::Store};
+use crate::{error::Result, models::Models, store::Store};
 
 /// How the system starts the app at login
 const HIDDEN: &str = "--hidden";
@@ -30,6 +31,7 @@ fn start(app: &AppHandle) -> Result {
     let data = app.path().app_local_data_dir()?;
     fs::create_dir_all(&data)?;
     app.manage(Store::open(&data.join("zerno.db"))?);
+    app.manage(Models(data.join("models")));
 
     if !cfg!(debug_assertions) && marks::is_first(app, "autostart") {
         app.autolaunch().enable()?;
@@ -90,7 +92,11 @@ fn main() {
             store::store_load,
             store::store_save,
             store::store_swap,
-            store::store_remove_prefix
+            store::store_remove_prefix,
+            models::models_list,
+            models::models_load,
+            models::models_save,
+            models::models_remove
         ])
         .setup(|app| start(app.handle()).map_err(|error| error.to_string().into()))
         .run(context)
