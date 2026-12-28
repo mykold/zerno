@@ -69,8 +69,13 @@ export class StickerService {
       const sent = await this.findSent(channel, author, file.sticker!)
       if (sent) return sent
 
-      const list = await this.myList(channel, author, file.bytes.length)
-      const saved = await this.files.write({ list, file, onProgress })
+      const bytes = file.bytes as Uint8Array
+      const list = await this.myList(channel, author, bytes.length)
+      const saved = await this.files.write({
+        list,
+        file: { ...file, bytes },
+        onProgress,
+      })
       await addSticker(list, saved)
       return saved
     })

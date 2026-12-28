@@ -1,0 +1,245 @@
+import type { SealedFile } from "./sealed-file"
+import { eraserOf, largestIn, localName, storeId } from "./sealed-file"
+import {
+  canKeepLargeFiles,
+  deleteOtherFiles,
+  deleteTemporaryFiles,
+} from "./folders"
+
+// MARK: What the worker does
+
+export interface Calls {
+  /** Encrypts it into the files of this device, answers with the hashes */
+  seal: { args: { key: Uint8Array; blob: Blob }; result: Uint8Array }
+  /** From this device to the store, waits for a connection */
+  upload: {
+    args: { sealed: SealedFile; url: string; eraser: string }
+    result: void
+  }
+  /** The rest of it from the store to this device */
+  load: { args: { sealed: SealedFile; url: string | undefined }; result: void }
+  /** A piece for the player, from the store if it is not here */
+  read: {
+    args: { sealed: SealedFile; url: string | undefined; n: number }
+    result: ArrayBuffer
+  }
+  /** The file itself, on the disk until the next start */
+  open: { args: { sealed: SealedFile }; result: File }
+  isComplete: { args: Pick<SealedFile, "key" | "size">; result: boolean }
+  remove: { args: Pick<SealedFile, "key">; result: void }
+}
+
+export type Request =
+  | {
+      [Name in keyof Calls]: {
+        id: number
+        name: Name
+        args: Calls[Name]["args"]
+      }
+    }[keyof Calls]
+  | { id: number; isAborted: true }
+
+export type Answer =
+  | { id: number; progress: number /* bytes */ }
+  | { id: number; result: unknown }
+  | { id: number; error: { name: string; message: string } }
+
+export interface CallOptions {
+  signal?: AbortSignal
+  /** How much of the file is done, in bytes */
+  onProgress?: (bytes: number) => void
+}
+
+interface Waiting {
+  resolve: (result: never) => void
+  reject: (error: Error) => void
+  onProgress?: (bytes: number) => void
+}
+
+// MARK: SealedFiles
+
+/** Which files of messages are on this device, by the name of the file here */
+type Kept = Record<string, { size: number; ids: string[] /* ZernoFile.id */ }>
+
+const KEPT_KEY = "zerno-web.large-files"
+
+function readKept(): Kept {
+  return JSON.parse(localStorage.getItem(KEPT_KEY) ?? "{}")
+}
+
+/** Whether the store or everyone else lost the file */
+export const isGone = (e: unknown) => (e as Error).name === "FileGoneError"
+
+/** Files that are too large for a document: on this device and in a store */
+export class SealedFiles {
+  private readonly urls: string[]
+  private worker: Worker | undefined
+  private lastId = 0
+  private readonly waiting = new Map<number, Waiting>()
+  private url: Promise<string | undefined> | undefined
+
+  /** `urls` is where a store can be */
+  constructor(urls: string[]) {
+    this.urls = urls
+  }
+
+  /** The largest file that can be sent now, 0 without a store */
+  async largest(): Promise<number> {
+    const url = await this.findStore()
+    if (!url) return 0
+    const limits = await askLimits(url)
+    return limits ? largestIn(limits.largest) : 0
+  }
+
+  async seal(args: Calls["seal"]["args"], options?: CallOptions) {
+    return await this.call("seal", args, options)
+  }
+
+  async upload(sealed: SealedFile, fileId: string, options?: CallOptions) {
+    const url = await this.findStore()
+    if (!url) throw new Error("The server does not take files of this size.")
+    const eraser = await eraserOf(sealed, fileId)
+    await this.call("upload", { sealed, url, eraser: eraser.hash }, options)
+  }
+
+  async load(sealed: SealedFile, options?: CallOptions) {
+    const url = await this.findStore()
+    await this.call("load", { sealed, url }, options)
+  }
+
+  async read(sealed: SealedFile, n: number): Promise<ArrayBuffer> {
+    const url = await this.findStore()
+    return await this.call("read", { sealed, url, n })
+  }
+
+  async open(sealed: SealedFile): Promise<File> {
+    return await this.call("open", { sealed })
+  }
+
+  async isComplete(file: Pick<SealedFile, "key" | "size">): Promise<boolean> {
+    if (!canKeepLargeFiles) return false
+    return await this.call("isComplete", file)
+  }
+
+  /** Remembers that a message needs it, the rest goes at the next start */
+  async keep({ key, size }: SealedFile, fileId: string) {
+    const kept = readKept()
+    const file = (kept[await localName(key)] ??= { size, ids: [] })
+    if (!file.ids.includes(fileId)) file.ids.push(fileId)
+    localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
+  }
+
+  /** Frees the place, unless another message has the same file */
+  async forget({ key }: SealedFile, fileId: string) {
+    const kept = readKept()
+    const name = await localName(key)
+    const file = kept[name]
+    if (!file) return
+    file.ids = file.ids.filter((id) => id !== fileId)
+    if (file.ids.length === 0) delete kept[name]
+    localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
+    if (file.ids.length === 0) await this.call("remove", { key })
+  }
+
+  /** Deletes what the last run left: files that were not sent, open copies */
+  async tidy() {
+    await deleteTemporaryFiles()
+    await deleteOtherFiles(new Set(Object.keys(readKept())))
+  }
+
+  /** Whether the store has all of it */
+  async isInStore(sealed: SealedFile): Promise<boolean> {
+    const url = await this.findStore()
+    if (!url) return false
+    const response = await fetch(`${url}/${await storeId(sealed)}/about`)
+    if (!response.ok) return false
+    const { missing } = await response.json()
+    return missing.length === 0
+  }
+
+  /** Others can still have it on their devices */
+  async erase(sealed: SealedFile, fileId: string) {
+    const url = await this.findStore()
+    if (!url) return
+    const { secret } = await eraserOf(sealed, fileId)
+    await fetch(`${url}/${await storeId(sealed)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${secret}` },
+    })
+  }
+
+  private async findStore(): Promise<string | undefined> {
+    if (!canKeepLargeFiles) return undefined
+    this.url ??= findFileStore(this.urls)
+    const url = await this.url
+    // Maybe only this device was offline
+    if (!url) this.url = undefined
+    return url
+  }
+
+  private async call<Name extends keyof Calls>(
+    name: Name,
+    args: Calls[Name]["args"],
+    { signal, onProgress }: CallOptions = {}
+  ): Promise<Calls[Name]["result"]> {
+    signal?.throwIfAborted()
+    const worker = (this.worker ??= this.start())
+    const id = ++this.lastId
+    const abort = () => {
+      worker.postMessage({ id, isAborted: true } satisfies Request)
+    }
+    signal?.addEventListener("abort", abort)
+    try {
+      return await new Promise((resolve, reject) => {
+        this.waiting.set(id, { resolve, reject, onProgress })
+        worker.postMessage({ id, name, args } as Request)
+      })
+    } finally {
+      this.waiting.delete(id)
+      signal?.removeEventListener("abort", abort)
+    }
+  }
+
+  private start(): Worker {
+    // Vite finds the worker only by the address written in the call
+    const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+      type: "module",
+    })
+    worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+      const call = this.waiting.get(data.id)
+      if (!call) return
+      if ("progress" in data) call.onProgress?.(data.progress)
+      else if ("error" in data) {
+        const error = new Error(data.error.message)
+        error.name = data.error.name
+        call.reject(error)
+      } else call.resolve(data.result as never)
+    }
+    worker.onerror = ({ message }) => {
+      for (const call of this.waiting.values()) call.reject(new Error(message))
+      this.worker = undefined
+    }
+    return worker
+  }
+}
+
+// MARK: The store, see file-store.js
+
+async function askLimits(
+  url: string
+): Promise<{ largest: number } | undefined> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
+    const limits = await response.json()
+    return typeof limits.largest === "number" ? limits : undefined
+  } catch {
+    // Most relays have none
+    return undefined
+  }
+}
+
+/** The first of the addresses that has one */
+async function findFileStore(urls: string[]): Promise<string | undefined> {
+  for (const url of urls) if (await askLimits(url)) return url
+  return undefined
+}

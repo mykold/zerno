@@ -16,7 +16,11 @@ import type { UnsentSticker } from "@/hooks/stickers"
 import { fileUrl } from "@/lib/file-url"
 import { chooseMetadata, type UnsentFile } from "@/lib/metadata"
 import type { PictureKind } from "@/lib/picture-edit"
-import type { ZernoUnsentFile, ZernoUnsentVideo } from "@/service"
+import {
+  unsentSize,
+  type ZernoUnsentFile,
+  type ZernoUnsentVideo,
+} from "@/service"
 import { formatDuration, formatSize } from "@/utilities"
 import { cn } from "cn"
 import { MetadataChoice } from "./metadata-choice"
@@ -84,7 +88,7 @@ export function UnsentFiles({
               <span className="grid min-w-0">
                 <span className="truncate font-medium">{file.name}</span>
                 <span className="text-muted-foreground">
-                  {formatSize(file.bytes.length)}
+                  {formatSize(unsentSize(file))}
                 </span>
               </span>
             </div>

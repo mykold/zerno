@@ -160,6 +160,7 @@ export function Composer({ channel }: ComposerProps) {
       unsent.restore(files)
       setSticker(sticker)
       service.drafts.reply({ ...draft, replyTo: replyToId })
+      if ((e as Error).name === "AbortError") return
       toast.error("Could not send message", {
         description: (e as Error).message,
       })

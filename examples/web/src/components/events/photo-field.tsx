@@ -9,6 +9,7 @@ import { prepareFile } from "@/lib/prepare-file"
 import {
   isPhoto,
   MAX_FILE_SIZE,
+  unsentSize,
   type ZernoFile,
   type ZernoUnsentFile,
 } from "@/service"
@@ -31,7 +32,7 @@ export function PhotoField({ photo, onChange }: PhotoFieldProps) {
     try {
       const file = await prepareFile(original)
       if (!file.photo) throw new Error("It is not a photo that can be shown.")
-      if (file.bytes.length > MAX_FILE_SIZE) {
+      if (unsentSize(file) > MAX_FILE_SIZE) {
         throw new Error(`It is larger than ${formatSize(MAX_FILE_SIZE)}.`)
       }
       onChange(file)

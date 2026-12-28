@@ -9,6 +9,7 @@ import { DatabaseService } from "./database.js"
 import { DraftService } from "./drafts.js"
 import { EventService } from "./events.js"
 import { FileService } from "./files.js"
+import { LargeFileService } from "./large-files.js"
 import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { OutboxService } from "./outbox.js"
@@ -16,6 +17,7 @@ import { ProfileService } from "./profiles.js"
 import { PushAddressService } from "./push-address.js"
 import { PushService } from "./push.js"
 import { StickerService } from "./stickers.js"
+import { SealedFiles } from "../lib/sealed-files/sealed-files.js"
 import { shareLists } from "../upgrades/share-lists.js"
 import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
@@ -33,6 +35,8 @@ export interface ServiceOptions {
   storage: AppStorage
   /** Where `push-proxy.js` can be */
   proxyUrls?: string[]
+  /** Where `file-store.js` can be */
+  storeUrls?: string[]
 }
 
 export class Service {
@@ -46,6 +50,7 @@ export class Service {
   public readonly drafts: DraftService
   public readonly channels: ChannelService
   public readonly files: FileService
+  public readonly largeFiles: LargeFileService
   public readonly stickers: StickerService
   public readonly outbox: OutboxService
   public readonly push: PushService
@@ -57,7 +62,8 @@ export class Service {
   public readonly database: DatabaseService
   private readonly stored: StorageService
 
-  constructor({ zerno, relays, storage, proxyUrls = [] }: ServiceOptions) {
+  constructor(options: ServiceOptions) {
+    const { zerno, relays, storage, proxyUrls = [], storeUrls = [] } = options
     this.zerno = zerno
     this.relays = relays
     this.stored = new StorageService(storage)
@@ -67,7 +73,15 @@ export class Service {
     this.channelList = new ChannelListService()
     this.drafts = new DraftService()
     this.channels = new ChannelService(zerno, this.contents)
-    this.files = new FileService(zerno, relays, this.stored, this.contents)
+    const sealed = new SealedFiles(storeUrls)
+    this.files = new FileService(
+      zerno,
+      relays,
+      this.stored,
+      this.contents,
+      sealed
+    )
+    this.largeFiles = new LargeFileService(this.files, this.contents, sealed)
     this.stickers = new StickerService(
       zerno,
       this.files,

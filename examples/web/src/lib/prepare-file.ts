@@ -41,7 +41,10 @@ export async function prepareSticker(
     await prepare({ original, isSticker: true }),
     false
   )
-  return { ...prepared, sticker: await stickerHash(prepared.bytes) }
+  return {
+    ...prepared,
+    sticker: await stickerHash(prepared.bytes as Uint8Array),
+  }
 }
 
 /** In a worker: shrinking a large photo stops the page, longest on a phone */

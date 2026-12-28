@@ -22,6 +22,7 @@ import {
   useKeepStorage,
   useMigrateChannels,
 } from "@/hooks/database"
+import { useReturnFiles } from "@/hooks/large-files"
 import { useInstallToast } from "@/hooks/install"
 import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import {
@@ -124,6 +125,7 @@ function Background() {
   useShareLists()
   useReplacedChannels()
   useSettleInvites()
+  useReturnFiles()
   useShareProfile()
   useMarkDevice()
   useJoinNotifications()

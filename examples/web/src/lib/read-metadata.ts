@@ -6,7 +6,7 @@ import type { FileMetadata } from "./metadata"
 /** What a file that others sent says about itself, `undefined` if nothing */
 export async function readMetadata(
   file: ZernoFile,
-  chunks: Uint8Array[]
+  chunks: (Uint8Array | Blob)[]
 ): Promise<FileMetadata | undefined> {
   const blob = new Blob(chunks as BlobPart[])
   if (isPhotoFile(file))

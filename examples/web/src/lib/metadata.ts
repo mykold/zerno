@@ -10,7 +10,7 @@ export interface FileMetadata {
 /** What was removed from a file, if you choose to send it */
 export interface RemovedMetadata extends FileMetadata {
   /** The whole file with it */
-  bytes: Uint8Array
+  bytes: Uint8Array | Blob
   /** Only of a photo, for when it is edited */
   exif?: Uint8Array
 }

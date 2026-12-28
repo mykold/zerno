@@ -48,6 +48,7 @@ import {
   type ZernoMessage,
   type ZernoMessageList,
   type ZernoProfile,
+  type ZernoForwardedFile,
   type ZernoUnsentFile,
 } from "@/service"
 
@@ -516,9 +517,9 @@ function useSendCopies() {
     }) => {
       const { channel, fromUrl, messages } = args
       for (const message of messages) {
-        const files: ZernoUnsentFile[] = []
+        const files: (ZernoUnsentFile | ZernoForwardedFile)[] = []
         for (const file of message.files ?? []) {
-          files.push(await service.files.copy(file))
+          files.push(await service.files.forward(file))
         }
         await service.messages.send({
           channel,

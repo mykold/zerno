@@ -14,6 +14,7 @@ import { useDocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import { showUndoToast } from "@/components/app-toast"
 import { useCanWrite, useSavedUrl } from "@/hooks/channels"
+import { FilesChannelContext } from "@/hooks/files"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useCopyMessages, useMessageSelection } from "@/hooks/message-selection"
 import { originalId, useSavedMessages, useSaveMessages } from "@/hooks/messages"
@@ -206,7 +207,9 @@ export function ChatProvider({
 
   return (
     <ChatContext.Provider value={chat}>
-      {children}
+      <FilesChannelContext.Provider value={channel}>
+        {children}
+      </FilesChannelContext.Provider>
       <ForwardDialog fromUrl={channelUrl} />
       <DeleteMessageDialog
         message={removing}

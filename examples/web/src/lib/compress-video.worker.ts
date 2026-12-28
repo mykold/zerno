@@ -12,6 +12,7 @@ import {
   Output,
   QTFF,
   Quality,
+  StreamTarget,
   WEBM,
   WebMOutputFormat,
 } from "mediabunny"
@@ -21,6 +22,8 @@ import type {
   InputVideoTrack,
   MetadataTags,
   OutputFormat,
+  StreamTargetChunk,
+  Target,
 } from "mediabunny"
 
 import type {
@@ -31,6 +34,7 @@ import type {
   ReadRequest,
 } from "./compress-video"
 import type { FileMetadata } from "./metadata"
+import { canKeepLargeFiles, TEMPORARY } from "./sealed-files/folders"
 
 /** The best first, `side` is the shorter one */
 const VIDEO_STEPS = [
@@ -49,6 +53,8 @@ const NOTHING: MetadataTags = { creationTime: null }
 /** Encoders do not hit the bitrate exactly */
 const RESERVE = 1.05
 const STATS_PACKETS = 200
+/** The copy of a larger video is written to the disk, a phone has little memory */
+const MAX_IN_MEMORY = 50 * 1024 * 1024
 
 type Compressed = CompressedVideo | { maxSeconds: number }
 
@@ -131,8 +137,8 @@ async function compress(args: {
     const format = new Mp4OutputFormat()
     const bytes = await convert({ input, format, video, audio: audio.options })
     if (!bytes) return undefined
-    if (bytes.byteLength > maxSize) continue
-    if (bytes.byteLength >= file.size) return undefined
+    if (bytes.size > maxSize) continue
+    if (bytes.size >= file.size) return undefined
     const name = `${file.name.replace(/\.[^.]+$/, "")}.mp4`
     return { video: new File([bytes], name, { type: "video/mp4" }) }
   }
@@ -220,9 +226,10 @@ async function convert(args: {
   video?: ConversionVideoOptions
   audio?: ConversionAudioOptions
   tags?: MetadataTags
-}): Promise<ArrayBuffer | undefined> {
+}): Promise<Blob | undefined> {
   const { input, format, video, audio, tags = NOTHING } = args
-  const target = new BufferTarget()
+  const isLarge = (await input.source.getSize()) > MAX_IN_MEMORY
+  const { target, read } = await openTarget(isLarge)
   const conversion = await Conversion.init({
     input,
     output: new Output({ format, target }),
@@ -246,7 +253,42 @@ async function convert(args: {
     tell({ percent })
   }
   await conversion.execute()
-  return target.buffer!
+  return await read()
+}
+
+interface OpenTarget {
+  target: Target
+  /** What was written, once it is finished */
+  read: () => Promise<Blob>
+}
+
+async function openTarget(isLarge: boolean): Promise<OpenTarget> {
+  if (!isLarge || !canKeepLargeFiles) {
+    const target = new BufferTarget()
+    return { target, read: async () => new Blob([target.buffer!]) }
+  }
+  const root = await navigator.storage.getDirectory()
+  const folder = await root.getDirectoryHandle(TEMPORARY, { create: true })
+  const file = await folder.getFileHandle(crypto.randomUUID(), { create: true })
+  const handle = await (file as unknown as SyncFile).createSyncAccessHandle()
+  const stream = new WritableStream<StreamTargetChunk>({
+    write({ data, position }) {
+      if (handle.write(data, { at: position }) === data.length) return
+      throw new Error("There is no space left on this device.")
+    },
+    close: () => handle.close(),
+    abort: () => handle.close(),
+  })
+  const target = new StreamTarget(stream, { chunked: true })
+  return { target, read: () => file.getFile() }
+}
+
+/** Only in a worker, so not in the types of the page */
+interface SyncFile {
+  createSyncAccessHandle(): Promise<{
+    write(bytes: Uint8Array, options: { at: number }): number
+    close(): void
+  }>
 }
 
 /** Sound that is small already, or cannot be written here, is copied */

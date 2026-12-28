@@ -2,9 +2,10 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { useAppContext } from "@/app-context"
-import { useDownloadFile } from "@/hooks/files"
+import { useDownloadFile, useLoadFile } from "@/hooks/files"
 import { fileUrl } from "@/lib/file-url"
-import type { ZernoFile } from "@/service"
+import { streamUrl } from "@/lib/stream-file"
+import { isLarge, type ZernoFile } from "@/service"
 
 // MARK: useMediaPlayer
 
@@ -22,25 +23,49 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
   /** What it is in the text of an error */
   what: string
 ) {
-  const { files } = useAppContext().service
+  const { largeFiles } = useAppContext().service
+  const load = useLoadFile()
   const download = useDownloadFile()
   const [isPlaying, setIsPlaying] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [at, setAt] = useState(0)
+
+  /** A large file plays while it loads, where the browser lets it */
+  const urlOf = async () => {
+    if (isLarge(file)) {
+      const url = streamUrl(file, await largeFiles.reader(file))
+      if (url) return url
+    }
+    return fileUrl(file.id, await load(file), file.type)
+  }
+
+  const askOthers = () => {
+    toast(`The server lost the ${what}`, {
+      description: "It comes once someone who has it opens Zerno.",
+    })
+    load(file).catch((e: Error) => {
+      if (e.name !== "AbortError") console.error(e)
+    })
+  }
 
   const play = async () => {
     const media = ref.current!
     setIsLoading(true)
     try {
       if (!media.src) {
-        media.src = fileUrl(file.id, await files.load(file), file.type)
+        media.src = await urlOf()
         media.currentTime = at
       }
       // The channel may be closed by now
       if (ref.current) await media.play()
     } catch (e) {
       const { name, message } = e as Error
-      if (name === "NotSupportedError") {
+      const isLost =
+        name === "NotSupportedError" &&
+        isLarge(file) &&
+        !(await largeFiles.isAvailable(file).catch(() => true))
+      if (isLost) askOthers()
+      else if (name === "NotSupportedError") {
         toast.error(`This browser cannot play the ${what}`, {
           action: { label: "Download", onClick: () => download(file) },
         })
@@ -67,6 +92,10 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
     onPause: () => setIsPlaying(false),
     onTimeUpdate: (e) => setAt(e.currentTarget.currentTime),
     onEnded: () => seek(0),
+    // Or it would stay broken when the connection is back
+    onError: (e) => {
+      if (isLarge(file)) e.currentTarget.removeAttribute("src")
+    },
   }
 
   return {

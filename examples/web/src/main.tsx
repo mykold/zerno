@@ -77,6 +77,15 @@ function leaveToOtherTab() {
   navigator.locks.request(STORAGE_KEY, () => location.reload())
 }
 
+/** Next to the relay, or in the dev server of this page */
+function nextToRelay(path: string): string[] {
+  const urls = settings.relay.endpoints.map(
+    (url) => new URL(path, url.replace(/^ws/, "http")).href
+  )
+  urls.push(new URL(path, location.origin).href)
+  return urls
+}
+
 async function createService(): Promise<Service> {
   await wasmReady
   setKeyhiveLogLevel(settings.keyhiveLogs)
@@ -92,12 +101,13 @@ async function createService(): Promise<Service> {
     relays: [fromBase64(settings.relay.key)],
   })
   const zerno = new Zerno({ repo: new Repo({ backend }), backend })
-  // Next to the relay, or in the dev server of this page
-  const proxyUrls = settings.relay.endpoints.map(
-    (url) => new URL("/push", url.replace(/^ws/, "http")).href
-  )
-  proxyUrls.push(new URL("/push", location.origin).href)
-  return new Service({ zerno, relays, storage, proxyUrls })
+  return new Service({
+    zerno,
+    relays,
+    storage,
+    proxyUrls: nextToRelay("/push"),
+    storeUrls: nextToRelay("/files"),
+  })
 }
 
 function renderApp(service: Service, problem: AccountProblem | undefined) {
@@ -158,6 +168,8 @@ async function main() {
     render(<CouldNotStart error={error} />)
     throw error
   }
+
+  service.largeFiles.tidy().catch(console.error)
 
   let problem: AccountProblem | undefined
   if (workspaceUrl) problem = await service.accountProblem(workspaceUrl)

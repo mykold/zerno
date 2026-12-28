@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { VolumeButton } from "@/components/volume-button"
-import { useFile } from "@/hooks/files"
+import { useFile, useLargeFile } from "@/hooks/files"
 import { useMediaPlayer } from "@/hooks/media"
 import { useRelayOffline } from "@/hooks/relay"
 import { canChangeVolume, useVolumeOf } from "@/hooks/volume"
@@ -30,7 +30,8 @@ export interface VideoMessageProps {
 }
 
 export function VideoMessage({ file, style }: VideoMessageProps) {
-  const [state] = useFile(file)
+  const [small] = useFile(file)
+  const large = useLargeFile(file)
   const isOffline = useRelayOffline()
   const boxRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -46,7 +47,12 @@ export function VideoMessage({ file, style }: VideoMessageProps) {
 
   const about: string[] = []
   if (seconds > 0) about.push(formatDuration(seconds))
-  if (state.status === "waiting") about.push(formatSize(file.size))
+  const { status } = large ?? small
+  if (status === "waiting") about.push(formatSize(file.size))
+  if (large?.status === "loading") {
+    about.push(`${Math.floor(large.part * 100)}%`)
+  }
+  if (status === "asked") about.push("Asking the others")
   if (isLoading && isOffline) about.push("Offline")
 
   const toggle = () => {

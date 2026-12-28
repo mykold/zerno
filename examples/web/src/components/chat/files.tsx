@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { DownloadIcon, FileIcon, LoaderCircleIcon } from "lucide-react"
+import { DownloadIcon, FileIcon, LoaderCircleIcon, XIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 
 import { Button } from "@/components/ui/button"
 import {
+  isLarge,
   isPhoto,
   isSticker,
   isVideo,
@@ -12,7 +13,8 @@ import {
   type ZernoPhoto,
   type ZernoPhotoFile,
 } from "@/service"
-import { useDownloadFile, useFile } from "@/hooks/files"
+import { useAppContext } from "@/app-context"
+import { useDownloadFile, useFile, useLargeFile } from "@/hooks/files"
 import { useRelayOffline } from "@/hooks/relay"
 import { formatSize } from "@/utilities"
 import { cn } from "cn"
@@ -122,13 +124,25 @@ export function FileCard({
   const downloadFile = useDownloadFile()
   const [isDownloading, setIsDownloading] = useState(false)
   const isOffline = useRelayOffline()
+  const { largeFiles } = useAppContext().service
+  const large = useLargeFile(file)
+  const canStop = large?.status === "loading" || large?.status === "asked"
 
-  let status = formatSize(file.size)
-  if (state.status === "waiting") status += ", not loaded"
-  if (state.status === "loading")
-    status += isOffline ? ", offline" : ", loading…"
+  const parts = [formatSize(file.size)]
+  const { status } = large ?? state
+  if (status === "waiting") parts.push("not loaded")
+  if (status === "loading") {
+    if (isOffline) parts.push("offline")
+    else if (large?.status !== "loading") parts.push("loading…")
+    else parts.push(`${Math.floor(large.part * 100)}%`)
+  }
+  if (status === "asked") parts.push("asking the others")
 
   const download = async () => {
+    if (canStop && isLarge(file)) {
+      largeFiles.stop(file)
+      return
+    }
     setIsDownloading(true)
     await downloadFile(file)
     setIsDownloading(false)
@@ -137,8 +151,8 @@ export function FileCard({
   return (
     <Button
       variant="ghost"
-      disabled={isDownloading}
-      aria-label={`Download ${file.name}`}
+      disabled={isDownloading && !canStop}
+      aria-label={`${canStop ? "Stop loading" : "Download"} ${file.name}`}
       onClick={download}
       className={cn(
         "h-auto w-72 max-w-full justify-start gap-2.5 rounded-none px-2.5 py-2 text-left font-normal disabled:opacity-100",
@@ -150,9 +164,13 @@ export function FileCard({
       </span>
       <span className="grid min-w-0 flex-1 text-sm">
         <span className="truncate font-medium">{file.name}</span>
-        <span className="text-xs text-muted-foreground">{status}</span>
+        <span className="truncate text-xs text-muted-foreground tabular-nums">
+          {parts.join(", ")}
+        </span>
       </span>
-      {isDownloading ? (
+      {canStop ? (
+        <XIcon className="text-muted-foreground" />
+      ) : isDownloading ? (
         <LoaderCircleIcon className="animate-spin text-muted-foreground" />
       ) : (
         <DownloadIcon className="text-muted-foreground" />
