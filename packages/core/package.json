@@ -36,7 +36,6 @@
     "@automerge/automerge-repo-subduction": "catalog:",
     "@keyhive/keyhive": "file:../../vendor/keyhive/keyhive-0.11.0-faster.tgz",
     "@types/node": "^26.4.0",
-    "@typescript/native": "catalog:",
     "typescript": "catalog:"
   }
 }

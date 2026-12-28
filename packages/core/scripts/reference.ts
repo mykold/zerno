@@ -1,28 +1,25 @@
 // Reads what a package exports, and writes about it into its README.md
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API, SymbolFlags } from "typescript/sync";
 
 const [START, END] = ["<!-- api -->", "<!-- /api -->"];
 
 /** What the package exports of its own, not what it passes on */
 export function exportsOf(root: string): Map<string, ts.Declaration> {
   const entry = path.join(root, "src/index.ts");
-  const program = ts.createProgram([entry], {
-    module: ts.ModuleKind.NodeNext,
-    target: ts.ScriptTarget.ESNext,
-    jsx: ts.JsxEmit.ReactJSX,
-    skipLibCheck: true,
-  });
-  const checker = program.getTypeChecker();
+  const config = path.join(root, "tsconfig.json");
+  const snapshot = new API().createSnapshot({ openProjects: [config] });
+  const { program, checker } = snapshot.getProjects()[0];
   const index = checker.getSymbolAtLocation(program.getSourceFile(entry)!)!;
   const source = path.join(root, "src").replaceAll("\\", "/");
 
   const exported = new Map<string, ts.Declaration>();
   for (const found of checker.getExportsOfModule(index)) {
-    const isAlias = found.flags & ts.SymbolFlags.Alias;
+    const isAlias = found.flags & SymbolFlags.Alias;
     const symbol = isAlias ? checker.getAliasedSymbol(found) : found;
-    const [declaration] = symbol.declarations ?? [];
+    const declaration = symbol.declarations[0]?.resolve();
     if (!declaration?.getSourceFile().fileName.startsWith(source)) continue;
     exported.set(found.name, declaration);
   }
@@ -30,10 +27,7 @@ export function exportsOf(root: string): Map<string, ts.Declaration> {
 }
 
 export function has(node: ts.Node, kind: ts.SyntaxKind): boolean {
-  return (
-    ts.canHaveModifiers(node) &&
-    (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
-  );
+  return (node.getModifiers() ?? []).some((modifier) => modifier.kind === kind);
 }
 
 /** The comment above, without its tags */

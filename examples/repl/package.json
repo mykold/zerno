@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.4.0",
-    "@typescript/native": "catalog:",
-    "tsx": "^4.23.12"
+    "tsx": "^4.23.12",
+    "typescript": "catalog:"
   }
 }

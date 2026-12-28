@@ -16,11 +16,7 @@ catalog:
   "@automerge/automerge-repo-subduction-storage-indexeddb": 3.0.0
   "@automerge/subduction": 0.29.0-automerge-repo-niceties.3
   "@keyhive/keyhive": 0.11.0
-  # `tsc` is TypeScript 7
-  "@typescript/native": npm:typescript@7.1.2
-  # UPSTREAM(typescript-6): typescript-eslint and our README scripts need the old compiler API.
-  # Until: typescript-eslint accepts TypeScript 7; the scripts move to its new API then.
-  typescript: npm:@typescript/typescript6@6.0.2
+  typescript: 7.1.2
 
 overrides:
   "@automerge/automerge": "catalog:"

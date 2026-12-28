@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "oxlint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc -b tsconfig.json",
     "preview": "vite preview"
@@ -54,24 +54,18 @@
     "zerno-react": "workspace:"
   },
   "devDependencies": {
-    "@eslint/js": "^10",
     "@types/hast": "^3.0.5",
     "@types/howler": "^2.2.13",
     "@types/node": "^24.13.3",
     "@types/react": "^19",
     "@types/react-dom": "^19.2.5",
-    "@typescript/native": "catalog:",
     "@vitejs/plugin-react": "^6",
-    "eslint": "^10",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.2",
-    "globals": "^17",
     "lucide-static": "1.37.0",
+    "oxlint": "^1.99.0",
     "prettier": "^3.8.3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tsx": "^4.23.12",
     "typescript": "catalog:",
-    "typescript-eslint": "^8",
     "vite": "^8"
   }
 }
