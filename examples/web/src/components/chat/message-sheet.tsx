@@ -1,3 +1,4 @@
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { SmilePlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -8,9 +9,11 @@ import { EmojiPopover } from "./emoji-popover"
 import { useQuickReactions } from "@/hooks/reactions"
 import type { ZernoMessage } from "@/service"
 import { useChat } from "./chat-provider"
+import { WrittenOn } from "./written-on"
 
 export interface MessageSheetProps {
   message: ZernoMessage
+  listUrl: AutomergeUrl | undefined
   actions: MessageAction[]
   open: boolean
   setOpen: (open: boolean) => void
@@ -19,6 +22,7 @@ export interface MessageSheetProps {
 /** The menu of a message on a phone */
 export function MessageSheet({
   message,
+  listUrl,
   actions,
   open,
   setOpen,
@@ -37,6 +41,13 @@ export function MessageSheet({
       actions={actions}
       open={open}
       setOpen={setOpen}
+      footer={
+        <WrittenOn
+          message={message}
+          listUrl={listUrl}
+          className="gap-3 px-3 pt-3 pb-1 text-sm"
+        />
+      }
     >
       {chat.canWrite && (
         <div className="mb-1 flex justify-between border-b pr-10 pb-2">

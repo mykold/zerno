@@ -38,6 +38,12 @@ const SWITCHES: {
     about:
       "Others see your local time, also in events. It tells roughly where you are, and stays in the history others have",
   },
+  {
+    key: "device",
+    title: "Show what I write on",
+    about:
+      "A phone, a tablet or a computer, never its name. Turning it off hides it, but it stays in the history others have",
+  },
 ]
 
 export interface PrivacySwitchesProps {

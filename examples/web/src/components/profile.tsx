@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link } from "react-router"
 import { CheckIcon, CopyIcon, KeyRoundIcon, PencilIcon } from "lucide-react"
 import { toast } from "sonner"
-import { useGroupMembers } from "zerno-react"
+import { useDevices, useGroupMembers } from "zerno-react"
 
 import {
   Dialog,
@@ -24,18 +24,22 @@ import { EmojiText } from "@/components/emoji"
 import { AccountAvatar } from "@/components/account-avatar"
 import { AccountStatus } from "@/components/account-status"
 import { List, ListButton } from "@/components/channel/channel-pane/layout"
+import { DEVICE_LOOKS } from "@/components/device-looks"
 import { TimeAgo } from "@/components/time-ago"
 import { useMinute } from "@/hooks/browser"
 import { useAppContext } from "@/app-context"
 import {
   useChannelAccounts,
   useContact,
+  useDeviceKinds,
   useNames,
   useProfile,
 } from "@/hooks/accounts"
 import { useCopied } from "@/hooks/browser"
+import { useAddedBy } from "@/hooks/channels"
 import { useChannelsByActivity, type ActiveChannel } from "@/hooks/messages"
 import { channelPath } from "@/lib/channel-link"
+import type { ZernoChannel } from "@/service"
 import { formatTimeThere, shortId } from "@/utilities"
 import { cn } from "cn"
 
@@ -107,6 +111,7 @@ export function Profile({ id }: { id: string }) {
       )}
 
       <MutualChannels id={id} />
+      <Devices id={id} />
 
       <div className="border-t pt-2">
         {isKnown && (
@@ -326,8 +331,11 @@ function MutualChannel({
             icon={channel.icon}
             className="size-4 shrink-0 text-muted-foreground"
           />
-          <span className="min-w-0 flex-1 truncate">
-            <EmojiText text={channel.name} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">
+              <EmojiText text={channel.name} />
+            </span>
+            <AddedByLine channel={channel} id={id} />
           </span>
           {lastMessageAt > 0 && (
             <TimeAgo
@@ -341,6 +349,52 @@ function MutualChannel({
         </Link>
       </DialogClose>
     </li>
+  )
+}
+
+// MARK: AddedByLine
+
+function AddedByLine({ channel, id }: { channel: ZernoChannel; id: string }) {
+  const { account } = useAppContext()
+  const nameOf = useNames()
+  const addedBy = useAddedBy(channel, id)
+  if (!addedBy) return null
+
+  const isYou = addedBy.account === account
+  const name = nameOf(addedBy.account)
+  let text = `Added by ${isYou ? "you" : name}`
+  if (addedBy.isInvite)
+    text = `Joined with ${isYou ? "your" : `${name}'s`} link`
+  return (
+    <span className="block truncate text-xs text-muted-foreground">
+      <EmojiText text={text} />
+    </span>
+  )
+}
+
+// MARK: Devices
+
+/** Only those that the person shows */
+function Devices({ id }: { id: string }) {
+  const kinds = useDeviceKinds()
+  const devices = useDevices(id).filter((device) => kinds[device])
+  if (devices.length === 0) return null
+
+  return (
+    <div className="grid gap-1">
+      <h3 className="text-xs text-muted-foreground">Devices</h3>
+      <ul>
+        {devices.map((device) => {
+          const { label, icon: Icon } = DEVICE_LOOKS[kinds[device]]
+          return (
+            <li key={device} className="flex items-center gap-2 py-1.5 text-sm">
+              <Icon className="size-4 shrink-0 text-muted-foreground" />
+              {label}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

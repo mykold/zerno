@@ -5,6 +5,9 @@ import type { CurrentChannel, ZernoChannel, ZernoInvite } from "./channels.js"
 import type { ZernoNoteInfo } from "./notes.js"
 import { isOldChannel, splitOldChannel } from "./old-channels.js"
 
+export const DEVICE_KINDS = ["phone", "tablet", "desktop"] as const
+export type DeviceKind = (typeof DEVICE_KINDS)[number]
+
 /** What everyone who can write in a channel changes together */
 export interface ZernoShared {
   notes: Record<AutomergeUrl /* ZernoNote */, ZernoNoteInfo>
@@ -21,6 +24,8 @@ export interface ZernoIndex {
   files?: AutomergeUrl /* ZernoFileList, the newest one */
   stickers?: AutomergeUrl /* ZernoStickerList, the newest one */
   profile?: AutomergeUrl /* ZernoProfile */
+  /** Only while its account shows it */
+  kind?: DeviceKind
 }
 
 export interface IndexInfo {
@@ -36,6 +41,7 @@ export interface ChannelContent extends ZernoShared {
   files: NonNullable<ZernoChannel["files"]>
   stickers: Record<string /* Device id */, AutomergeUrl /* ZernoStickerList */>
   profiles: NonNullable<ZernoChannel["profiles"]>
+  kinds: Record<string /* Device id */, DeviceKind>
   /** Devices whose index did not arrive yet */
   missing: number
 }
@@ -46,6 +52,7 @@ export const NO_CONTENT: ChannelContent = {
   files: {},
   stickers: {},
   profiles: {},
+  kinds: {},
   notes: {},
   invites: {},
   missing: 0,
@@ -66,6 +73,7 @@ export function contentOf(args: {
     files: { ...channel.files },
     stickers: {},
     profiles: { ...channel.profiles },
+    kinds: {},
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
     missing: 0,
@@ -81,6 +89,10 @@ export function contentOf(args: {
     if (index.files) content.files[device] = index.files
     if (index.stickers) content.stickers[device] = index.stickers
     if (index.profile) content.profiles[index.account] = index.profile
+    // Anyone can write anything in their own index
+    if (index.kind && DEVICE_KINDS.includes(index.kind)) {
+      content.kinds[device] = index.kind
+    }
   }
   return content
 }
