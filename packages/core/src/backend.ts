@@ -3,18 +3,17 @@ import {
   type KeyhiveBackendOptions,
 } from "@automerge/automerge-repo-keyhive";
 import { Writers } from "./writers.js";
-import { ignoreEvents, repairAccounts } from "./self-removals.js"; // TODO(self-removals)
-import { upgradeArchive } from "./upgrade-rc1.js"; // TODO(rc1)
+import { upgradeArchive } from "./upgrades/archive-header.js";
+import { ignoreEvents, repairAccounts } from "./upgrades/self-removals.js";
 
 /** A keyhive backend that also opens what earlier versions of Zerno stored */
 export async function loadBackend(
   options: KeyhiveBackendOptions,
 ): Promise<KeyhiveBackend> {
   const { storage, network = [], ...rest } = options;
-  if (storage) await upgradeArchive(storage); // TODO(rc1)
+  if (storage) await upgradeArchive(storage);
   // Without the network until what is stored has been looked at
   let backend = await load({ ...rest, storage });
-  // TODO(self-removals): both lines, and the network goes back to the options
   if (storage) {
     const isRepaired = await repairAccounts(backend.keyhive(), storage);
     if (isRepaired) backend = await load({ ...rest, storage });
@@ -25,17 +24,18 @@ export async function loadBackend(
 }
 
 async function load(options: KeyhiveBackendOptions): Promise<KeyhiveBackend> {
-  // TODO(writers): until the backend itself refuses what a reader writes. It is
-  // `writers.ts` and the patch that lets a policy through
+  // UPSTREAM(writers): the backend takes what a reader writes. Goes away with
+  // `writers.ts` and the patch that lets a policy through.
+  // Until: the backend itself refuses it
   let writers: Writers | undefined;
   const backend = await KeyhiveBackend.load({
     ...options,
     policy: (inner) => (writers = new Writers(inner)),
   });
   writers?.start(backend.keyhive());
-  // TODO(unsigned): a document with a signer is refused if any change in it has
-  // no signature, and none of ours has them. New builds are not enough to drop
-  // this, every document has to be signed or made again first
+  // A document with a signer is refused if any change in it has no signature,
+  // and none of ours has them. To drop this, every document has to be signed or
+  // made again first
   backend.signer = () => undefined;
   return backend;
 }

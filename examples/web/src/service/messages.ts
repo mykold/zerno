@@ -64,9 +64,16 @@ export interface ZernoMessageList {
   clock: number /* ZernoMessage.clock */
   previous?: AutomergeUrl /* ZernoMessageList */
   // Reactions and votes stay in the page that was the newest when they were made.
-  // TODO(old-pages): a page from before 2026-12-16 has a copy of all the older
-  // ones instead. Nothing rewrites it, so its author's device would have to
+  // A page from before 2026-12-16 has a copy of all the older ones instead, and
+  // nothing rewrites it. Ask `olderReactions`, not the field
   keepsReactions?: boolean
+}
+
+/** The page before this one, if it has reactions and votes that this one lacks */
+export function olderReactions(
+  list: ZernoMessageList
+): AutomergeUrl | undefined {
+  if (list.keepsReactions) return list.previous
 }
 
 export function compareMessages(a: ZernoMessage, b: ZernoMessage): number {
@@ -280,10 +287,9 @@ export class MessageService {
       const page: DocHandle<ZernoMessageList> =
         await this.zerno.documents.find<ZernoMessageList>(url)
       pages.push(page)
-      const { keepsReactions, messages, previous } = page.fullDoc()
-      if (!keepsReactions) break // TODO(old-pages)
-      if (messages.some((message) => message.clock <= clock)) break
-      url = previous
+      const list = page.fullDoc()
+      if (list.messages.some((message) => message.clock <= clock)) break
+      url = olderReactions(list)
     }
     return pages
   }

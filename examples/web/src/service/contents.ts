@@ -1,8 +1,9 @@
 import { Power } from "zerno-core"
 import type { AutomergeUrl, DocHandle, Zerno } from "zerno-core"
 
-import type { ZernoChannel, ZernoInvite } from "./channels.js"
+import type { CurrentChannel, ZernoChannel, ZernoInvite } from "./channels.js"
 import type { ZernoNoteInfo } from "./notes.js"
+import { isOldChannel, splitOldChannel } from "./old-channels.js"
 
 /** What everyone who can write in a channel changes together */
 export interface ZernoShared {
@@ -56,16 +57,17 @@ export function contentOf(args: {
   indexes: IndexInfo[]
   find: (url: AutomergeUrl) => ZernoIndex | undefined
 }): ChannelContent {
-  const { channel, shared } = args
+  const { channel } = args
+  let { shared } = args
+  if (isOldChannel(channel)) shared = splitOldChannel(channel).shared
   const content: ChannelContent = {
     // From before the channel had indexes
     messages: { ...channel.messages },
     files: { ...channel.files },
     stickers: {},
     profiles: { ...channel.profiles },
-    // TODO(old-channels): only `shared` has them once every channel has version 2
-    notes: shared?.notes ?? channel.notes ?? {},
-    invites: shared?.invites ?? channel.invites ?? {},
+    notes: shared?.notes ?? {},
+    invites: shared?.invites ?? {},
     missing: 0,
   }
   for (const { url, device, accounts } of args.indexes) {
@@ -83,6 +85,12 @@ export function contentOf(args: {
   return content
 }
 
+/** Nobody can write in the others */
+function upgraded(channel: ZernoChannel): CurrentChannel {
+  if (isOldChannel(channel)) throw new Error("This channel is not upgraded yet")
+  return channel
+}
+
 export class ContentService {
   private readonly zerno: Zerno
   private readonly mine = new Map<
@@ -96,8 +104,8 @@ export class ContentService {
 
   /** One for each device that can or could write in the channel */
   async indexes(channel: ZernoChannel): Promise<IndexInfo[]> {
+    if (isOldChannel(channel)) return []
     const { group, directory, shared } = channel
-    if (!directory) return [] // TODO(old-channels)
     const writers = await this.zerno.groups.holders({
       group,
       power: Power.edit(),
@@ -121,9 +129,13 @@ export class ContentService {
   async read(channel: DocHandle<ZernoChannel>): Promise<ChannelContent> {
     const { documents } = this.zerno
     const doc = channel.fullDoc()
+    let shared: ZernoShared | undefined
+    if (!isOldChannel(doc)) {
+      shared = documents.get<ZernoShared>(doc.shared)?.fullDoc()
+    }
     return contentOf({
       channel: doc,
-      shared: doc.shared && documents.get<ZernoShared>(doc.shared)?.fullDoc(),
+      shared,
       indexes: await this.indexes(doc),
       find: (url) => documents.get<ZernoIndex>(url)?.fullDoc(),
     })
@@ -132,8 +144,7 @@ export class ContentService {
   async shared(
     channel: DocHandle<ZernoChannel>
   ): Promise<DocHandle<ZernoShared>> {
-    const { shared } = channel.fullDoc()
-    if (!shared) throw new Error("This channel is not upgraded yet")
+    const { shared } = upgraded(channel.fullDoc())
     return await this.zerno.documents.find<ZernoShared>(shared)
   }
 
@@ -155,8 +166,7 @@ export class ContentService {
     channel: DocHandle<ZernoChannel>,
     account: string
   ): Promise<DocHandle<ZernoIndex>> {
-    const { directory, previous } = channel.fullDoc()
-    if (!directory) throw new Error("This channel is not upgraded yet")
+    const { directory, previous } = upgraded(channel.fullDoc())
     const device = this.zerno.identity.id
 
     await this.zerno.groups.known(directory)

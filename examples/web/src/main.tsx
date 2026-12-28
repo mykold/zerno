@@ -2,7 +2,7 @@ import { StrictMode, Suspense } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter } from "react-router"
 
-import "./forget-v2.ts" // TODO(v2)
+import "./upgrades/forget-v2.ts"
 import "@automerge/subduction"
 import "@keyhive/keyhive"
 import { initializeWasm } from "@automerge/automerge/slim"

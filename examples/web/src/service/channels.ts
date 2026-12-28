@@ -9,23 +9,17 @@ import type {
 } from "zerno-core"
 
 import type { ContentService, ZernoShared } from "./contents.js"
-import type { ZernoNoteInfo } from "./notes.js"
 import { addToList } from "./channel-list.js"
+import { splitOldChannel, type OldChannel } from "./old-channels.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 import { inviteLink, type InviteLink } from "../lib/invite-link.js"
 
-/**
- * Only admins write it. What members write is in their own indexes and in
- * `shared`
- */
-export interface ZernoChannel extends Versioned {
+/** What a channel of any version has */
+export interface AboutChannel extends Versioned {
   name: string
   icon?: string /* Name of a lucide icon */
   group: string /* GroupId */
   owner: string /* Account id */
-  // TODO(old-channels): required once every channel has version 2
-  directory?: string /* GroupId, its documents are the indexes */
-  shared?: AutomergeUrl /* ZernoShared */
   // Replaced when someone is removed, so they stop hearing them
   typing?: string /* Signal address */
   live?: ZernoLive
@@ -36,10 +30,20 @@ export interface ZernoChannel extends Versioned {
   messages: Record<string /* Device id */, AutomergeUrl /* ZernoMessageList */>
   files?: Record<string /* Device id */, AutomergeUrl /* ZernoFileList */>
   profiles?: Record<string /* Account id */, AutomergeUrl /* ZernoProfile */>
-  // TODO(old-channels): version 2 has them in `shared`
-  notes?: Record<AutomergeUrl /* ZernoNote */, ZernoNoteInfo>
-  invites?: Record<string /* Invite id */, ZernoInvite>
 }
+
+/**
+ * Only admins write it. What members write is in their own indexes and in
+ * `shared`
+ */
+export interface CurrentChannel extends AboutChannel {
+  version: 2
+  directory: string /* GroupId, its documents are the indexes */
+  shared: AutomergeUrl /* ZernoShared */
+}
+
+/** Ask `isOldChannel` before what only one of them has */
+export type ZernoChannel = CurrentChannel | OldChannel
 
 /** Where members tell each other what they are typing in the notes */
 export interface ZernoLive {
@@ -74,22 +78,20 @@ export class ChannelService {
     this.documents = zerno.documents.versioned<ZernoChannel>({
       version: 2,
       migrations: {
-        2: { replace: (channel) => this.split(channel) },
+        2: {
+          replace: (channel) => this.split(channel as DocHandle<OldChannel>),
+        },
       },
       canReplace: (channel, next) => this.canReplace(channel, next),
     })
   }
 
-  // TODO(old-channels)
   /** Everyone who can write could change all of a channel of version 1 */
   private async split(
-    channel: DocHandle<ZernoChannel>
+    channel: DocHandle<OldChannel>
   ): Promise<DocHandle<ZernoChannel>> {
-    const { notes = {}, invites = {}, ...about } = channel.fullDoc()
-    return await this.build(
-      { ...about, previous: channel.url },
-      { notes, invites }
-    )
+    const { about, shared } = splitOldChannel(channel.fullDoc())
+    return await this.build({ ...about, previous: channel.url }, shared)
   }
 
   private async canReplace(
@@ -161,7 +163,7 @@ export class ChannelService {
     const owner = args.workspace.fullDoc().account
     const group = await this.zerno.groups.create({ admin: owner })
 
-    const about: ZernoChannel = { name: args.name, group, owner, messages: {} }
+    const about: AboutChannel = { name: args.name, group, owner, messages: {} }
     if (args.icon) about.icon = args.icon
     const channel = await this.build(about, { notes: {}, invites: {} })
     await args.workspace.change((d) => addToList(d, channel.url))
@@ -170,7 +172,7 @@ export class ChannelService {
 
   /** The documents of a channel, with the powers its members get */
   private async build(
-    about: ZernoChannel,
+    about: AboutChannel,
     content: ZernoShared
   ): Promise<DocHandle<ZernoChannel>> {
     const { group } = about
@@ -197,6 +199,7 @@ export class ChannelService {
     const channel = await this.documents.create(
       {
         ...about,
+        version: 2,
         directory,
         shared: shared.url,
         typing: this.zerno.signals.address(),

@@ -18,6 +18,7 @@ import {
 import type { ZernoFile } from "./files.js"
 import type { ZernoMessageList } from "./messages.js"
 import type { NoteKind, ZernoNote } from "./notes.js"
+import { isOldChannel } from "./old-channels.js"
 import type { ZernoProfile } from "./profiles.js"
 import { storedId, type StorageService, type StoredSize } from "./storage.js"
 import type { ZernoWorkspace } from "./workspaces.js"
@@ -348,11 +349,15 @@ export class DatabaseService {
       found.set(url, await this.find<ZernoIndex>(url))
     }
     const partUrls = [...found.keys()]
-    if (doc.shared) partUrls.push(doc.shared)
+    let shared: ZernoShared | undefined
+    if (!isOldChannel(doc)) {
+      partUrls.push(doc.shared)
+      shared = await this.find<ZernoShared>(doc.shared)
+    }
     if (doc.previous) partUrls.push(doc.previous)
     const content = contentOf({
       channel: doc,
-      shared: doc.shared && (await this.find<ZernoShared>(doc.shared)),
+      shared,
       indexes,
       find: (url) => found.get(url),
     })

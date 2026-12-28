@@ -8,6 +8,7 @@ import { boardProgress, boardText, isBoard } from "./boards.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService, ZernoShared } from "./contents.js"
 import type { ZernoWhen } from "./events.js"
+import { isOldChannel } from "./old-channels.js"
 import type { StorageService } from "./storage.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
@@ -100,7 +101,7 @@ export class NoteService {
   kindOf(link: { channelUrl: AutomergeUrl; noteUrl: AutomergeUrl }): NoteKind {
     const { documents } = this.zerno
     const channel = documents.get<ZernoChannel>(link.channelUrl)?.fullDoc()
-    if (!channel?.shared) return "note"
+    if (!channel || isOldChannel(channel)) return "note"
     const shared = documents.get<ZernoShared>(channel.shared)?.fullDoc()
     return shared?.notes[link.noteUrl]?.kind ?? "note"
   }

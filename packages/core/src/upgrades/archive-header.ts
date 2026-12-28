@@ -1,5 +1,3 @@
-// TODO(rc1): delete this file once nobody is left on a build from before
-// 2026-12-19, when automerge-repo 3.0.0-rc.1 was replaced
 import type { StorageAdapter } from "@automerge/automerge-repo-subduction";
 
 const ARCHIVE_KEY = "keyhive/archive";
@@ -7,8 +5,8 @@ const OLD_HEADER = "KHIV";
 const HEADER = "KHA";
 
 /**
- * Keyhive 0.11 starts its archive with other letters than 0.10 and refuses the
- * old ones; the rest is the same.
+ * Builds from before 2026-12-19 had keyhive 0.10. Since 0.11 it starts its
+ * archive with other letters and refuses the old ones; the rest is the same.
  */
 export async function upgradeArchive(storage: StorageAdapter): Promise<void> {
   const [archive] = await storage.loadMany([ARCHIVE_KEY]);

@@ -8,6 +8,7 @@ import { MessageLink } from "@/components/message-link"
 import { NoteIcon } from "@/components/notes/note-icon"
 import { channelLink, type NoteLink } from "@/lib/channel-link"
 import {
+  isOldChannel,
   noteSummary,
   type ZernoChannel,
   type ZernoEvent,
@@ -43,9 +44,11 @@ function OpenCard({ link, href, isEmbed }: NoteCardProps & { href: string }) {
   const [channel] = useDocument<ZernoChannel>(link.channelUrl, {
     suspense: false,
   })
-  const [shared] = useDocument<ZernoShared>(channel?.shared, {
-    suspense: false,
-  })
+  const isOld = channel && isOldChannel(channel)
+  const [shared] = useDocument<ZernoShared>(
+    isOld ? undefined : channel?.shared,
+    { suspense: false }
+  )
   const info = shared?.notes[link.noteUrl]
   const isGone = !!shared && (!info || !!info.removed)
   const [note] = useDocument<ZernoNote>(
