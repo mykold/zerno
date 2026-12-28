@@ -10,7 +10,13 @@ import { useDocSelector, usePresence, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import type { Member } from "@/components/member-row"
-import { useDeviceOwners, useProfile, useProfiles } from "@/hooks/accounts"
+import {
+  useChannelAccounts,
+  useDeviceOwners,
+  useNames,
+  useProfile,
+  useProfiles,
+} from "@/hooks/accounts"
 import { useActive, useVisible } from "@/hooks/browser"
 import { useRelayConnected, useRelayOffline } from "@/hooks/relay"
 import type { ZernoChannel } from "@/service"
@@ -233,6 +239,53 @@ export function useOwnStatus(): OwnStatus {
   if (privacy.online) return "online"
   if (privacy.seen && seen) return "seen"
   return "hidden"
+}
+
+// MARK: useOnlineGroups
+
+/** Who is here now and who is not; one group, `title`, while the relay is away */
+export function useOnlineGroups<T extends { id: string }>(
+  members: T[],
+  title: string
+) {
+  const online = useOnline()
+  const isConnected = useRelayConnected()
+  if (!isConnected) return [{ title, members }]
+
+  const groups = [
+    { title: "Online", members: members.filter(({ id }) => online.has(id)) },
+    { title: "Offline", members: members.filter(({ id }) => !online.has(id)) },
+  ]
+  return groups.filter(({ members }) => members.length > 0)
+}
+
+// MARK: usePeople
+
+/**
+ * Everyone else in your channels: who is online, then who was here last.
+ * `undefined` until they are known
+ */
+export function usePeople(): { id: string }[] | undefined {
+  const { account } = useAppContext()
+  const accounts = useChannelAccounts()
+  const online = useOnline()
+  const profiles = useProfiles()
+  const nameOf = useNames()
+
+  return useMemo(() => {
+    // You are in every channel of yours
+    if (accounts.length === 0) return undefined
+    const seenOf = (id: string) => profiles.get(id)?.seen ?? 0
+    return accounts
+      .filter((id) => id !== account)
+      .sort(
+        (a, b) =>
+          Number(online.has(b)) - Number(online.has(a)) ||
+          seenOf(b) - seenOf(a) ||
+          nameOf(a).localeCompare(nameOf(b))
+      )
+      .map((id) => ({ id }))
+  }, [accounts, account, online, profiles, nameOf])
 }
 
 // MARK: useSortedMembers

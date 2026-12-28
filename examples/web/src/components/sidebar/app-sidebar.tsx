@@ -1,6 +1,12 @@
 import { useEffect } from "react"
-import { useLocation, useNavigate } from "react-router"
-import { BellOffIcon, Link2Icon, SearchIcon, SquarePenIcon } from "lucide-react"
+import { Link, useLocation, useNavigate } from "react-router"
+import {
+  BellOffIcon,
+  HistoryIcon,
+  Link2Icon,
+  SearchIcon,
+  SquarePenIcon,
+} from "lucide-react"
 
 import {
   SidebarTrigger,
@@ -22,6 +28,7 @@ import { Channel } from "@/components/sidebar/channels/channel"
 import { AccountName } from "@/components/account-name"
 import { OnlyDevice } from "@/components/only-device"
 import { OwnStatus } from "@/components/own-status"
+import { PeopleItem } from "@/components/people"
 import { ShortcutKeys } from "@/components/shortcut-keys"
 import { useProfile } from "@/hooks/accounts"
 import { useChannelUrls, useSavedUrl } from "@/hooks/channels"
@@ -138,6 +145,24 @@ export function AppSidebar() {
           )}
           <SidebarGroup>
             <SidebarMenu>
+              {!isMobile && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip="Recent"
+                    isActive={pathname === "/"}
+                    className="hover:bg-sidebar-accent"
+                  >
+                    <Link
+                      to="/"
+                      aria-current={pathname === "/" ? "page" : undefined}
+                    >
+                      <HistoryIcon />
+                      <span>Recent</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   tooltip="Search"
@@ -174,6 +199,7 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </OpenChannelPopover>
               </SidebarMenuItem>
+              {isMobile && <PeopleItem />}
               <SavedItem />
             </SidebarMenu>
           </SidebarGroup>

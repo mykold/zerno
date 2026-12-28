@@ -11,6 +11,7 @@ import { Happened } from "@/components/happened"
 import { MentionLabels } from "@/components/mention"
 import { NoteIcon } from "@/components/notes/note-icon"
 import { OnlyDevice } from "@/components/only-device"
+import { PeopleColumn, PeopleColumnSkeleton } from "@/components/people"
 import { CreateChannelPopover } from "@/components/sidebar/create-channel-popover"
 import { OpenChannelPopover } from "@/components/sidebar/open-channel-popover"
 import { Button } from "@/components/ui/button"
@@ -106,7 +107,7 @@ function RecentChannels() {
   if (channels.length === 0 || (isLoading && !isKnown)) return <HomeSkeleton />
 
   return (
-    <HomeFrame>
+    <HomeFrame people={<PeopleColumn />}>
       <OnlyDevice className="mb-3" />
       <ul className={GRID}>
         {channels.slice(0, SHOWN_CHANNELS).map((recent) => (
@@ -264,12 +265,23 @@ function NoteRow({
 
 // MARK: HomeSkeleton
 
-function HomeFrame({ children }: { children: React.ReactNode }) {
+function HomeFrame({
+  people,
+  children,
+}: {
+  people: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <div className="@container/home h-dvh w-full overflow-y-auto bg-background px-6 py-10 max-md:hidden">
-      <div className="mx-auto max-w-4xl">
-        <h1 className="pb-3 text-lg font-semibold">Recent</h1>
-        {children}
+    <div className="@container/page h-dvh w-full overflow-y-auto bg-background max-md:hidden">
+      <div className="flex flex-col @4xl/page:flex-row">
+        <div className="@container/home min-w-0 flex-1 px-6 py-10">
+          <div className="mx-auto max-w-4xl">
+            <h1 className="pb-3 text-lg font-semibold">Recent</h1>
+            {children}
+          </div>
+        </div>
+        {people}
       </div>
     </div>
   )
@@ -286,7 +298,7 @@ function LineSkeletons() {
 
 export function HomeSkeleton() {
   return (
-    <HomeFrame>
+    <HomeFrame people={<PeopleColumnSkeleton />}>
       <div className={GRID}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={CARD}>
