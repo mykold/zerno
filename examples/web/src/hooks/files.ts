@@ -7,12 +7,17 @@ import {
 } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
-import { useDocument } from "zerno-react"
+import { useDocSelector, useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { compressVideo, isVideoFile } from "@/lib/compress-video"
+import {
+  compressVideo,
+  isVideoFile,
+  type CompressedVideo,
+} from "@/lib/compress-video"
 import { downloadFile } from "@/lib/file-url"
-import { prepareFile } from "@/lib/prepare-file"
+import type { UnsentFile } from "@/lib/metadata"
+import { prepareWithMetadata } from "@/lib/prepare-file"
 import { prepareVideo } from "@/lib/prepare-video"
 import {
   fileChunks,
@@ -24,6 +29,7 @@ import {
 } from "@/service"
 import { onSettingsChange, settings } from "@/settings"
 import { formatSize } from "@/utilities"
+import { changeOf, rememberChange } from "./pictures"
 
 // MARK: useFile
 
@@ -72,6 +78,14 @@ function useLoadLimit(): number {
   return limit * 1024 * 1024
 }
 
+// MARK: useIsMetadataKept
+
+/** Whether what you send says where it was taken, unless you choose for a file */
+export function useIsMetadataKept(): boolean {
+  const { workspace } = useAppContext()
+  return useDocSelector(workspace, (d) => d.privacy.metadata ?? false)
+}
+
 // MARK: useDownloadFile
 
 export function useDownloadFile() {
@@ -93,24 +107,35 @@ export function useDownloadFile() {
 /** `undefined` when it cannot be sent, which is told */
 export async function prepareOrTell(
   original: File
-): Promise<ZernoUnsentFile | undefined> {
+): Promise<UnsentFile | undefined> {
   try {
-    const isVideo = isVideoFile(original) && original.size <= MAX_FILE_SIZE
-    return await prepareSmall(
-      isVideo ? await compressVideo(original) : original
-    )
+    if (isVideoFile(original) && original.size <= MAX_FILE_SIZE) {
+      return await prepareCompressed(await compressVideo(original))
+    }
+    return await prepareSmall(original)
   } catch (e) {
     tellNotAdded(original, e as Error)
     return undefined
   }
 }
 
-async function prepareSmall(
-  picked: File
-): Promise<ZernoUnsentFile | undefined> {
+async function prepareCompressed({
+  video,
+  metadata,
+}: CompressedVideo): Promise<UnsentFile | undefined> {
+  const file = await prepareSmall(video)
+  if (file && metadata) {
+    const { video: withMetadata, ...about } = metadata
+    const bytes = new Uint8Array(await withMetadata.arrayBuffer())
+    file.metadata = { ...about, bytes }
+  }
+  return file
+}
+
+async function prepareSmall(picked: File): Promise<UnsentFile | undefined> {
   // Only pictures get smaller, the rest need not be read
   if (picked.type.startsWith("image/") || picked.size <= MAX_FILE_SIZE) {
-    const file = await prepareFile(picked)
+    const file = await prepareWithMetadata(picked)
     if (file.bytes.length <= MAX_FILE_SIZE) return file
   }
   tellTooLarge(picked)
@@ -132,7 +157,7 @@ async function prepareVideoOrTell(
   original: File,
   signal: AbortSignal,
   onChange: (change: Partial<PreparingFile>) => void
-): Promise<ZernoUnsentFile | undefined> {
+): Promise<UnsentFile | undefined> {
   const video = await prepareVideo(original)
   onChange({ poster: video?.poster })
   try {
@@ -141,9 +166,9 @@ async function prepareVideoOrTell(
       signal,
       onPercent: (percent) => onChange({ percent }),
     })
-    const file = await prepareSmall(compressed)
+    const file = await prepareCompressed(compressed)
     // Some browsers play only the copy
-    if (file) file.video = video ?? (await prepareVideo(compressed))
+    if (file) file.video = video ?? (await prepareVideo(compressed.video))
     return file
   } catch (e) {
     if (signal.aborted) return undefined
@@ -168,7 +193,7 @@ export interface PreparingFile {
 }
 
 interface Unsent {
-  files: ZernoUnsentFile[]
+  files: UnsentFile[]
   preparing: PreparingFile[]
 }
 
@@ -193,7 +218,7 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     unsent.set(channelUrl, { ...read(), ...change })
     for (const listener of unsentListeners) listener()
   }
-  const update = (change: (files: ZernoUnsentFile[]) => ZernoUnsentFile[]) =>
+  const update = (change: (files: UnsentFile[]) => UnsentFile[]) =>
     set({ files: change(read().files) })
 
   const changePreparing = (id: string, change: Partial<PreparingFile>) =>
@@ -246,12 +271,18 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     preparing,
     add,
     /** `id` when the changed one has another */
-    change: (changed: ZernoUnsentFile, id: string = changed.id) =>
+    change: (changed: UnsentFile, id: string = changed.id) =>
       update((files) => files.map((file) => (file.id === id ? changed : file))),
+    chooseMetadata: (file: UnsentFile, keepsMetadata: boolean) => {
+      const chosen = { ...file, keepsMetadata }
+      const change = changeOf(file)
+      if (change) rememberChange(chosen, change)
+      update((files) => files.map((f) => (f.id === file.id ? chosen : f)))
+    },
     remove: (id: string) =>
       update((files) => files.filter((file) => file.id !== id)),
     clear: () => update(() => []),
-    restore: (notSent: ZernoUnsentFile[]) =>
+    restore: (notSent: UnsentFile[]) =>
       update((files) => [...notSent, ...files]),
   }
 }

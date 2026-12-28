@@ -92,6 +92,8 @@ export interface ZernoUnsentFile {
   voice?: ZernoVoice
   video?: ZernoUnsentVideo
   sticker?: string
+  /** Who saves it chooses first, all that is here gets into a document */
+  metadata?: never
 }
 
 // Only the sender writes their file list, like their message list

@@ -1,4 +1,5 @@
 import { formatDuration } from "@/utilities"
+import type { FileMetadata } from "./metadata"
 
 export interface CompressRequest {
   file: File
@@ -6,9 +7,15 @@ export interface CompressRequest {
   maxSize?: number
 }
 
+export interface CompressedVideo {
+  video: File
+  /** What was removed, and the video with it */
+  metadata?: FileMetadata & { video: File }
+}
+
 export type CompressAnswer =
   | { percent: number }
-  | { video: File }
+  | CompressedVideo
   | { maxSeconds: number }
   | { error: Error }
 
@@ -32,7 +39,7 @@ export function isVideoFile({ name, type }: File): boolean {
 export async function compressVideo(
   file: File,
   { maxSize, signal, onPercent }: CompressOptions = {}
-): Promise<File> {
+): Promise<CompressedVideo> {
   // Vite finds the worker only by the address written in the call
   const worker = new Worker(
     new URL("./compress-video.worker.ts", import.meta.url),
@@ -48,7 +55,7 @@ export async function compressVideo(
       worker.onmessage = ({ data }: MessageEvent<CompressAnswer>) => {
         if ("percent" in data) onPercent?.(data.percent)
         else if ("error" in data) reject(data.error)
-        else if ("video" in data) resolve(data.video)
+        else if ("video" in data) resolve(data)
         else {
           const longest = formatDuration(data.maxSeconds)
           reject(new Error(`A video of up to ${longest} fits.`))

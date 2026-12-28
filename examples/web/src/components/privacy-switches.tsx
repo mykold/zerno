@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch"
 import type { ZernoPrivacy } from "@/service"
 
 const SWITCHES: {
-  key: keyof ZernoPrivacy
+  key: Exclude<keyof ZernoPrivacy, "metadata">
   title: string
   about: string
 }[] = [
@@ -53,22 +53,42 @@ export interface PrivacySwitchesProps {
 
 /** What is turned off is not sent at all */
 export function PrivacySwitches({ privacy, onChange }: PrivacySwitchesProps) {
-  const id = useId()
   return SWITCHES.map(({ key, title, about }) => (
-    <Item key={key} size="xs" className="border-0 px-2">
+    <PrivacySwitch
+      key={key}
+      title={title}
+      about={about}
+      checked={privacy[key] ?? false}
+      onChange={(on) => onChange({ ...privacy, [key]: on })}
+    />
+  ))
+}
+
+export interface PrivacySwitchProps {
+  title: string
+  about: string
+  checked: boolean
+  onChange: (on: boolean) => void
+}
+
+export function PrivacySwitch({
+  title,
+  about,
+  checked,
+  onChange,
+}: PrivacySwitchProps) {
+  const id = useId()
+  return (
+    <Item size="xs" className="border-0 px-2">
       <ItemContent className="min-w-0">
         <ItemTitle>
-          <Label htmlFor={`${id}-${key}`}>{title}</Label>
+          <Label htmlFor={id}>{title}</Label>
         </ItemTitle>
         <ItemDescription className="line-clamp-none">{about}</ItemDescription>
       </ItemContent>
       <ItemActions>
-        <Switch
-          id={`${id}-${key}`}
-          checked={privacy[key] ?? false}
-          onCheckedChange={(on) => onChange({ ...privacy, [key]: on })}
-        />
+        <Switch id={id} checked={checked} onCheckedChange={onChange} />
       </ItemActions>
     </Item>
-  ))
+  )
 }

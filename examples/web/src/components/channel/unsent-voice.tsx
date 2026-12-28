@@ -8,15 +8,16 @@ import { SpokenTextStatus } from "@/components/spoken-text-status"
 import { Textarea } from "@/components/ui/textarea"
 import { useSpokenText } from "@/hooks/voice-text"
 import { canMakeText } from "@/lib/speech/speech"
-import type { ZernoUnsentFile, ZernoVoice } from "@/service"
+import type { UnsentFile } from "@/lib/metadata"
+import type { ZernoVoice } from "@/service"
 import { formatDuration } from "@/utilities"
 
 export interface UnsentVoiceProps {
-  file: ZernoUnsentFile
+  file: UnsentFile
   voice: ZernoVoice
   /** Its text is made at once */
   isChecked: boolean
-  onChange: (file: ZernoUnsentFile) => void
+  onChange: (file: UnsentFile) => void
 }
 
 /** A recording that waits, with its text if you want to see it first */

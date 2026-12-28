@@ -39,8 +39,8 @@ import {
   type TextStyle,
   type Thing,
 } from "@/lib/picture-edit"
-import { prepareFile, prepareSticker } from "@/lib/prepare-file"
-import type { ZernoUnsentFile } from "@/service"
+import { prepareSticker, prepareWithMetadata } from "@/lib/prepare-file"
+import type { UnsentFile } from "@/lib/metadata"
 import { EditorButton } from "./editor-button"
 import "./fonts.css"
 import { Stage, type Brush, type Tool } from "./stage"
@@ -64,10 +64,10 @@ const TOOLS: Record<Tool, { label: string; icon: LucideIcon }> = {
 }
 
 export interface PictureEditorProps {
-  file: ZernoUnsentFile
+  file: UnsentFile
   /** What it becomes */
   kind: PictureKind
-  onDone: (file: ZernoUnsentFile) => Promise<void> | void
+  onDone: (file: UnsentFile) => Promise<void> | void
   onClose: () => void
 }
 
@@ -115,12 +115,13 @@ export default function PictureEditor(props: PictureEditorProps) {
 }
 
 interface EditorProps extends PictureEditorProps {
-  original: ZernoUnsentFile
+  original: UnsentFile
   bitmap: ImageBitmap
   start: PictureEdit
 }
 
 function Editor({
+  file,
   kind,
   onDone,
   onClose,
@@ -266,13 +267,15 @@ function Editor({
         bitmap: finishEdit(finished, from, kind).transferToImageBitmap(),
         name: original.name,
         type: original.type,
+        metadata: original.metadata,
       }
       if (kind === "sticker") {
         await onDone(await prepareSticker(picture))
       } else {
-        const file = await prepareFile(picture)
-        rememberChange(file, { original, edit: finished })
-        await onDone(file)
+        const edited = await prepareWithMetadata(picture)
+        edited.keepsMetadata = file.keepsMetadata
+        rememberChange(edited, { original, edit: finished })
+        await onDone(edited)
       }
       onClose()
     } catch (e) {

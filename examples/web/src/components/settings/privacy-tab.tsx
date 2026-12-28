@@ -3,7 +3,7 @@ import { useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { OwnStatus } from "@/components/own-status"
-import { PrivacySwitches } from "@/components/privacy-switches"
+import { PrivacySwitch, PrivacySwitches } from "@/components/privacy-switches"
 import type { ZernoPrivacy } from "@/service"
 
 export function PrivacyTab() {
@@ -28,6 +28,12 @@ export function PrivacyTab() {
       </div>
       <div className="-mx-2 grid gap-1" data-tour="privacy">
         <PrivacySwitches privacy={privacy} onChange={save} />
+        <PrivacySwitch
+          title="Send where and when a photo was taken"
+          about="Also of videos. You can choose for each one before you send it"
+          checked={privacy.metadata ?? false}
+          onChange={(metadata) => save({ ...privacy, metadata })}
+        />
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         For all your devices. The relay still knows when one is connected.

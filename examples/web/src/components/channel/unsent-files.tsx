@@ -14,20 +14,23 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { PreparingFile } from "@/hooks/files"
 import type { UnsentSticker } from "@/hooks/stickers"
 import { fileUrl } from "@/lib/file-url"
+import { chooseMetadata, type UnsentFile } from "@/lib/metadata"
 import type { PictureKind } from "@/lib/picture-edit"
 import type { ZernoUnsentFile, ZernoUnsentVideo } from "@/service"
 import { formatDuration, formatSize } from "@/utilities"
 import { cn } from "cn"
+import { MetadataChoice } from "./metadata-choice"
 import { UnsentVoice } from "./unsent-voice"
 
 export interface UnsentFilesProps {
   sticker: UnsentSticker | undefined
-  files: ZernoUnsentFile[]
+  files: UnsentFile[]
   preparing: PreparingFile[]
   /** The one whose text is made at once */
   checkedId: string | undefined
   /** `id` when the changed one has another */
-  onChange: (file: ZernoUnsentFile, id?: string) => void
+  onChange: (file: UnsentFile, id?: string) => void
+  onMetadata: (file: UnsentFile, isKept: boolean) => void
   /** The photo becomes a sticker of the message */
   onSticker: (sticker: ZernoUnsentFile, photoId: string) => Promise<void>
   onRemove: (id: string) => void
@@ -40,6 +43,7 @@ export function UnsentFiles({
   preparing,
   checkedId,
   onChange,
+  onMetadata,
   onSticker,
   onRemove,
   onRemoveSticker,
@@ -85,6 +89,15 @@ export function UnsentFiles({
               </span>
             </div>
           )}
+          {file.metadata && (
+            <MetadataChoice
+              name={file.name}
+              metadata={file.metadata}
+              isKept={file.keepsMetadata}
+              onChange={(isKept) => onMetadata(file, isKept)}
+              className={ROUND_MARK}
+            />
+          )}
           <RemoveButton
             label={`Remove ${file.name}`}
             onClick={() => onRemove(file.id)}
@@ -102,8 +115,9 @@ export function UnsentFiles({
           kind={editing.kind}
           onDone={async (made) => {
             const { id } = editing.file
-            if (editing.kind === "sticker") await onSticker(made, id)
-            else onChange(made, id)
+            if (editing.kind === "sticker") {
+              await onSticker(chooseMetadata(made, false), id)
+            } else onChange(made, id)
           }}
           onClose={() => setEditing(undefined)}
         />
@@ -115,12 +129,15 @@ export function UnsentFiles({
 // MARK: Its parts
 
 interface Editing {
-  file: ZernoUnsentFile
+  file: UnsentFile
   kind: PictureKind
 }
 
+const ROUND_MARK =
+  "pointer-events-none grid size-6 place-items-center rounded-full bg-black/60 text-white [&_svg]:size-3.5"
+
 interface UnsentPhotoProps {
-  file: ZernoUnsentFile
+  file: UnsentFile
   onEdit: (kind: PictureKind) => void
 }
 
@@ -135,8 +152,6 @@ function UnsentPhoto({ file, onEdit }: UnsentPhotoProps) {
   // Only its first frame would stay
   if (file.type === "image/gif") return photo
 
-  const mark =
-    "pointer-events-none grid size-6 place-items-center rounded-full bg-black/60 text-white [&_svg]:size-3.5"
   return (
     <>
       <button
@@ -147,7 +162,7 @@ function UnsentPhoto({ file, onEdit }: UnsentPhotoProps) {
         className="block cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {photo}
-        <span className={cn("absolute bottom-1 left-1", mark)}>
+        <span className={cn("absolute bottom-1 left-1", ROUND_MARK)}>
           <PencilIcon />
         </span>
       </button>
@@ -158,7 +173,7 @@ function UnsentPhoto({ file, onEdit }: UnsentPhotoProps) {
         onClick={() => onEdit("sticker")}
         className="absolute right-0 bottom-0 cursor-pointer rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className={mark}>
+        <span className={ROUND_MARK}>
           <StickerIcon />
         </span>
       </button>
