@@ -3,6 +3,7 @@ import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
 import { MemberedId, Power } from "@keyhive/keyhive/slim";
 import { KeyhiveCache } from "./cache.js";
 import { idOf, toDocumentId, toIdentifier } from "./ids.js";
+import type { RecentWrites } from "./recent-writes.js";
 
 export interface Member {
   id: string;
@@ -26,7 +27,10 @@ export class PowerService {
   private readonly powers: KeyhiveCache<Power | undefined>;
   private readonly memberLists: KeyhiveCache<Member[]>;
 
-  constructor(private readonly local: LocalKeyhive) {
+  constructor(
+    private readonly local: LocalKeyhive,
+    private readonly recentWrites: RecentWrites,
+  ) {
     this.powers = new KeyhiveCache(local);
     this.memberLists = new KeyhiveCache(local);
   }
@@ -37,11 +41,13 @@ export class PowerService {
     member: string;
     power: Power;
   }): Promise<void> {
-    await this.local.addMember(
+    const added = this.local.addMember(
       toIdentifier(args.member),
       MemberedId.document(toDocumentId(args.id)),
       args.power,
     );
+    this.recentWrites.shared(args.id);
+    await added;
   }
 
   /** Takes all the power over the document from the member */

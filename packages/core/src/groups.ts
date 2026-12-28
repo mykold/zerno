@@ -7,6 +7,7 @@ import { KeyhiveCache } from "./cache.js";
 import { delegations, holdersOf } from "./delegations.js";
 import { idOf, toDocumentId, toGroupId, toIdentifier } from "./ids.js";
 import type { Member } from "./power.js";
+import type { RecentWrites } from "./recent-writes.js";
 import { waitFor } from "./wait-for.js";
 
 export interface GroupMember extends Member {
@@ -51,7 +52,10 @@ export class GroupService {
   private readonly documentLists: KeyhiveCache<GroupDocument[]>;
   private readonly holderLists: KeyhiveCache<Map<string, Set<string>>>;
 
-  constructor(private readonly local: LocalKeyhive) {
+  constructor(
+    private readonly local: LocalKeyhive,
+    private readonly recentWrites: RecentWrites,
+  ) {
     this.memberLists = new KeyhiveCache(local);
     this.documentLists = new KeyhiveCache(local);
     this.holderLists = new KeyhiveCache(local);
@@ -123,11 +127,13 @@ export class GroupService {
     id: AutomergeUrl;
     power: Power;
   }): Promise<void> {
-    await this.local.addMember(
+    const added = this.local.addMember(
       toIdentifier(args.group),
       MemberedId.document(toDocumentId(args.id)),
       args.power,
     );
+    this.recentWrites.shared(args.id);
+    await added;
   }
 
   /** Everyone in the group `member` gets into `group`, with at most `power` */
