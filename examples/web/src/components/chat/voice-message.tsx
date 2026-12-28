@@ -10,7 +10,7 @@ import { useFile } from "@/hooks/files"
 import { useRelayOffline } from "@/hooks/relay"
 import { useVoicePlayer } from "@/hooks/voice"
 import { useVoiceText } from "@/hooks/voice-text"
-import { useVolumeOf } from "@/hooks/volume"
+import { canChangeVolume, useVolumeOf } from "@/hooks/volume"
 import { canMakeText } from "@/lib/speech/speech"
 import type { ZernoVoiceFile } from "@/service"
 import { formatDuration } from "@/utilities"
@@ -91,7 +91,7 @@ export function VoiceMessage({ file, ownListUrl }: VoiceMessageProps) {
             <TextIcon />
           </IconAction>
         )}
-        <VolumeButton />
+        {canChangeVolume && <VolumeButton />}
         <Button
           variant="secondary"
           size="xs"

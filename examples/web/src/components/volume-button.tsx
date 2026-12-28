@@ -8,13 +8,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Slider } from "@/components/ui/slider"
-import { canChangeVolume, useVolume } from "@/hooks/volume"
+import { useVolume } from "@/hooks/volume"
 import { cn } from "cn"
 
 export function VolumeButton({ className }: { className?: string }) {
   const { volume, change, toggleMute } = useVolume()
   const [isOpen, setIsOpen] = useState(false)
-  if (!canChangeVolume) return null
 
   let Icon = Volume2Icon
   if (volume === 0) Icon = VolumeXIcon

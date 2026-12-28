@@ -12,7 +12,7 @@ import { VolumeButton } from "@/components/volume-button"
 import { useFile } from "@/hooks/files"
 import { useMediaPlayer } from "@/hooks/media"
 import { useRelayOffline } from "@/hooks/relay"
-import { useVolumeOf } from "@/hooks/volume"
+import { canChangeVolume, useVolumeOf } from "@/hooks/volume"
 import type { ZernoVideoFile } from "@/service"
 import { formatDuration, formatSize } from "@/utilities"
 import { cn } from "cn"
@@ -144,7 +144,9 @@ export function VideoMessage({ file, style }: VideoMessageProps) {
           <span className="px-1 text-xs tabular-nums">
             {formatDuration(at)}
           </span>
-          <VolumeButton className="size-7 text-foreground @max-[14rem]:hidden" />
+          {canChangeVolume && (
+            <VolumeButton className="size-7 text-foreground @max-[14rem]:hidden" />
+          )}
           <Button
             variant="ghost"
             size="icon-sm"

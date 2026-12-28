@@ -2,12 +2,15 @@ import { useEffect, useSyncExternalStore } from "react"
 
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 
-/** An iPhone leaves it to its own buttons */
-export const canChangeVolume = (() => {
-  const audio = new Audio()
-  audio.volume = 0.5
-  return audio.volume === 0.5
-})()
+/** Of `audio` and `video`. An iPhone leaves it to its own buttons */
+export let canChangeVolume = false
+
+// An iPhone takes the new volume, and a moment later it is back at the old one
+const probe = new Audio()
+probe.volume = 0.5
+setTimeout(() => {
+  canChangeVolume = probe.volume === 0.5
+})
 
 let lastVolume = settings.volume || 100
 
