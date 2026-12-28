@@ -11,6 +11,7 @@ import { GroupService } from "./groups.js";
 import { AccountService } from "./accounts.js";
 import { InviteService } from "./invites.js";
 import { SignalService } from "./signals.js";
+import { RecentWrites } from "./recent-writes.js";
 
 export interface ZernoOptions {
   repo: Repo<KeyhiveExtensions>;
@@ -35,11 +36,12 @@ export class Zerno {
     this.repo = repo;
     this.backend = backend;
     const local = backend.keyhive();
+    const recentWrites = new RecentWrites(repo, backend);
     this.identity = new IdentityService(local);
     this.accounts = new AccountService(local, this.identity);
-    this.groups = new GroupService(local);
+    this.groups = new GroupService(local, recentWrites);
     this.documents = new DocumentService(repo, this.groups);
-    this.power = new PowerService(local);
+    this.power = new PowerService(local, recentWrites);
     this.invites = new InviteService(local, this.accounts);
     this.signals = new SignalService(backend);
   }
