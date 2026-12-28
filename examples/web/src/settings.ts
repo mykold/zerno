@@ -21,6 +21,10 @@ export type DateOrder = (typeof DATE_ORDERS)[number]
 export const CLOCKS = [24, 12] as const
 export type Clock = (typeof CLOCKS)[number]
 
+/** Large files of others, to who asks for one that the server does not have */
+export const GIVE_FILES = ["always", "ask", "never"] as const
+export type GiveFiles = (typeof GIVE_FILES)[number]
+
 export const VOICE_SPEEDS = [1, 1.5, 2] as const
 export type VoiceSpeed = (typeof VOICE_SPEEDS)[number]
 
@@ -51,6 +55,7 @@ export interface Settings {
   clock: Clock
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
+  giveFiles: GiveFiles
   voiceSpeed: VoiceSpeed
   /** Your voice messages get their text after they are sent */
   voiceText: boolean
@@ -83,6 +88,7 @@ export const defaultSettings: Settings = {
   clock: 24,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
+  giveFiles: detectDevice().kind === "phone" ? "ask" : "always",
   voiceSpeed: 1,
   voiceText: true,
   spokenLanguage: "",
@@ -132,6 +138,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "dateOrder",
   "clock",
   "loadLimit",
+  "giveFiles",
   "voiceSpeed",
   "voiceText",
   "spokenLanguage",

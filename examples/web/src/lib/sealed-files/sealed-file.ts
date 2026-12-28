@@ -22,6 +22,11 @@ export function countPieces(size: number): number {
   return Math.ceil(size / PIECE)
 }
 
+/** Of the encrypted one */
+export function pieceLength(size: number, n: number): number {
+  return Math.min(PIECE, size - n * PIECE) + SEAL
+}
+
 export function sealedSize(size: number): number {
   return size + countPieces(size) * SEAL
 }

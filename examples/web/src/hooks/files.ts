@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,8 +15,10 @@ import { useDocSelector, useDocument, type DocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import {
   compressVideo,
+  isTooLong,
   isVideoFile,
   type CompressedVideo,
+  type CompressOptions,
 } from "@/lib/compress-video"
 import { downloadFile } from "@/lib/file-url"
 import type { FileMetadata, UnsentFile } from "@/lib/metadata"
@@ -28,6 +31,7 @@ import {
   MAX_FILE_SIZE,
   MAX_FILES_PER_MESSAGE,
   unsentSize,
+  type FileSource,
   type LargeFileState,
   type ZernoChannel,
   type ZernoFile,
@@ -87,7 +91,7 @@ function useLoadLimit(): number {
 
 // MARK: useLargeFile
 
-/** Where the shown files are, there others are asked for what the server lost */
+/** Where the shown files are, others there are asked for what the server lacks */
 export const FilesChannelContext = createContext<
   DocHandle<ZernoChannel> | undefined
 >(undefined)
@@ -107,17 +111,24 @@ export function useLargeFile(file: ZernoFile): LargeFileState | undefined {
   return state
 }
 
+/** `undefined` where nobody can be asked */
+export function useFileSource(): FileSource | undefined {
+  const { account } = useAppContext()
+  const channel = useContext(FilesChannelContext)
+  return useMemo(() => channel && { channel, account }, [channel, account])
+}
+
 /** Resolves with the chunks of the file, once they are on this device */
 export function useLoadFile() {
-  const { service, account } = useAppContext()
-  const channel = useContext(FilesChannelContext)
+  const { service } = useAppContext()
+  const source = useFileSource()
   return useCallback(
     async (file: ZernoFile): Promise<(Uint8Array | Blob)[]> => {
       if (!isLarge(file)) return await service.files.load(file)
-      await service.largeFiles.load(file, channel && { channel, account })
+      await service.largeFiles.load(file, source)
       return [await service.largeFiles.open(file)]
     },
-    [service, account, channel]
+    [service, source]
   )
 }
 
@@ -256,29 +267,47 @@ function tellTooLarge({ name }: File, maxSize: number, description?: string) {
   })
 }
 
+interface SizeLimits {
+  /** What others can load while this device is away */
+  toLeave: number
+  max: number
+}
+
+async function compressToFit(
+  original: File,
+  { toLeave, max }: SizeLimits,
+  options: CompressOptions
+): Promise<CompressedVideo> {
+  try {
+    return await compressVideo(original, { ...options, maxSize: toLeave })
+  } catch (e) {
+    if (!isTooLong(e) || max <= toLeave) throw e
+    return await compressVideo(original, { ...options, maxSize: max })
+  }
+}
+
 /** The same for a video, which is made smaller too */
 async function prepareVideoOrTell(
   original: File,
-  maxSize: number,
+  limits: SizeLimits,
   signal: AbortSignal,
   onChange: (change: Partial<PreparingFile>) => void
 ): Promise<UnsentFile | undefined> {
   const video = await prepareVideo(original)
   onChange({ poster: video?.poster })
   try {
-    const compressed = await compressVideo(original, {
-      maxSize,
+    const compressed = await compressToFit(original, limits, {
       signal,
       onPercent: (percent) => onChange({ percent }),
     })
-    const file = await prepareCompressed(compressed, maxSize)
+    const file = await prepareCompressed(compressed, limits.max)
     // Some browsers play only the copy
     if (file) file.video = video ?? (await prepareVideo(compressed.video))
     return file
   } catch (e) {
     if (signal.aborted) return undefined
-    if (original.size > maxSize) {
-      tellTooLarge(original, maxSize, (e as Error).message)
+    if (original.size > limits.max) {
+      tellTooLarge(original, limits.max, (e as Error).message)
     } else tellNotAdded(original, e as Error)
     return undefined
   }
@@ -360,17 +389,20 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     set({ preparing: [...preparing, ...added] })
 
     // The store is asked only when it matters
-    let maxSize = MAX_FILE_SIZE
+    const limits = { toLeave: MAX_FILE_SIZE, max: MAX_FILE_SIZE }
     if (picked.some((file) => file.size > MAX_FILE_SIZE)) {
-      maxSize = await service.files.largest()
+      limits.max = await service.files.largest()
+      if (picked.some(isVideoFile)) {
+        limits.toLeave = await service.files.largestToLeave()
+      }
     }
     for (const { id, original, signal } of accepted) {
       if (signal.aborted) continue
       const file = isVideoFile(original)
-        ? await prepareVideoOrTell(original, maxSize, signal, (change) =>
+        ? await prepareVideoOrTell(original, limits, signal, (change) =>
             changePreparing(id, change)
           )
-        : await prepareOrTell(original, maxSize)
+        : await prepareOrTell(original, limits.max)
       if (signal.aborted) continue
       if (file) update((files) => [...files, file])
       removePreparing(id)

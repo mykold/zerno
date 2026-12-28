@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { FileIcon, FilmIcon, Trash2Icon } from "lucide-react"
 import { useNavigate } from "react-router"
@@ -9,6 +9,7 @@ import { useAppContext } from "@/app-context"
 import { DatabaseDialog } from "@/components/database/database-dialog"
 import { Size } from "@/components/database/space"
 import { EmojiText } from "@/components/emoji"
+import { Choice } from "@/components/settings/choice"
 import { Setting } from "@/components/settings/setting"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,6 +32,12 @@ import {
 } from "@/hooks/storage"
 import { channelPath } from "@/lib/channel-link"
 import type { ZernoChannel } from "@/service"
+import {
+  changeSettings,
+  GIVE_FILES,
+  onSettingsChange,
+  settings,
+} from "@/settings"
 import { formatDay } from "@/utilities"
 
 export function StorageTab() {
@@ -47,6 +54,7 @@ function Storage() {
   return (
     <div className="grid grid-cols-1 gap-6">
       <LargeFiles use={use} onChange={refresh} />
+      <GiveFilesSetting />
 
       <section aria-label="Everything else" className="border-t pt-3">
         {use.temporary > 0 && (
@@ -72,6 +80,30 @@ function Storage() {
         </Setting>
       </section>
     </div>
+  )
+}
+
+// MARK: GiveFilesSetting
+
+function GiveFilesSetting() {
+  const giveFiles = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.giveFiles
+  )
+  return (
+    <Setting
+      title="Give large files to others"
+      about="Those that the server does not have. Files that you sent go without asking"
+      wraps
+    >
+      <Choice
+        label="Give large files to others"
+        value={giveFiles}
+        options={GIVE_FILES}
+        onChange={(giveFiles) => changeSettings({ giveFiles })}
+        show={(option) => option[0].toUpperCase() + option.slice(1)}
+      />
+    </Setting>
   )
 }
 

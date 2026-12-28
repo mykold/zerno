@@ -1,12 +1,14 @@
-import type { DocHandle } from "zerno-core"
+import type { DocHandle, Zerno } from "zerno-core"
 
 import {
   isGone,
   type KeptFile,
   type SealedFiles,
 } from "../lib/sealed-files/sealed-files.js"
+import type { SealedFile } from "../lib/sealed-files/sealed-file.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ChannelContent, ContentService } from "./contents.js"
+import { FileExchange, mayGive, type Decide } from "./file-exchange.js"
 import type { FileService, ZernoLargeFile } from "./files.js"
 
 export type { KeptFile }
@@ -15,7 +17,7 @@ export type LargeFileState =
   | { status: "waiting" }
   /** `part` is from 0 to 1 */
   | { status: "loading"; part: number }
-  /** The server lost it, so whoever has it is asked to bring it back */
+  /** The server does not have it, so whoever does is asked for it */
   | { status: "asked" }
   | { status: "loaded" }
 
@@ -24,14 +26,27 @@ const LOADED: LargeFileState = { status: "loaded" }
 
 const ASK_AGAIN_MS = 10_000
 const WANTED_MS = 7 * 24 * 60 * 60_000
+/** How long to look for somebody who is there before it is written down */
+const WANT_AFTER_MS = 6000
+const MAX_RETURNS = 3
 /** So that not everyone who has it brings it back at once */
 const MAX_DELAY_MS = 8000
 
-/** Files whose pieces are in a store, and what this device has of them */
+/** The channel with the message, there others are asked for the file */
+export interface FileSource {
+  channel: DocHandle<ZernoChannel>
+  account: string
+}
+
+/**
+ * Files that are too large for a document: from a store, or from somebody who
+ * has them and is online
+ */
 export class LargeFileService {
   private readonly files: FileService
   private readonly contents: ContentService
   private readonly sealed: SealedFiles
+  private readonly exchange: FileExchange
 
   private readonly states = new Map<string /* ZernoFile.id */, LargeFileState>()
   private readonly loading = new Map<
@@ -39,9 +54,11 @@ export class LargeFileService {
     { controller: AbortController; done: Promise<void> }
   >()
   private readonly returning = new Set<string /* ZernoFile.id */>()
+  private readonly returned = new Map<string /* ZernoFile.id */, number>()
   private readonly listeners = new Set<() => void>()
 
   constructor(
+    zerno: Zerno,
     files: FileService,
     contents: ContentService,
     sealed: SealedFiles
@@ -49,6 +66,7 @@ export class LargeFileService {
     this.files = files
     this.contents = contents
     this.sealed = sealed
+    this.exchange = new FileExchange(zerno, sealed)
   }
 
   state(file: ZernoLargeFile): LargeFileState {
@@ -69,12 +87,9 @@ export class LargeFileService {
 
   /**
    * Brings the file to this device, goes on where it stopped. If the server
-   * lost it, asks in `channel` and waits for somebody who has it
+   * does not have it, asks in the channel and waits for somebody who does
    */
-  async load(
-    file: ZernoLargeFile,
-    from?: { channel: DocHandle<ZernoChannel>; account: string }
-  ): Promise<void> {
+  async load(file: ZernoLargeFile, from?: FileSource): Promise<void> {
     let loading = this.loading.get(file.id)
     if (!loading) {
       const controller = new AbortController()
@@ -98,15 +113,26 @@ export class LargeFileService {
 
   /** For a player that does not wait for all of it */
   async reader(
-    file: ZernoLargeFile
+    file: ZernoLargeFile,
+    from?: FileSource
   ): Promise<(n: number) => Promise<ArrayBuffer>> {
     const sealed = await this.files.sealedOf(file)
-    await this.sealed.keep(sealed, file.id)
-    return (n) => this.sealed.read(sealed, n)
+    await this.sealed.keep(sealed, file.id, { title: file.name })
+    return async (n) => {
+      try {
+        return await this.sealed.read(sealed, n)
+      } catch (e) {
+        const liveKey = from?.channel.fullDoc().live?.key
+        if (!isGone(e) || !liveKey) throw e
+        await this.exchange.piece(sealed, liveKey, n)
+        return await this.sealed.read(sealed, n)
+      }
+    }
   }
 
   /** Whether it can be loaded or played now */
   async isAvailable(file: ZernoLargeFile): Promise<boolean> {
+    if (this.exchange.isGiven(file)) return true
     if (await this.sealed.isComplete(file)) return true
     return await this.sealed.isInStore(await this.files.sealedOf(file))
   }
@@ -139,12 +165,44 @@ export class LargeFileService {
     for (const id of kept.ids) this.setState(id, WAITING)
   }
 
-  /** Brings back what others in a channel ask for and this device has */
-  async returnWanted(wanted: ChannelContent["wanted"]) {
-    for (const files of Object.values(wanted)) {
+  /** Whether others can load it while everyone who has it is away */
+  async isInStore(file: ZernoLargeFile): Promise<boolean> {
+    return await this.sealed.isInStore(await this.files.sealedOf(file))
+  }
+
+  /** Gives files to whoever asks in the channel, until it is stopped */
+  give(channel: DocHandle<ZernoChannel>, decide: Decide): () => void {
+    let liveKey: string | undefined
+    let stop = () => {}
+    const listen = () => {
+      const next = channel.fullDoc().live?.key
+      if (next === liveKey) return
+      stop()
+      liveKey = next
+      stop = next ? this.exchange.listen(next, decide) : () => {}
+    }
+    listen()
+    channel.on("change", listen)
+    return () => {
+      channel.removeListener("change", listen)
+      stop()
+    }
+  }
+
+  /**
+   * Brings back to the store what others in a channel ask for and this device
+   * has
+   */
+  async returnWanted(wanted: ChannelContent["wanted"], decide: Decide) {
+    if ((await this.sealed.largestInStore()) === 0) return
+    for (const [device, files] of Object.entries(wanted)) {
       for (const [id, { list, key, size, at }] of Object.entries(files)) {
         if (at < Date.now() - WANTED_MS || this.returning.has(id)) continue
+        const about = await this.sealed.about(key)
+        if (!about || about.size !== size) continue
         if (!(await this.sealed.isComplete({ key, size }))) continue
+        const times = this.returned.get(id) ?? 0
+        if (times >= MAX_RETURNS || this.returning.has(id)) continue
         this.returning.add(id)
         try {
           await new Promise((resolve) =>
@@ -153,6 +211,8 @@ export class LargeFileService {
           const file = { id, list, key, size, name: "", type: "" }
           const sealed = await this.files.sealedOf(file)
           if (await this.sealed.isInStore(sealed)) continue
+          if (!(await mayGive(about, device, decide))) continue
+          this.returned.set(id, times + 1)
           await this.sealed.upload(sealed, id)
         } finally {
           this.returning.delete(id)
@@ -174,13 +234,13 @@ export class LargeFileService {
   private async bring(
     file: ZernoLargeFile,
     signal: AbortSignal,
-    from?: { channel: DocHandle<ZernoChannel>; account: string }
+    from?: FileSource
   ) {
     const { id, size } = file
     this.setState(id, { status: "loading", part: 0 })
     try {
       const sealed = await this.files.sealedOf(file)
-      await this.sealed.keep(sealed, id)
+      await this.sealed.keep(sealed, id, { title: file.name })
       const onProgress = (bytes: number) =>
         this.setState(id, { status: "loading", part: bytes / size })
       while (!(await this.sealed.isComplete(file))) {
@@ -188,10 +248,7 @@ export class LargeFileService {
           await this.sealed.load(sealed, { signal, onProgress })
         } catch (e) {
           if (!isGone(e) || !from) throw e
-          this.setState(id, { status: "asked" })
-          await this.want(file, from)
-          do await sleep(ASK_AGAIN_MS, signal)
-          while (!(await this.sealed.isInStore(sealed).catch(() => false)))
+          await this.borrow({ file, sealed, from, signal, onProgress })
         }
       }
       this.setState(id, LOADED)
@@ -203,9 +260,51 @@ export class LargeFileService {
     }
   }
 
+  /** Until somebody gave all of it or the store has it again */
+  private async borrow(args: {
+    file: ZernoLargeFile
+    sealed: SealedFile
+    from: FileSource
+    signal: AbortSignal
+    onProgress: (bytes: number) => void
+  }) {
+    const { file, sealed, from, onProgress } = args
+    const stop = new AbortController()
+    const signal = AbortSignal.any([args.signal, stop.signal])
+    const { live } = from.channel.fullDoc()
+    this.setState(file.id, { status: "asked" })
+
+    const waits: Promise<void>[] = [this.waitForStore(sealed, signal)]
+    if (live?.key) {
+      const onGiver = (isThere: boolean) => {
+        if (!isThere) this.setState(file.id, { status: "asked" })
+      }
+      const options = { signal, onProgress, onGiver }
+      waits.push(this.exchange.load(sealed, live.key, options))
+    }
+    // For who has it and opens Zerno later
+    let isWritten = false
+    const timer = setInterval(() => {
+      if (isWritten || this.exchange.isGiven(sealed)) return
+      isWritten = true
+      this.want(file, from).catch(console.error)
+    }, WANT_AFTER_MS)
+    try {
+      await Promise.race(waits)
+    } finally {
+      clearInterval(timer)
+      stop.abort()
+    }
+  }
+
+  private async waitForStore(sealed: SealedFile, signal: AbortSignal) {
+    do await sleep(ASK_AGAIN_MS, signal)
+    while (!(await this.sealed.isInStore(sealed).catch(() => false)))
+  }
+
   private async want(
     { id, list, key, size }: ZernoLargeFile,
-    from: { channel: DocHandle<ZernoChannel>; account: string }
+    from: FileSource
   ) {
     const index = await this.contents.index(from.channel, from.account)
     const now = Date.now()
@@ -219,10 +318,7 @@ export class LargeFileService {
     })
   }
 
-  private async unwant(
-    { id }: ZernoLargeFile,
-    from: { channel: DocHandle<ZernoChannel>; account: string }
-  ) {
+  private async unwant({ id }: ZernoLargeFile, from: FileSource) {
     const index = await this.contents.index(from.channel, from.account)
     if (!index.fullDoc().wanted?.[id]) return
     await index.change((d) => {

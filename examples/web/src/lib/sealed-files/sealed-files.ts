@@ -29,6 +29,17 @@ export interface Calls {
   /** The file itself, on the disk until the next start */
   open: { args: { sealed: SealedFile }; result: File }
   isComplete: { args: Pick<SealedFile, "key" | "size">; result: boolean }
+  missing: { args: { sealed: SealedFile }; result: number[] }
+  /** Encrypted, for another device */
+  piece: {
+    args: { sealed: Pick<SealedFile, "key" | "size">; n: number }
+    result: ArrayBuffer
+  }
+  /** One from another device, `false` if it is not of the file */
+  put: {
+    args: { sealed: SealedFile; n: number; bytes: Uint8Array<ArrayBuffer> }
+    result: boolean
+  }
   remove: { args: { name: string }; result: void }
 }
 
@@ -62,7 +73,14 @@ interface Waiting {
 // MARK: SealedFiles
 
 /** Which files of messages are on this device, by the name of the file here */
-type Kept = Record<string, { size: number; ids: string[] /* ZernoFile.id */ }>
+type Kept = Record<string, KeptAbout & { ids: string[] /* ZernoFile.id */ }>
+
+export interface KeptAbout {
+  size: number /* bytes */
+  title?: string
+  /** You sent it from this device */
+  isMine?: boolean
+}
 
 const KEPT_KEY = "zerno-web.large-files"
 
@@ -78,8 +96,25 @@ export interface KeptFile {
   ids: string[] /* ZernoFile.id */
 }
 
-/** Whether the store or everyone else lost the file */
+/** Neither the store nor anyone who is there has the file */
+export class FileGoneError extends Error {
+  name = "FileGoneError"
+
+  constructor() {
+    super("Nobody who is online has the file.")
+  }
+}
+
+/** The one from the worker is not of this class */
 export const isGone = (e: unknown) => (e as Error).name === "FileGoneError"
+
+/** The file can stay on this device alone */
+export const hasNoStore = (e: unknown) =>
+  ["NoStoreError", "StoreFullError"].includes((e as Error).name)
+
+class NoStoreError extends Error {
+  name = "NoStoreError"
+}
 
 /** Files that are too large for a document: on this device and in a store */
 export class SealedFiles {
@@ -94,12 +129,19 @@ export class SealedFiles {
     this.urls = urls
   }
 
-  /** The largest file that can be sent now, 0 without a store */
-  async largest(): Promise<number> {
+  /** The largest file that the store takes now, 0 without one */
+  async largestInStore(): Promise<number> {
     const url = await this.findStore()
     if (!url) return 0
     const limits = await askLimits(url)
     return limits ? largestIn(limits.largest) : 0
+  }
+
+  /** The largest file that this device can keep, 0 if it cannot at all */
+  async largestHere(): Promise<number> {
+    if (!canKeepLargeFiles) return 0
+    const { quota = 0, usage = 0 } = await navigator.storage.estimate()
+    return largestIn(quota - usage)
   }
 
   async seal(args: Calls["seal"]["args"], options?: CallOptions) {
@@ -108,7 +150,7 @@ export class SealedFiles {
 
   async upload(sealed: SealedFile, fileId: string, options?: CallOptions) {
     const url = await this.findStore()
-    if (!url) throw new Error("The server does not take files of this size.")
+    if (!url) throw new NoStoreError("The server does not keep large files.")
     const eraser = await eraserOf(sealed, fileId)
     await this.call("upload", { sealed, url, eraser: eraser.hash }, options)
   }
@@ -132,12 +174,44 @@ export class SealedFiles {
     return await this.call("isComplete", file)
   }
 
+  async missing(sealed: SealedFile): Promise<number[]> {
+    return await this.call("missing", { sealed })
+  }
+
+  /** Encrypted, for another device */
+  async piece(
+    sealed: Pick<SealedFile, "key" | "size">,
+    n: number
+  ): Promise<Uint8Array> {
+    return new Uint8Array(await this.call("piece", { sealed, n }))
+  }
+
+  /** Keeps one from another device, `false` if it is not of the file */
+  async put(
+    sealed: SealedFile,
+    n: number,
+    bytes: Uint8Array<ArrayBuffer>
+  ): Promise<boolean> {
+    return await this.call("put", { sealed, n, bytes })
+  }
+
+  /** `undefined` if no message on this device needs the file */
+  async about(key: Uint8Array): Promise<KeptAbout | undefined> {
+    return readKept()[await localName(key)]
+  }
+
   /** Remembers that a message needs it, the rest goes at the next start */
-  async keep({ key, size }: SealedFile, fileId: string) {
+  async keep(
+    { key, size }: SealedFile,
+    fileId: string,
+    { title, isMine }: Omit<KeptAbout, "size">
+  ) {
     const name = await localName(key)
     const kept = readKept()
     const file = (kept[name] ??= { size, ids: [] })
     if (!file.ids.includes(fileId)) file.ids.push(fileId)
+    file.title = title
+    if (isMine) file.isMine = true
     localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
   }
 

@@ -2,7 +2,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { useAppContext } from "@/app-context"
-import { useDownloadFile, useLoadFile } from "@/hooks/files"
+import { useDownloadFile, useFileSource, useLoadFile } from "@/hooks/files"
 import { fileUrl } from "@/lib/file-url"
 import { streamUrl } from "@/lib/stream-file"
 import { isLarge, type ZernoFile } from "@/service"
@@ -25,6 +25,7 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
 ) {
   const { largeFiles } = useAppContext().service
   const load = useLoadFile()
+  const source = useFileSource()
   const download = useDownloadFile()
   const [isPlaying, setIsPlaying] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -33,14 +34,14 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
   /** A large file plays while it loads, where the browser lets it */
   const urlOf = async () => {
     if (isLarge(file)) {
-      const url = streamUrl(file, await largeFiles.reader(file))
+      const url = streamUrl(file, await largeFiles.reader(file, source))
       if (url) return url
     }
     return fileUrl(file.id, await load(file), file.type)
   }
 
   const askOthers = () => {
-    toast(`The server lost the ${what}`, {
+    toast(`Nobody who has the ${what} is online`, {
       description: "It comes once someone who has it opens Zerno.",
     })
     load(file).catch((e: Error) => {

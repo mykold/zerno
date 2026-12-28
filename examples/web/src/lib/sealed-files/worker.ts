@@ -6,6 +6,7 @@ import {
   HASH,
   localName,
   PIECE,
+  pieceLength,
   SEALED_PIECE,
   storeId,
   type SealedFile,
@@ -108,9 +109,7 @@ class LocalFile {
   }
 
   readSealed(n: number): Bytes {
-    const isLast = n === this.here.length - 1
-    const rest = this.size - n * PIECE + SEALED_PIECE - PIECE
-    const piece = new Uint8Array(isLast ? rest : SEALED_PIECE)
+    const piece = new Uint8Array(pieceLength(this.size, n))
     this.handle.read(piece, { at: this.at(n) })
     return piece
   }
@@ -252,6 +251,16 @@ async function forEach(
   await Promise.all(Array.from({ length: AT_ONCE }, work))
 }
 
+async function isWhole(
+  { hashes }: SealedFile,
+  n: number,
+  piece: Bytes
+): Promise<boolean> {
+  const hash = await crypto.subtle.digest("SHA-256", piece)
+  const expected = hashes.subarray(n * HASH, (n + 1) * HASH)
+  return toHex(new Uint8Array(hash)) === toHex(expected)
+}
+
 const fetching = new Map<string, Promise<Bytes>>()
 
 /** From the store to this device, once for all who want it at the moment */
@@ -278,9 +287,7 @@ async function fetchPiece(
       const response = await ask(address, {}, signal)
       if (!response) throw gone()
       const bytes = new Uint8Array(await response.arrayBuffer())
-      const hash = await crypto.subtle.digest("SHA-256", bytes)
-      const expected = sealed.hashes.subarray(n * HASH, (n + 1) * HASH)
-      if (toHex(new Uint8Array(hash)) !== toHex(expected)) {
+      if (!(await isWhole(sealed, n, bytes))) {
         throw new NamedError("StoreError", "The server has it damaged.")
       }
       file.write(n, bytes)
@@ -431,6 +438,25 @@ const handlers: Handlers = {
       return false
     }
     return await withFile(sealed, async (file) => file.missing().length === 0)
+  },
+
+  async missing({ sealed }) {
+    return await withFile(sealed, async (file) => file.missing())
+  },
+
+  async piece({ sealed, n }) {
+    return await withFile(sealed, async (file) => {
+      if (!file.has(n)) throw gone()
+      return file.readSealed(n).buffer
+    })
+  },
+
+  async put({ sealed, n, bytes }) {
+    if (!(await isWhole(sealed, n, bytes))) return false
+    await withFile(sealed, async (file) => {
+      if (!file.has(n)) file.write(n, bytes)
+    })
+    return true
   },
 
   async remove({ name }, { signal }) {

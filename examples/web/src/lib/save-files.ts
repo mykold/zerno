@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { showUploadToast } from "@/components/app-toast"
 import type { EventDraft } from "@/components/events/event-dialog"
 import {
+  isLarge,
   MAX_FILE_SIZE,
   unsentSize,
   type EventDetails,
@@ -65,12 +66,31 @@ export async function saveFiles(
       const { signal } = controller
       saved.push(await service.files.save({ ...args, file, signal }))
     }
+    // The message does not wait for it
+    tellIfOnlyHere(service, saved).catch(console.error)
     return saved
   } finally {
     clearTimeout(timer)
     toast.dismiss(toastId)
     window.removeEventListener("beforeunload", warnBeforeUnload)
   }
+}
+
+/** Others cannot load it once this device is away */
+async function tellIfOnlyHere(service: Service, files: ZernoFile[]) {
+  const onlyHere: ZernoFile[] = []
+  for (const file of files) {
+    if (!isLarge(file)) continue
+    const isStored = await service.largeFiles.isInStore(file).catch(() => false)
+    if (!isStored) onlyHere.push(file)
+  }
+  if (onlyHere.length === 0) return
+  const isOne = onlyHere.length === 1
+  const them = isOne ? "it" : "them"
+  toast("Keep Zerno open on this device", {
+    description: `The server did not take ${isOne ? onlyHere[0].name : `${onlyHere.length} files`}, so others get ${them} from here while you are online.`,
+    duration: 10_000,
+  })
 }
 
 /** Stores the photo of an event, when it is a new one */

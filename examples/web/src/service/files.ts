@@ -8,14 +8,17 @@ import {
   HASH,
   type SealedFile,
 } from "../lib/sealed-files/sealed-file.js"
-import type { SealedFiles } from "../lib/sealed-files/sealed-files.js"
+import {
+  hasNoStore,
+  type SealedFiles,
+} from "../lib/sealed-files/sealed-files.js"
 import type { ZernoChannel } from "./channels.js"
 import type { ContentService } from "./contents.js"
 import type { StorageService } from "./storage.js"
 
 const MB = 1024 * 1024
 
-/** A document takes no more, larger ones need a store */
+/** A document takes no more, the pieces of larger ones are outside of it */
 export const MAX_FILE_SIZE = 10 * MB
 export const MAX_FILES_PER_MESSAGE = 10
 
@@ -58,7 +61,7 @@ export interface ZernoFile {
   sticker?: string
   /**
    * Only of a large file: `list` has the hashes of its pieces, and they are
-   * in a store and on the devices that loaded them, encrypted with this
+   * on the devices that have it and in a store, encrypted with this
    */
   key?: Uint8Array
 }
@@ -260,12 +263,17 @@ export class FileService {
 
   /** The largest file that can be sent now, in bytes */
   async largest(): Promise<number> {
-    return Math.max(MAX_FILE_SIZE, await this.sealed.largest())
+    return Math.max(MAX_FILE_SIZE, await this.sealed.largestHere())
+  }
+
+  /** The largest one that others can load while this device is away */
+  async largestToLeave(): Promise<number> {
+    return Math.max(MAX_FILE_SIZE, await this.sealed.largestInStore())
   }
 
   /**
    * Stores the file, resolves once the relay has it or while offline. A large
-   * one waits for a connection
+   * one stays only on this device when there is no store with room for it
    */
   async save(args: {
     channel: DocHandle<ZernoChannel>
@@ -324,7 +332,7 @@ export class FileService {
     return file
   }
 
-  /** Its pieces go to the store, and their hashes to the list */
+  /** Its pieces go to a store if there is one, and their hashes to the list */
   private async saveLarge(args: {
     channel: DocHandle<ZernoChannel>
     author: string /* Account id */
@@ -339,7 +347,7 @@ export class FileService {
       ;({ sealed, ...about } = args.file)
       const isHere = await this.sealed.isComplete(sealed)
       if (!isHere && !(await this.sealed.isInStore(sealed))) {
-        throw new Error(`Load ${about.name} first, the server lost it.`)
+        throw new Error(`Load ${about.name} first, the server has no copy.`)
       }
     } else {
       const { bytes, ...rest } = args.file
@@ -351,19 +359,24 @@ export class FileService {
     }
 
     let sent = 0
-    await this.sealed.upload(sealed, about.id, {
-      signal,
-      onProgress: (bytes) => {
-        args.onProgress(bytes - sent)
-        sent = bytes
-      },
-    })
+    try {
+      await this.sealed.upload(sealed, about.id, {
+        signal,
+        onProgress: (bytes) => {
+          args.onProgress(bytes - sent)
+          sent = bytes
+        },
+      })
+    } catch (e) {
+      if (!hasNoStore(e)) throw e
+    }
     const { hashes, key, size } = sealed
     const list = await this.myFileList(args, hashes.length)
     const file = { ...about, bytes: hashes }
     const saved = await this.write({ list, file })
     if (await this.sealed.isComplete(sealed)) {
-      await this.sealed.keep(sealed, about.id)
+      const { id, name: title } = about
+      await this.sealed.keep(sealed, id, { title, isMine: true })
     }
     return { ...saved, size, key }
   }

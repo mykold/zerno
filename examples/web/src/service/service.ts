@@ -81,7 +81,12 @@ export class Service {
       this.contents,
       sealed
     )
-    this.largeFiles = new LargeFileService(this.files, this.contents, sealed)
+    this.largeFiles = new LargeFileService(
+      zerno,
+      this.files,
+      this.contents,
+      sealed
+    )
     this.stickers = new StickerService(
       zerno,
       this.files,

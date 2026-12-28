@@ -32,6 +32,10 @@ export interface CompressOptions {
   onPercent?: (percent: number) => void
 }
 
+class TooLongError extends Error {}
+
+export const isTooLong = (e: unknown) => e instanceof TooLongError
+
 /** Not every system knows the type of these */
 const VIDEO_NAME = /\.(mp4|m4v|mov|3gp|webm|mkv)$/i
 
@@ -61,7 +65,7 @@ export async function compressVideo(
         else if ("video" in data) resolve(data)
         else {
           const longest = formatDuration(data.maxSeconds)
-          reject(new Error(`A video of up to ${longest} fits.`))
+          reject(new TooLongError(`A video of up to ${longest} fits.`))
         }
       }
       worker.postMessage({ file, maxSize } satisfies CompressRequest)
