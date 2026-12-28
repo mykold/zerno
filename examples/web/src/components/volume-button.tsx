@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -8,9 +9,11 @@ import {
 } from "@/components/ui/popover"
 import { Slider } from "@/components/ui/slider"
 import { canChangeVolume, useVolume } from "@/hooks/volume"
+import { cn } from "cn"
 
-export function VolumeButton() {
+export function VolumeButton({ className }: { className?: string }) {
   const { volume, change, toggleMute } = useVolume()
+  const [isOpen, setIsOpen] = useState(false)
   if (!canChangeVolume) return null
 
   let Icon = Volume2Icon
@@ -18,19 +21,21 @@ export function VolumeButton() {
   else if (volume < 50) Icon = Volume1Icon
 
   return (
-    <Popover>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label={`Volume ${volume}%`}
-          className="shrink-0 text-muted-foreground"
+          className={cn("shrink-0 text-muted-foreground", className)}
         >
           <Icon className="size-4" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         side="top"
+        // Nothing outside of what is on full screen can be seen
+        container={document.fullscreenElement}
         aria-label="Volume"
         className="w-56 flex-row items-center gap-2 p-2"
       >
