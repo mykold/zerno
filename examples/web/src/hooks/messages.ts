@@ -295,7 +295,8 @@ export function useRecentChannels(): RecentChannel[] {
       }
       messages.sort(compareMessages)
       const isPending =
-        content.missing > 0 || listUrls.some((listUrl) => !lists.has(listUrl))
+        Object.keys(content.missing).length > 0 ||
+        listUrls.some((listUrl) => !lists.has(listUrl))
       recent.push({
         channelUrl,
         channel,
@@ -357,7 +358,7 @@ export function useMessagePages(content: ChannelContent, { all = false } = {}) {
   const view = useMemo(() => {
     const messages: ZernoMessage[] = []
     const pageOf = new Map<string, AutomergeUrl>()
-    let encryptedCount = 0
+    const unopened = { ...missing }
     let frontier = -Infinity
     let next: { device: string; listUrl: AutomergeUrl } | undefined
 
@@ -381,7 +382,7 @@ export function useMessagePages(content: ChannelContent, { all = false } = {}) {
       }
 
       if (!oldest) {
-        encryptedCount++
+        unopened[device] = newestUrl
         continue
       }
       if (!oldest.previous && !isLoading) continue
@@ -400,12 +401,12 @@ export function useMessagePages(content: ChannelContent, { all = false } = {}) {
     return {
       messages: visible,
       pageOf,
-      encryptedCount,
+      unopened,
       hasOlder: frontier > -Infinity,
       isEmptyFrontier: frontier === Infinity,
       next,
     }
-  }, [newestUrls, older, pages])
+  }, [newestUrls, missing, older, pages])
 
   const { next } = view
   const loadOlder = useCallback(() => {
@@ -424,10 +425,42 @@ export function useMessagePages(content: ChannelContent, { all = false } = {}) {
     messages: view.messages,
     pages,
     pageOf: view.pageOf,
-    encryptedCount: view.encryptedCount + missing,
+    unopened: view.unopened,
     hasOlder: view.hasOlder,
     loadOlder,
   }
+}
+
+// MARK: useLockedDevices
+
+const LOCKED_CHECK_MS = 2000
+
+/**
+ * The devices whose messages are here without their keys. Those that are still
+ * loading or being decrypted are not among them. Nothing tells when that
+ * changes, so it asks while there is something to open
+ */
+export function useLockedDevices(
+  unopened: Record<string /* Device id */, AutomergeUrl>
+): string[] {
+  const { service } = useAppContext()
+  const [locked, setLocked] = useState<string[]>([])
+
+  useEffect(() => {
+    const devices = Object.keys(unopened)
+    if (devices.length === 0) return
+    const { documents } = service.zerno
+    const timer = setInterval(() => {
+      const next = devices.filter((id) => documents.isLocked(unopened[id]))
+      setLocked((locked) => (locked.join() === next.join() ? locked : next))
+    }, LOCKED_CHECK_MS)
+    return () => clearInterval(timer)
+  }, [service, unopened])
+
+  return useMemo(
+    () => locked.filter((device) => device in unopened),
+    [locked, unopened]
+  )
 }
 
 // MARK: useNotSent

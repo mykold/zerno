@@ -53,8 +53,8 @@ export interface ChannelContent extends ZernoShared {
   kinds: Record<string /* Device id */, DeviceKind>
   /** Also of those who left, ask who is a member now */
   pushes: DevicePush[]
-  /** Devices whose index did not arrive yet */
-  missing: number
+  /** Those that did not open yet */
+  missing: Record<string /* Device id */, AutomergeUrl /* ZernoIndex */>
 }
 
 /** Until the content of a channel is known */
@@ -67,7 +67,7 @@ export const NO_CONTENT: ChannelContent = {
   pushes: [],
   notes: {},
   invites: {},
-  missing: 0,
+  missing: {},
 }
 
 export function contentOf(args: {
@@ -89,12 +89,12 @@ export function contentOf(args: {
     pushes: [],
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
-    missing: 0,
+    missing: {},
   }
   for (const { url, device, accounts } of args.indexes) {
     const index = args.find(url)
     if (!index) {
-      content.missing++
+      content.missing[device] = url
       continue
     }
     if (!accounts.has(index.account)) continue

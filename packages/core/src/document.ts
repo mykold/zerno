@@ -4,7 +4,12 @@ import type {
   DocHandle,
   Repo,
 } from "@automerge/automerge-repo";
-import type { KeyhiveExtensions } from "@automerge/automerge-repo-keyhive";
+import { parseAutomergeUrl } from "@automerge/automerge-repo";
+import { sedimentreeId } from "@automerge/automerge-repo/sedimentree";
+import type {
+  KeyhiveBackend,
+  KeyhiveExtensions,
+} from "@automerge/automerge-repo-keyhive";
 import type { Power } from "@keyhive/keyhive/slim";
 import type { GroupService } from "./groups.js";
 import {
@@ -39,6 +44,7 @@ export class DocumentService {
   constructor(
     private readonly repo: Repo<KeyhiveExtensions>,
     private readonly groups: GroupService,
+    private readonly backend: KeyhiveBackend,
   ) {}
 
   /**
@@ -60,6 +66,16 @@ export class DocumentService {
   get<T>(id: AutomergeUrl): DocHandle<T, KeyhiveExtensions> | undefined {
     const state = this.repo.query<T>(id).state();
     return state.status === "ready" ? state.handle : undefined;
+  }
+
+  /**
+   * Whether the document came to this device without the keys that open it. It
+   * counts as loading meanwhile. For a moment also while it is being decrypted.
+   */
+  isLocked(id: AutomergeUrl): boolean {
+    if (this.get(id)) return false;
+    const { binaryDocumentId } = parseAutomergeUrl(id);
+    return this.backend.pendingCount(sedimentreeId(binaryDocumentId)) > 0;
   }
 
   /**

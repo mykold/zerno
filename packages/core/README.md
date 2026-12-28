@@ -113,6 +113,13 @@ get<T>(id: AutomergeUrl): DocHandle<T, KeyhiveExtensions> | undefined
 The document if it is open and readable now. Never waits for the relay
 
 ```ts
+isLocked(id: AutomergeUrl): boolean
+```
+
+Whether the document came to this device without the keys that open it. It
+counts as loading meanwhile. For a moment also while it is being decrypted.
+
+```ts
 find<T>(
   id: AutomergeUrl,
   options?: AbortOptions,

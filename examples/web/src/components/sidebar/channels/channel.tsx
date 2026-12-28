@@ -5,6 +5,7 @@ import {
   useDocSelector,
   useDocument,
   useDocumentProgress,
+  usePower,
 } from "zerno-react"
 
 import { SidebarMenuButton, SidebarMenuAction } from "@/components/ui/sidebar"
@@ -60,6 +61,7 @@ function PendingChannel({
   onChannelSelect,
 }: PendingChannelProps) {
   const closeChannel = useCloseChannel()
+  const power = usePower(channelUrl)
   let name = (
     <>
       <Skeleton className="h-4 w-3/5" />
@@ -68,6 +70,10 @@ function PendingChannel({
   )
   if (isUnavailable) {
     name = <span className="truncate text-muted-foreground">Unavailable</span>
+  }
+  // It keeps loading for good, its keys will not come
+  if (power === null) {
+    name = <span className="truncate text-muted-foreground">No access</span>
   }
 
   return (

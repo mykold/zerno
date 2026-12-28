@@ -13,8 +13,8 @@ export function PrivacyDefaultsToast() {
     toast.info("People in your channels see when you're online and typing", {
       id: "privacy-defaults",
       ...staysFor(15_000),
-      // At the top it would cover the buttons for the first channel
-      position: isMobile ? "bottom-center" : "top-right",
+      // On a phone the top has the buttons for the first channel
+      position: isMobile ? "bottom-center" : "top-center",
       action: { label: "Settings", onClick: () => openSettings("privacy") },
     })
   }, [isMobile])
