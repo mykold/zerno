@@ -16,6 +16,7 @@ import { ProfileService } from "./profiles.js"
 import { PushAddressService } from "./push-address.js"
 import { PushService } from "./push.js"
 import { StickerService } from "./stickers.js"
+import { shareLists } from "../upgrades/share-lists.js"
 import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
 
@@ -103,6 +104,12 @@ export class Service {
       if (channel) channels.push(channel)
     }
     await this.notes.eraseRemoved(channels)
+  }
+
+  /** Lets your other devices change what this one wrote */
+  async shareLists(workspace: DocHandle<ZernoWorkspace>): Promise<void> {
+    const { zerno, contents } = this
+    await shareLists({ zerno, contents, workspace })
   }
 
   /** Why the account cannot open on this device, if it cannot */

@@ -120,6 +120,17 @@ export function useEraseRemoved() {
   }, [service, workspace])
 }
 
+/** Once on every device, when the start is no longer busy */
+export function useShareLists() {
+  const { workspace, service } = useAppContext()
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      service.shareLists(workspace).catch(console.error)
+    }, 2 * SYNC_MS)
+    return () => clearTimeout(timer)
+  }, [service, workspace])
+}
+
 /** Makes the next start faster, while nobody looks at this one */
 export function useCompact() {
   const zerno = useZerno()

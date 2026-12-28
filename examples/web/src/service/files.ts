@@ -264,7 +264,8 @@ export class FileService {
     size: number
   ): Promise<DocHandle<ZernoFileList>> {
     const { channel, author } = args
-    if (size > MAX_SHARED_FILE_SIZE) return await this.startFileList(channel)
+    if (size > MAX_SHARED_FILE_SIZE)
+      return await this.startFileList(channel, author)
 
     const index = await this.contents.index(channel, author)
     const { files } = index.fullDoc()
@@ -273,19 +274,27 @@ export class FileService {
       if (hasRoom(list.fullDoc(), size)) return list
     }
 
-    const list = await this.startFileList(channel)
+    const list = await this.startFileList(channel, author)
     await index.change((d) => (d.files = list.url))
     return list
   }
 
   private async startFileList(
-    channel: DocHandle<ZernoChannel>
+    channel: DocHandle<ZernoChannel>,
+    author: string
   ): Promise<DocHandle<ZernoFileList>> {
     const { group } = channel.fullDoc()
-    return await this.zerno.documents.create<ZernoFileList>(
+    const list = await this.zerno.documents.create<ZernoFileList>(
       { files: {} },
       { group, power: Power.read() }
     )
+    // A message can be deleted from any device of its author
+    await this.zerno.power.grant({
+      id: list.url,
+      member: author,
+      power: Power.edit(),
+    })
+    return list
   }
 
   /** Resolves once a relay has every change of the list, or is gone */

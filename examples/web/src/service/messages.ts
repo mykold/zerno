@@ -331,11 +331,34 @@ export class MessageService {
       initial,
       { group, power: Power.read() }
     )
+    // The other devices of the author change it too
+    await this.zerno.power.grant({
+      id: messageList.url,
+      member: initial.author,
+      power: Power.edit(),
+    })
     this.authors.set(messageList.url, initial.author)
     this.devices.set(messageList.url, this.zerno.identity.id)
     const index = await this.contents.index(channel, initial.author)
     await index.change((d) => (d.messages = messageList.url))
     return messageList
+  }
+
+  /** Without the power a change would stay on this device, and nobody else see it */
+  private async findToChange(
+    listUrl: AutomergeUrl
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const canChange = await this.zerno.power.hasAtLeast({
+      id: listUrl,
+      member: this.zerno.identity.id,
+      power: Power.edit(),
+    })
+    if (!canChange) {
+      throw new Error(
+        "Open Zerno on the device that you wrote it on, then try again"
+      )
+    }
+    return await this.zerno.documents.find<ZernoMessageList>(listUrl)
   }
 
   /** Resolves with the list that it is in */
@@ -438,7 +461,8 @@ export class MessageService {
       list.fullDoc().reactions[id]?.includes(args.emoji)
     )
     if (reacted.length > 0) {
-      for (const list of reacted) {
+      for (const { url } of reacted) {
+        const list = await this.findToChange(url)
         await list.change((d) => {
           const emojis = d.reactions[id]
           emojis.splice(emojis.indexOf(args.emoji), 1)
@@ -488,9 +512,7 @@ export class MessageService {
   }
 
   async edit(args: { listUrl: AutomergeUrl; id: string; content: string }) {
-    const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.listUrl
-    )
+    const messageList = await this.findToChange(args.listUrl)
     await messageList.change((d) => {
       const message = d.messages.find((message) => message.id === args.id)
       if (!message) throw new Error("Message not found")
@@ -509,9 +531,7 @@ export class MessageService {
     /** Stays as it was when only the text is corrected */
     language?: string
   }) {
-    const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.listUrl
-    )
+    const messageList = await this.findToChange(args.listUrl)
     await messageList.change((d) => {
       for (const { files = [] } of d.messages) {
         const voice = files.find(({ id }) => id === args.fileId)?.voice
@@ -527,9 +547,7 @@ export class MessageService {
   }
 
   async delete(args: { listUrl: AutomergeUrl; id: string }) {
-    const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.listUrl
-    )
+    const messageList = await this.findToChange(args.listUrl)
     const files =
       messageList.fullDoc().messages.find((message) => message.id === args.id)
         ?.files ?? []
