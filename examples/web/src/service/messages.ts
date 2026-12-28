@@ -7,6 +7,7 @@ import type { ContentService } from "./contents.js"
 import {
   isPhoto,
   isSticker,
+  isVideo,
   isVoice,
   type FileService,
   type ZernoFile,
@@ -115,6 +116,7 @@ export function messageText(message: ZernoMessage): string {
     return files.length === 1 ? "Photo" : `${files.length} photos`
   }
   if (files.length === 1 && isVoice(files[0])) return "Voice message"
+  if (files.length === 1 && isVideo(files[0])) return "Video"
   return files.length === 1 ? files[0].name : `${files.length} files`
 }
 

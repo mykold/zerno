@@ -1,5 +1,11 @@
 import { useState } from "react"
-import { FileIcon, PencilIcon, StickerIcon, XIcon } from "lucide-react"
+import {
+  FileIcon,
+  PencilIcon,
+  PlayIcon,
+  StickerIcon,
+  XIcon,
+} from "lucide-react"
 
 import { PictureEditor } from "@/components/picture-editor"
 import { UnsentPicture } from "@/components/stickers/sticker"
@@ -8,8 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { UnsentSticker } from "@/hooks/stickers"
 import { fileUrl } from "@/lib/file-url"
 import type { PictureKind } from "@/lib/picture-edit"
-import type { ZernoUnsentFile } from "@/service"
-import { formatSize } from "@/utilities"
+import type { ZernoUnsentFile, ZernoUnsentVideo } from "@/service"
+import { formatDuration, formatSize } from "@/utilities"
 import { cn } from "cn"
 import { UnsentVoice } from "./unsent-voice"
 
@@ -59,6 +65,8 @@ export function UnsentFiles({
               file={file}
               onEdit={(kind) => setEditing({ file, kind })}
             />
+          ) : file.video ? (
+            <UnsentVideo name={file.name} video={file.video} />
           ) : file.voice ? (
             <UnsentVoice
               file={file}
@@ -154,6 +162,27 @@ function UnsentPhoto({ file, onEdit }: UnsentPhotoProps) {
           <StickerIcon />
         </span>
       </button>
+    </>
+  )
+}
+
+interface UnsentVideoProps {
+  name: string
+  video: ZernoUnsentVideo
+}
+
+function UnsentVideo({ name, video: { seconds, poster } }: UnsentVideoProps) {
+  return (
+    <>
+      <img
+        src={fileUrl(poster.id, [poster.bytes], poster.type)}
+        alt={name}
+        className="size-20 rounded-lg object-cover"
+      />
+      <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded-md bg-black/65 px-1 py-0.5 text-xs text-white tabular-nums">
+        <PlayIcon className="size-3 fill-current" />
+        {seconds > 0 && formatDuration(seconds)}
+      </span>
     </>
   )
 }
