@@ -36,8 +36,8 @@ export interface ChannelContent extends ZernoShared {
   files: NonNullable<ZernoChannel["files"]>
   stickers: Record<string /* Device id */, AutomergeUrl /* ZernoStickerList */>
   profiles: NonNullable<ZernoChannel["profiles"]>
-  /** Devices whose index did not arrive yet */
-  missing: number
+  /** Those that did not open yet */
+  missing: Record<string /* Device id */, AutomergeUrl /* ZernoIndex */>
 }
 
 /** Until the content of a channel is known */
@@ -48,7 +48,7 @@ export const NO_CONTENT: ChannelContent = {
   profiles: {},
   notes: {},
   invites: {},
-  missing: 0,
+  missing: {},
 }
 
 export function contentOf(args: {
@@ -68,12 +68,12 @@ export function contentOf(args: {
     profiles: { ...channel.profiles },
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
-    missing: 0,
+    missing: {},
   }
   for (const { url, device, accounts } of args.indexes) {
     const index = args.find(url)
     if (!index) {
-      content.missing++
+      content.missing[device] = url
       continue
     }
     if (!accounts.has(index.account)) continue

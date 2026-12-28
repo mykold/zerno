@@ -15,7 +15,7 @@ import {
   type IndexLocationWithAlign,
   type VirtuosoHandle,
 } from "react-virtuoso"
-import { ArrowDownIcon, LockIcon } from "lucide-react"
+import { ArrowDownIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,6 +43,7 @@ import { type ChannelContent, type ZernoChannel } from "@/service"
 import { ChatProvider } from "./chat-provider"
 import { buildTimelineEntries } from "./timeline"
 import { ChatMessageEntry } from "./message"
+import { LockedNotice } from "./locked-notice"
 import { EmptyChannel } from "./empty-channel"
 
 const FIRST_ITEM_INDEX = 1_000_000
@@ -75,31 +76,6 @@ function VirtuosoTopSpacer() {
 }
 
 const skeletonWidths = ["w-64", "w-96", "w-48", "w-80", "w-72", "w-56"]
-
-// MARK: EncryptedListsNotice
-
-function EncryptedListsNotice({ count }: { count: number }) {
-  const visible = count > 0
-
-  return (
-    <div
-      aria-hidden={!visible}
-      className={cn(
-        "pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3 transition-all duration-300 ease-out",
-        visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-      )}
-    >
-      <Badge
-        variant="outline"
-        className="h-auto shrink gap-1.5 bg-background px-3 py-1 text-xs font-normal whitespace-normal shadow-xs"
-      >
-        <LockIcon className="size-3 text-muted-foreground" />
-        {count === 1 ? "1 member's" : `${count} members'`} messages are still
-        encrypted. They arrive once their author comes online.
-      </Badge>
-    </div>
-  )
-}
 
 export function ChannelMessageListSkeleton() {
   return (
@@ -140,8 +116,9 @@ export function ChannelMessageList({
     () => workspace.fullDoc().lastRead[channelUrl] ?? {}
   )
 
-  const { messages, pages, pageOf, encryptedCount, hasOlder, loadOlder } =
+  const { messages, pages, pageOf, unopened, hasOlder, loadOlder } =
     useMessagePages(content)
+  const hasUnopened = Object.keys(unopened).length > 0
   const reactions = useReactions(pages, content.messages)
   const votes = useVotes(pages, content.messages)
   const messagesById = useMemo(
@@ -256,7 +233,7 @@ export function ChannelMessageList({
     if (!linkedId) return
     if (linkedIndex >= 0) {
       jumpTo(linkedId)
-    } else if (hasOlder || encryptedCount > 0) {
+    } else if (hasOlder || hasUnopened) {
       loadOlder()
       return
     } else {
@@ -274,7 +251,7 @@ export function ChannelMessageList({
     endJump,
     forgetLinked,
     hasOlder,
-    encryptedCount,
+    hasUnopened,
     loadOlder,
   ])
 
@@ -298,8 +275,8 @@ export function ChannelMessageList({
   if (messages.length === 0) {
     return (
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <EncryptedListsNotice count={encryptedCount} />
-        {encryptedCount > 0 ? (
+        <LockedNotice channelUrl={channelUrl} unopened={unopened} />
+        {hasUnopened ? (
           <ChannelMessageListSkeleton />
         ) : (
           <EmptyChannel channelUrl={channelUrl} channel={channel} />
@@ -317,7 +294,7 @@ export function ChannelMessageList({
           isSelecting && "select-none"
         )}
       >
-        <EncryptedListsNotice count={encryptedCount} />
+        <LockedNotice channelUrl={channelUrl} unopened={unopened} />
         <Virtuoso
           ref={virtuosoRef}
           scrollerRef={attach}

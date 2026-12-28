@@ -112,6 +112,12 @@ export function MessageSelectionProvider({
     forward(takeSelected())
   }, [takeSelected])
 
+  // Text that was selected before would stay marked under the messages
+  useEffect(() => {
+    const text = getSelection()
+    if (isSelecting && !text?.isCollapsed) text?.removeAllRanges()
+  }, [isSelecting])
+
   // The event and not the keys, which differ between layouts and systems
   useEffect(() => {
     if (!isSelecting) return
