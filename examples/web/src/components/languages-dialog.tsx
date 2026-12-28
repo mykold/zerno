@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { ProgressLine } from "@/components/progress-line"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -67,9 +68,7 @@ function LanguagesForm({ onReady }: { onReady?: () => void }) {
         {PACKS.map((pack) => {
           const isOwn = own.includes(pack)
           const part = downloading.get(pack.id)
-          let status = formatSize(pack.size)
-          if (part !== undefined) status = `${Math.round(part * 100)}%`
-          else if (isOwn) status = "On this device"
+          const status = isOwn ? "On this device" : formatSize(pack.size)
 
           return (
             <li key={pack.id} className="flex items-center gap-2.5">
@@ -91,9 +90,17 @@ function LanguagesForm({ onReady }: { onReady?: () => void }) {
               >
                 {packName(pack)}
               </Label>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {status}
-              </span>
+              {part === undefined ? (
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {status}
+                </span>
+              ) : (
+                <ProgressLine
+                  label={`Downloading ${packName(pack)}`}
+                  part={part}
+                  className="w-20 shrink-0"
+                />
+              )}
             </li>
           )
         })}

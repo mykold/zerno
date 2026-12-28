@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { toast } from "sonner"
 
+import { staysFor } from "@/components/app-toast"
 import { openSettings } from "@/hooks/navigation"
 import { useIsMobile } from "@/hooks/use-mobile"
 
@@ -11,7 +12,7 @@ export function PrivacyDefaultsToast() {
   useEffect(() => {
     toast.info("People in your channels see when you're online and typing", {
       id: "privacy-defaults",
-      duration: 15_000,
+      ...staysFor(15_000),
       // On a phone the top has the buttons for the first channel
       position: isMobile ? "bottom-center" : "top-center",
       action: { label: "Settings", onClick: () => openSettings("privacy") },

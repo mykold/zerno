@@ -1,8 +1,8 @@
 import { Trash2Icon } from "lucide-react"
-import { toast } from "sonner"
 import type { DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { showUndoToast } from "@/components/app-toast"
 import { AccountAvatar } from "@/components/account-avatar"
 import { BoardField } from "@/components/boards/board-field"
 import { EmojiText } from "@/components/emoji"
@@ -84,9 +84,7 @@ function Content({
         runChange("bring the card back", () =>
           boards.bringBackCard({ ...change, card })
         )
-      toast(`Deleted "${card.title}"`, {
-        action: { label: "Undo", onClick: undo },
-      })
+      showUndoToast({ title: `Deleted "${card.title}"`, onUndo: undo })
     })
   }
 

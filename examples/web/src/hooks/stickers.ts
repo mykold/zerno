@@ -4,7 +4,8 @@ import { toast } from "sonner"
 import { useDocSelector, useDocuments } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import { UNDO_MS, useChannelContent } from "@/hooks/channels"
+import { showUndoToast } from "@/components/app-toast"
+import { useChannelContent } from "@/hooks/channels"
 import {
   isSticker,
   type ZernoFile,
@@ -59,13 +60,10 @@ export function useToggleMySticker() {
         if (mine) {
           const removed = structuredClone(mine)
           await service.stickers.forget({ workspace, sticker: file.sticker })
-          toast("Removed from my stickers", {
-            duration: UNDO_MS,
-            action: {
-              label: "Undo",
-              onClick: () =>
-                service.stickers.keepAgain({ workspace, file: removed }),
-            },
+          showUndoToast({
+            title: "Removed from my stickers",
+            onUndo: () =>
+              service.stickers.keepAgain({ workspace, file: removed }),
           })
           return
         }

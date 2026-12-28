@@ -5,6 +5,7 @@ import { cn } from "cn"
 import { useDocSelector, useDocText, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { showUndoToast } from "@/components/app-toast"
 import { AddMenu } from "@/components/channel/add-menu"
 import { useMentionPicker } from "@/components/channel/mention-picker"
 import { NewPollDialog } from "@/components/channel/new-poll-dialog"
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useNames } from "@/hooks/accounts"
 import { useIsTouch, useTypeAnywhere } from "@/hooks/browser"
-import { UNDO_MS, useSavedUrl } from "@/hooks/channels"
+import { useSavedUrl } from "@/hooks/channels"
 import { useDroppedFiles, useUnsentFiles } from "@/hooks/files"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useSend } from "@/hooks/messages"
@@ -190,9 +191,9 @@ export function Composer({ channel }: ComposerProps) {
   const deleteVoice = async () => {
     const voice = await recorder.finish()
     if (!isTouch) composerRef.current?.focus()
-    toast("Deleted the recording", {
-      duration: UNDO_MS,
-      action: { label: "Undo", onClick: () => unsent.restore([voice]) },
+    showUndoToast({
+      title: "Deleted the recording",
+      onUndo: () => unsent.restore([voice]),
     })
   }
 

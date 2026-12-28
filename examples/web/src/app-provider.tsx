@@ -18,6 +18,7 @@ import { useChannelUrls, useReplacedChannels } from "@/hooks/channels"
 import {
   useCompact,
   useEraseRemoved,
+  useShareLists,
   useKeepStorage,
   useMigrateChannels,
 } from "@/hooks/database"
@@ -26,6 +27,7 @@ import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import {
   useJoinNotifications,
   useMessageNotifications,
+  usePush,
   useTrayMenu,
 } from "@/hooks/notifications"
 import { OnlineProvider } from "@/hooks/presence"
@@ -119,11 +121,13 @@ function Background() {
   useCompact()
   useMigrateChannels()
   useEraseRemoved()
+  useShareLists()
   useReplacedChannels()
   useSettleInvites()
   useShareProfile()
   useMarkDevice()
   useJoinNotifications()
+  usePush()
   useOpenedPaths()
   return null
 }

@@ -1,26 +1,25 @@
 import { useState } from "react"
 import { DownloadIcon, FileIcon, LoaderCircleIcon } from "lucide-react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
-import { toast } from "sonner"
 
-import { useAppContext } from "@/app-context"
 import { Button } from "@/components/ui/button"
 import {
   isPhoto,
   isSticker,
+  isVideo,
   isVoice,
   type ZernoFile,
   type ZernoPhoto,
   type ZernoPhotoFile,
 } from "@/service"
-import { useFile } from "@/hooks/files"
+import { useDownloadFile, useFile } from "@/hooks/files"
 import { useRelayOffline } from "@/hooks/relay"
-import { downloadFile } from "@/lib/file-url"
 import { formatSize } from "@/utilities"
 import { cn } from "cn"
 import { Photo } from "./photo"
 import { PhotoViewer } from "./photo-viewer"
 import { StickerMessage } from "./sticker-message"
+import { VideoMessage } from "./video-message"
 import { VoiceMessage } from "./voice-message"
 
 const MAX_WIDTH = 320
@@ -119,8 +118,8 @@ export function FileCard({
   file: ZernoFile
   className?: string
 }) {
-  const { service } = useAppContext()
   const [state] = useFile(file)
+  const downloadFile = useDownloadFile()
   const [isDownloading, setIsDownloading] = useState(false)
   const isOffline = useRelayOffline()
 
@@ -131,13 +130,7 @@ export function FileCard({
 
   const download = async () => {
     setIsDownloading(true)
-    try {
-      downloadFile(file.name, await service.files.load(file))
-    } catch (e) {
-      toast.error(`Could not download ${file.name}`, {
-        description: (e as Error).message,
-      })
-    }
+    await downloadFile(file)
     setIsDownloading(false)
   }
 
@@ -180,13 +173,21 @@ export interface FilesProps {
 export function Files({ files, ownListUrl }: FilesProps) {
   const stickers = files.filter(isSticker)
   const photos = files.filter(isPhoto).filter((file) => !isSticker(file))
-  const others = files.filter((file) => !isPhoto(file))
+  const videos = files.filter(isVideo)
+  const others = files.filter((file) => !isPhoto(file) && !isVideo(file))
   return (
     <>
       {stickers.map((file) => (
         <StickerMessage key={file.id} file={file} />
       ))}
       {photos.length > 0 && <Photos photos={photos} />}
+      {videos.map((file) => (
+        <VideoMessage
+          key={file.id}
+          file={file}
+          style={photoSize(file.video.poster.photo)}
+        />
+      ))}
       {others.map((file) =>
         isVoice(file) ? (
           <VoiceMessage key={file.id} file={file} ownListUrl={ownListUrl} />

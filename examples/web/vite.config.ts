@@ -6,6 +6,10 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 
+import { pushProxy } from "./push-proxy.js"
+
+const SW_PATH = path.resolve(import.meta.dirname, "sw.js")
+
 function serviceWorker(): Plugin {
   return {
     name: "zerno-service-worker",
@@ -24,8 +28,7 @@ function serviceWorker(): Plugin {
       hash.update(assets.join(" "))
       const version = hash.digest("hex").slice(0, 12)
 
-      const swPath = path.resolve(import.meta.dirname, "sw.js")
-      let source = readFileSync(swPath, "utf8")
+      let source = readFileSync(SW_PATH, "utf8")
       source = fill(
         source,
         "const ASSETS = []",
@@ -38,6 +41,24 @@ function serviceWorker(): Plugin {
       )
 
       this.emitFile({ type: "asset", fileName: "sw.js", source })
+    },
+  }
+}
+
+/** Notifications while the app is closed, also without any server of ours */
+function push(): Plugin {
+  return {
+    name: "zerno-push",
+    configureServer({ middlewares }) {
+      middlewares.use("/push", pushProxy)
+      // A build has it from serviceWorker()
+      middlewares.use("/sw.js", (_, response) => {
+        response.setHeader("Content-Type", "text/javascript")
+        response.end(readFileSync(SW_PATH))
+      })
+    },
+    configurePreviewServer({ middlewares }) {
+      middlewares.use("/push", pushProxy)
     },
   }
 }
@@ -80,7 +101,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), serviceWorker()],
+    plugins: [react(), tailwindcss(), serviceWorker(), push()],
     define: {
       "import.meta.env.ENVIRONMENT": JSON.stringify(mode),
       "import.meta.env.BUILD_VERSION": JSON.stringify(buildVersion()),

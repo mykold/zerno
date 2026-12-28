@@ -18,7 +18,7 @@ pnpm dev
 | `pnpm lint`, `pnpm format` | Oxlint and Prettier, the second rewrites files |
 | `pnpm build` | Makes `dist`, with the service worker that starts the app offline |
 
-An account made at `localhost` is a real one on that relay, only its data is apart from that of the site.
+An account made at `localhost` is a real one on that relay, only its data is apart from that of the site. To run a relay of your own, see [the main README](../../README.md#relay).
 
 | Folder of `src` | What is in it |
 |---|---|
@@ -55,7 +55,9 @@ flowchart TB
 ```mermaid
 flowchart LR
   WorkspaceService --> ProfileService
-  MessageService --> OutboxService
+  MessageService --> OutboxService & PushService
+  PushService --> OutboxService & ContentService & NoteService
+  PushAddressService --> ContentService
   MessageService --> FileService
   StickerService --> FileService & ChannelService & ContentService
   MessageService & ProfileService & ChannelService --> ContentService
@@ -95,6 +97,8 @@ flowchart LR
 | `ContentService` | Where the parts of a channel are, and who may write them |
 | `MessageService` | Messages, reactions, votes, search |
 | `OutboxService` | Which messages no relay has yet |
+| `PushService` | Tells the devices of others about your messages, also when the app is closed |
+| `PushAddressService` | Where this device is told, and which channels know it |
 | `FileService` | Photos and files, sent in chunks |
 | `StickerService` | Stickers: those you keep, and one copy of each in a channel |
 | `NoteService` | Notes, their history, what is new in them |
@@ -212,3 +216,11 @@ flowchart LR
 A member gets the lower of two powers, their own in the group and that of the group over the document. So someone with `read` cannot edit notes, and nobody but an admin can rename the channel.
 
 The device that made a document always keeps its own power over it: that is how you write messages into a list that others only read.
+
+## Notifications while the app is closed
+
+Only Apple, Google and the other makers of browsers can wake a closed app, and most of them
+take nothing straight from a page. `push-proxy.js` passes it on: it keeps nothing, has no
+keys and cannot read what it passes. `pnpm dev` has it built in, [the main README](../../README.md#relay)
+shows how to run it next to a relay of your own. The app looks
+for it there, then on its own address, and says nothing about closed apps if there is none.

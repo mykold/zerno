@@ -2,6 +2,7 @@ import { DownloadIcon } from "lucide-react"
 
 import { IconAction } from "@/components/icon-action"
 import { LanguageMenu } from "@/components/language-menu"
+import { ProgressLine } from "@/components/progress-line"
 import { Quoted } from "@/components/quoted"
 import { useLanguagePacks, type SpokenTextState } from "@/hooks/voice-text"
 import { languageName, packOf } from "@/lib/speech/packs"
@@ -37,9 +38,12 @@ export function SpokenTextStatus({
   const part = downloading.get(pack.id)
   if (part !== undefined) {
     return (
-      <Line>
-        Downloading <Quoted>{name}</Quoted>, {Math.round(part * 100)}%
-      </Line>
+      <div className="grid gap-1.5">
+        <Line>
+          Downloading <Quoted>{name}</Quoted>
+        </Line>
+        <ProgressLine label={`Downloading ${name}`} part={part} />
+      </div>
     )
   }
   return (

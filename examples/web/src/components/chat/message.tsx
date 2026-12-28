@@ -28,6 +28,7 @@ import { QuickReactionItems, Reactions } from "./reactions"
 import { ReactionsDialog } from "./reactions-dialog"
 import { ReplyQuote } from "./reply-quote"
 import type { ChatTimelineEntry } from "./timeline"
+import { WrittenOn } from "./written-on"
 
 const FRESH_MS = 1000
 const LIKE = "👍"
@@ -321,9 +322,11 @@ function MessageBody({
           </>
         )}
         <MessageActionMenuItems actions={actions} />
+        <WrittenOn message={message} listUrl={listUrl} />
       </ContextMenuContent>
       <MessageSheet
         message={message}
+        listUrl={listUrl}
         actions={actions}
         open={isSheetOpen}
         setOpen={setIsSheetOpen}

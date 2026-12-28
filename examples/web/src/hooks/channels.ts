@@ -12,6 +12,7 @@ import {
 } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { showUndoToast } from "@/components/app-toast"
 import { useShortcut } from "@/hooks/browser"
 import { useSelectedChannelUrl } from "@/hooks/navigation"
 import { channelPath } from "@/lib/channel-link"
@@ -26,6 +27,7 @@ import {
   type ZernoIndex,
   type ZernoShared,
 } from "@/service"
+import type { AddedBy } from "zerno-core"
 
 /** The channel for what you save, `undefined` until you save something */
 export function useSavedUrl(): AutomergeUrl | undefined {
@@ -47,9 +49,6 @@ export function useChannelUrls(): AutomergeUrl[] {
   )
 }
 
-// Longer than the others, or it is gone before you notice the mistake
-export const UNDO_MS = 8000
-
 /** Takes a channel out of the sidebar, with a way to take it back */
 export function useCloseChannel() {
   const { service, workspace } = useAppContext()
@@ -66,10 +65,10 @@ export function useCloseChannel() {
       await service.channelList.reopen({ workspace, channelUrl, place })
       if (isOpen) navigate(channelPath({ channelUrl }))
     }
-    toast(name === undefined ? "Channel closed" : `#${name} closed`, {
+    showUndoToast({
+      title: name === undefined ? "Channel closed" : `#${name} closed`,
       description: "You are still a member",
-      duration: UNDO_MS,
-      action: { label: "Undo", onClick: undo },
+      onUndo: undo,
     })
   }
 }
@@ -180,6 +179,21 @@ export function useChannelContent(
   )
   const contents = useChannelContents(channelUrls)
   return channelUrl && contents.get(channelUrl)
+}
+
+// MARK: useAddedBy
+
+/** Who let them into the channel, `undefined` when it is not known */
+export function useAddedBy(
+  channel: ZernoChannel,
+  member: string /* Account id */
+): AddedBy | undefined {
+  const { service } = useAppContext()
+  const ask = useCallback(
+    () => service.channels.addedBy({ channel, member }),
+    [service, channel, member]
+  )
+  return useKeyhive<AddedBy | undefined>(ask, undefined)
 }
 
 // MARK: useChannelPower

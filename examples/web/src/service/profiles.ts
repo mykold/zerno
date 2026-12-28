@@ -2,7 +2,7 @@ import type { AutomergeUrl, DocHandle } from "zerno-core"
 import { isSignalAddress, Power, type Zerno } from "zerno-core"
 
 import type { ZernoChannel } from "./channels.js"
-import type { ContentService } from "./contents.js"
+import type { ContentService, DeviceKind } from "./contents.js"
 import { isOldChannel } from "./old-channels.js"
 import type { ZernoWorkspace } from "./workspaces.js"
 
@@ -36,6 +36,8 @@ export interface ZernoPrivacy {
   seen: boolean
   /** Missing in what was made before there was one, which is off */
   zone?: boolean
+  /** Whether it is a phone or a computer. Missing is off, as in `zone` */
+  device?: boolean
 }
 
 /** Your profile and who may know what about you */
@@ -49,8 +51,9 @@ export interface ZernoOwnProfile {
 export const DEFAULT_PRIVACY: ZernoPrivacy = {
   online: true,
   typing: true,
-  // The only one that stays: the history of a document is never deleted
+  // Every hour of it stays: the history of a document is never deleted
   seen: false,
+  device: true,
 }
 
 const HOUR = 3_600_000
@@ -172,14 +175,14 @@ export class ProfileService {
   }
 
   /**
-   * Lets everyone in the channel read your profile, later members too. Only
-   * what writers have in a channel is shown, so nothing happens for others.
+   * Lets everyone in the channel read your profile, later members too, and
+   * tells the kind of this device if you show it. Only what writers have in a channel is shown, so nothing happens for others.
    */
   async share(args: {
     workspace: DocHandle<ZernoWorkspace>
     channel: DocHandle<ZernoChannel>
   }): Promise<void> {
-    const { profileUrl, account } = args.workspace.fullDoc()
+    const { profileUrl, account, privacy, devices } = args.workspace.fullDoc()
     const channel = args.channel.fullDoc()
     if (isOldChannel(channel)) return
     const { group, shared } = channel
@@ -190,6 +193,14 @@ export class ProfileService {
     })
     if (!canEdit) return
     const index = await this.contents.index(args.channel, account)
+    let kind: DeviceKind | undefined
+    if (privacy.device) kind = devices[this.zerno.identity.id]?.kind
+    if (index.fullDoc().kind !== kind) {
+      await index.change((d) => {
+        if (kind) d.kind = kind
+        else delete d.kind
+      })
+    }
     if (index.fullDoc().profile === profileUrl) return
     await this.zerno.groups.addDocument({
       group,

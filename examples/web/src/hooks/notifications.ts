@@ -1,7 +1,19 @@
-import { useEffect, useRef, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
-import { useDocSelector, useDocument, useGroupMembers } from "zerno-react"
+import {
+  useDocHandles,
+  useDocSelector,
+  useDocument,
+  useGroupMembers,
+  useKeyhiveVersion,
+} from "zerno-react"
 
 import { useAppContext } from "@/app-context"
 import { desktop, isDesktopApp } from "@/lib/desktop"
@@ -12,6 +24,7 @@ import { openSettings } from "@/hooks/navigation"
 import { useLatestLists, useMessages } from "@/hooks/messages"
 import {
   messageText,
+  type ToldChannel,
   type ZernoChannel,
   type ZernoMessage,
   type ZernoShared,
@@ -191,6 +204,8 @@ export function useMessageNotifications(
     if (!isAway() || about === "nothing") return
     if (isDesktopApp) desktop.markUnread().catch(console.error)
     if (settings.isMuted) return
+    // Then sw.js shows it, or two of them would come
+    if (document.hidden && service.pushAddress.isTold(channelUrl)) return
 
     if (about === "forYou") fresh = fresh.filter(isForYou)
     if (fresh.length === 0) return
@@ -198,9 +213,12 @@ export function useMessageNotifications(
     if (!settings.notifications || notifyPermission() !== "granted") return
 
     const [message] = fresh
-    const text = previewOf(messageText(message), nameOf, (link) =>
-      service.notes.kindOf(link)
-    )
+    let text = "New message"
+    if (settings.showsText) {
+      text = previewOf(messageText(message), nameOf, (link) =>
+        service.notes.kindOf(link)
+      )
+    }
     let body = `${nameOf(message.author)}: ${text}`
     if (fresh.length > 1) body = `${fresh.length} new messages`
     notify(`#${channel?.name}`, {
@@ -210,6 +228,102 @@ export function useMessageNotifications(
     }).catch(console.error)
   }
   useNewMessages(messages, account, onNewMessages)
+}
+
+// MARK: While the app is closed
+
+const canPush =
+  !isDesktopApp &&
+  canNotify &&
+  "serviceWorker" in navigator &&
+  "PushManager" in window
+
+/** Whether something around passes notifications on to a closed app */
+export function useCanPush(): boolean {
+  const { push } = useAppContext().service
+  const [hasProxy, setHasProxy] = useState(false)
+  useEffect(() => {
+    if (!canPush) return
+    const find = () =>
+      push
+        .findProxy()
+        .then((proxy) => setHasProxy(proxy !== undefined))
+        .catch(console.error)
+    find()
+    window.addEventListener("online", find)
+    return () => window.removeEventListener("online", find)
+  }, [push])
+  return hasProxy
+}
+
+/** `sw.js` reads them from there */
+async function shareSettings() {
+  const { showsText, sound } = settings
+  const cache = await caches.open("zerno-settings")
+  await cache.put("/push", Response.json({ showsText, sound }))
+}
+
+/** Gives your channels the address of this device while you want to be told */
+export function usePush() {
+  const { service, workspace, account } = useAppContext()
+  const { notifications, isMuted, notifyAbout, channelNotifyAbout } =
+    useSyncExternalStore(onSettingsChange, () => settings)
+  const isOn = useCanPush() && notifications && !isMuted
+  const version = useKeyhiveVersion()
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
+  const handles = useDocHandles<ZernoChannel>(channelUrls, { suspense: false })
+  const about = useMemo(
+    () => ({ all: notifyAbout, one: channelNotifyAbout }),
+    [notifyAbout, channelNotifyAbout]
+  )
+  // One run at a time, or two of them make two addresses
+  const queue = useRef(Promise.resolve())
+
+  useEffect(() => {
+    if (!canPush) return
+    shareSettings().catch(console.error)
+    return onSettingsChange(() => shareSettings().catch(console.error))
+  }, [])
+
+  useEffect(() => {
+    if (!canPush) return
+    const settle = async () => {
+      if (Notification.permission !== "granted") return
+      if (!isOn) {
+        // Only what was turned off, not a proxy that is away for a moment
+        if (!settings.notifications || settings.isMuted) {
+          await service.pushAddress.stop(account)
+        }
+        return
+      }
+      const channels: ToldChannel[] = []
+      const pendingUrls: AutomergeUrl[] = []
+      for (const channelUrl of channelUrls) {
+        const channel = handles.get(channelUrl)
+        const wanted = about.one[channelUrl] ?? about.all
+        if (!channel) pendingUrls.push(channelUrl)
+        else if (
+          wanted !== "nothing" &&
+          service.channels.isCurrent(channel.fullDoc()) &&
+          (await service.channels.canWrite(channel.fullDoc(), account))
+        ) {
+          channels.push({ channel, about: wanted })
+        }
+      }
+      // A development build has none until it is needed
+      await navigator.serviceWorker.register("/sw.js")
+      const registration = await navigator.serviceWorker.ready
+      await service.pushAddress.settle({
+        registration,
+        account,
+        channels,
+        pendingUrls,
+      })
+    }
+    queue.current = queue.current
+      .then(settle)
+      .catch((e) => console.error("Could not share where to notify you", e))
+  }, [service, account, isOn, about, channelUrls, handles, version])
 }
 
 // MARK: New members

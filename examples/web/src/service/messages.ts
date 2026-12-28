@@ -7,11 +7,13 @@ import type { ContentService } from "./contents.js"
 import {
   isPhoto,
   isSticker,
+  isVideo,
   isVoice,
   type FileService,
   type ZernoFile,
 } from "./files.js"
 import type { OutboxService } from "./outbox.js"
+import type { PushService } from "./push.js"
 import {
   lastVote,
   toggleOption,
@@ -114,6 +116,7 @@ export function messageText(message: ZernoMessage): string {
     return files.length === 1 ? "Photo" : `${files.length} photos`
   }
   if (files.length === 1 && isVoice(files[0])) return "Voice message"
+  if (files.length === 1 && isVideo(files[0])) return "Video"
   return files.length === 1 ? files[0].name : `${files.length} files`
 }
 
@@ -131,8 +134,13 @@ export class MessageService {
   private readonly files: FileService
   private readonly contents: ContentService
   private readonly outbox: OutboxService
+  private readonly push: PushService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
   // Those whose account is not known yet are by their device
+  private readonly devices = new Map<
+    AutomergeUrl /* ZernoMessageList */,
+    string /* Device id */
+  >()
   private readonly authors = new Map<
     AutomergeUrl /* ZernoMessageList */,
     string /* Account id or Device id */
@@ -142,12 +150,14 @@ export class MessageService {
     zerno: Zerno,
     files: FileService,
     contents: ContentService,
-    outbox: OutboxService
+    outbox: OutboxService,
+    push: PushService
   ) {
     this.zerno = zerno
     this.files = files
     this.contents = contents
     this.outbox = outbox
+    this.push = push
   }
 
   /**
@@ -172,6 +182,11 @@ export class MessageService {
     return this.authors.get(listUrl)
   }
 
+  /** The device that made the list, known together with {@link author} */
+  device(listUrl: AutomergeUrl): string | undefined {
+    return this.devices.get(listUrl)
+  }
+
   /** An account, or a device if it is of none of `accounts` */
   async findAuthor(args: {
     listUrl: AutomergeUrl
@@ -182,6 +197,7 @@ export class MessageService {
     if (known && args.accounts.includes(known)) return known
     const device = await this.zerno.power.maker(args.listUrl)
     if (!device) return known
+    this.devices.set(args.listUrl, device)
     const account = await this.zerno.accounts.owner({
       device,
       accounts: args.accounts.filter((id) => ACCOUNT_ID.test(id)),
@@ -317,10 +333,34 @@ export class MessageService {
       initial,
       { group, power: Power.read() }
     )
+    // The other devices of the author change it too
+    await this.zerno.power.grant({
+      id: messageList.url,
+      member: initial.author,
+      power: Power.edit(),
+    })
     this.authors.set(messageList.url, initial.author)
+    this.devices.set(messageList.url, this.zerno.identity.id)
     const index = await this.contents.index(channel, initial.author)
     await index.change((d) => (d.messages = messageList.url))
     return messageList
+  }
+
+  /** Without the power a change would stay on this device, and nobody else see it */
+  private async findToChange(
+    listUrl: AutomergeUrl
+  ): Promise<DocHandle<ZernoMessageList>> {
+    const canChange = await this.zerno.power.hasAtLeast({
+      id: listUrl,
+      member: this.zerno.identity.id,
+      power: Power.edit(),
+    })
+    if (!canChange) {
+      throw new Error(
+        "Open Zerno on the device that you wrote it on, then try again"
+      )
+    }
+    return await this.zerno.documents.find<ZernoMessageList>(listUrl)
   }
 
   /** Resolves with the list that it is in */
@@ -370,6 +410,7 @@ export class MessageService {
       d.clock = clock
       d.messages.push(message)
     })
+    this.push.add(args.channel, message.id)
     this.outbox.add(messageList, message.id)
     await stored
     return messageList.url
@@ -422,7 +463,8 @@ export class MessageService {
       list.fullDoc().reactions[id]?.includes(args.emoji)
     )
     if (reacted.length > 0) {
-      for (const list of reacted) {
+      for (const { url } of reacted) {
+        const list = await this.findToChange(url)
         await list.change((d) => {
           const emojis = d.reactions[id]
           emojis.splice(emojis.indexOf(args.emoji), 1)
@@ -472,9 +514,7 @@ export class MessageService {
   }
 
   async edit(args: { listUrl: AutomergeUrl; id: string; content: string }) {
-    const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.listUrl
-    )
+    const messageList = await this.findToChange(args.listUrl)
     await messageList.change((d) => {
       const message = d.messages.find((message) => message.id === args.id)
       if (!message) throw new Error("Message not found")
@@ -493,9 +533,7 @@ export class MessageService {
     /** Stays as it was when only the text is corrected */
     language?: string
   }) {
-    const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.listUrl
-    )
+    const messageList = await this.findToChange(args.listUrl)
     await messageList.change((d) => {
       for (const { files = [] } of d.messages) {
         const voice = files.find(({ id }) => id === args.fileId)?.voice
@@ -511,9 +549,7 @@ export class MessageService {
   }
 
   async delete(args: { listUrl: AutomergeUrl; id: string }) {
-    const messageList = await this.zerno.documents.find<ZernoMessageList>(
-      args.listUrl
-    )
+    const messageList = await this.findToChange(args.listUrl)
     const files =
       messageList.fullDoc().messages.find((message) => message.id === args.id)
         ?.files ?? []

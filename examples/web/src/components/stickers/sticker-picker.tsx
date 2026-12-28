@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { useDocSelector, type DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { showUndoToast } from "@/components/app-toast"
 import { ActionIcon, type MenuAction } from "@/components/action-sheet"
 import { EmojiText } from "@/components/emoji"
 import { PictureEditor } from "@/components/picture-editor"
@@ -20,7 +21,7 @@ import {
 } from "@/components/ui/context-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useIsTouch } from "@/hooks/browser"
-import { UNDO_MS, useSavedUrl } from "@/hooks/channels"
+import { useSavedUrl } from "@/hooks/channels"
 import {
   useChannelStickers,
   useMyStickers,
@@ -120,12 +121,9 @@ export default function StickerPicker({
       })
       return
     }
-    toast(`Removed from #${channelName}`, {
-      duration: UNDO_MS,
-      action: {
-        label: "Undo",
-        onClick: () => service.stickers.offer(removed),
-      },
+    showUndoToast({
+      title: `Removed from #${channelName}`,
+      onUndo: () => service.stickers.offer(removed),
     })
   }
 

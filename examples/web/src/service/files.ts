@@ -33,6 +33,9 @@ const PHOTO_TYPES = [
 /** What the recorders write. Everything else that sounds is a download */
 const VOICE_TYPES = ["audio/webm", "audio/mp4"]
 
+/** What is played in its place, if the browser of the reader knows it */
+const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"]
+
 /** A file in a message. Its bytes are in `list` */
 export interface ZernoFile {
   id: string
@@ -42,6 +45,8 @@ export interface ZernoFile {
   size: number /* bytes */
   photo?: ZernoPhoto
   voice?: ZernoVoice
+  /** Only if the device of the sender could play it */
+  video?: ZernoVideo
   /** SHA-256 of a sticker: the same picture in any channel */
   sticker?: string
 }
@@ -64,6 +69,19 @@ export interface ZernoVoice {
   language?: ImmutableString
 }
 
+export interface ZernoVideo {
+  /** 0 if the file does not say it */
+  seconds: number
+  /** A frame of it, a file of its own: a video may wait until it is asked for */
+  poster: ZernoFile
+}
+
+/** A {@link ZernoVideo} before it is sent */
+export interface ZernoUnsentVideo {
+  seconds: number
+  poster: ZernoUnsentFile
+}
+
 /** A file picked on this device and not sent yet */
 export interface ZernoUnsentFile {
   id: string
@@ -72,6 +90,7 @@ export interface ZernoUnsentFile {
   bytes: Uint8Array
   photo?: ZernoPhoto
   voice?: ZernoVoice
+  video?: ZernoUnsentVideo
   sticker?: string
 }
 
@@ -86,6 +105,11 @@ export type ZernoPhotoFile = ZernoFile & { photo: ZernoPhoto }
 /** A file that passed {@link isVoice} */
 export type ZernoVoiceFile = ZernoFile & { voice: ZernoVoice }
 
+/** A file that passed {@link isVideo} */
+export type ZernoVideoFile = ZernoFile & {
+  video: ZernoVideo & { poster: ZernoPhotoFile }
+}
+
 /** A file that passed {@link isSticker} */
 export type ZernoStickerFile = ZernoPhotoFile & { sticker: string }
 
@@ -96,6 +120,14 @@ export function isPhoto(file: ZernoFile): file is ZernoPhotoFile {
 
 export function isVoice(file: ZernoFile): file is ZernoVoiceFile {
   return !!file.voice && VOICE_TYPES.includes(file.type)
+}
+
+export function isVideo(file: ZernoFile): file is ZernoVideoFile {
+  return (
+    !!file.video &&
+    VIDEO_TYPES.includes(file.type) &&
+    isPhoto(file.video.poster)
+  )
 }
 
 export function isSticker(file: ZernoFile): file is ZernoStickerFile {
@@ -185,14 +217,25 @@ export class FileService {
     file: ZernoUnsentFile
     onProgress: (bytes: number) => void
   }): Promise<ZernoFile> {
-    const list = await this.myFileList(args, args.file.bytes.length)
-    return await this.write({ ...args, list })
+    const { video, ...file } = args.file
+    let poster: ZernoFile | undefined
+    if (video) {
+      poster = await this.save({
+        ...args,
+        file: video.poster,
+        onProgress: () => {},
+      })
+    }
+    const list = await this.myFileList(args, file.bytes.length)
+    const saved = await this.write({ ...args, file, list })
+    if (video && poster) saved.video = { seconds: video.seconds, poster }
+    return saved
   }
 
   /** The same into a list that you have */
   async write<T extends ZernoFileList>(args: {
     list: DocHandle<T>
-    file: ZernoUnsentFile
+    file: Omit<ZernoUnsentFile, "video">
     onProgress?: (bytes: number) => void
   }): Promise<ZernoFile> {
     const { list } = args
@@ -245,6 +288,10 @@ export class FileService {
     // An object of one document cannot be put into another
     if (file.photo) copy.photo = { ...file.photo }
     if (file.voice) copy.voice = { ...file.voice }
+    if (file.video) {
+      const { seconds, poster } = file.video
+      copy.video = { seconds, poster: await this.copy(poster) }
+    }
     // Not the one that the sender wrote
     if (file.sticker) copy.sticker = await stickerHash(copy.bytes)
     return copy
@@ -252,6 +299,7 @@ export class FileService {
 
   /** Its bytes stay in the encrypted history of the list */
   async delete(file: ZernoFile) {
+    if (file.video) await this.delete(file.video.poster)
     const list = await this.zerno.documents.find<ZernoFileList>(file.list)
     await list.change((d) => {
       delete d.files[file.id]
@@ -264,7 +312,8 @@ export class FileService {
     size: number
   ): Promise<DocHandle<ZernoFileList>> {
     const { channel, author } = args
-    if (size > MAX_SHARED_FILE_SIZE) return await this.startFileList(channel)
+    if (size > MAX_SHARED_FILE_SIZE)
+      return await this.startFileList(channel, author)
 
     const index = await this.contents.index(channel, author)
     const { files } = index.fullDoc()
@@ -273,19 +322,27 @@ export class FileService {
       if (hasRoom(list.fullDoc(), size)) return list
     }
 
-    const list = await this.startFileList(channel)
+    const list = await this.startFileList(channel, author)
     await index.change((d) => (d.files = list.url))
     return list
   }
 
   private async startFileList(
-    channel: DocHandle<ZernoChannel>
+    channel: DocHandle<ZernoChannel>,
+    author: string
   ): Promise<DocHandle<ZernoFileList>> {
     const { group } = channel.fullDoc()
-    return await this.zerno.documents.create<ZernoFileList>(
+    const list = await this.zerno.documents.create<ZernoFileList>(
       { files: {} },
       { group, power: Power.read() }
     )
+    // A message can be deleted from any device of its author
+    await this.zerno.power.grant({
+      id: list.url,
+      member: author,
+      power: Power.edit(),
+    })
+    return list
   }
 
   /** Resolves once a relay has every change of the list, or is gone */

@@ -14,6 +14,9 @@ export function requestStorageDeletion() {
 export async function deletePendingStorage(database: string) {
   if (!localStorage.getItem(DELETE_KEY)) return
   await deleteDatabase(database)
+  const registration = await navigator.serviceWorker?.getRegistration()
+  const subscription = await registration?.pushManager?.getSubscription()
+  await subscription?.unsubscribe()
   if (desktop.build) await desktop.removePrefix("")
   if (desktop.build?.hasModels) {
     for (const [name] of await desktop.models.list()) {

@@ -1,13 +1,6 @@
 import { useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import {
-  MonitorIcon,
-  PencilIcon,
-  SmartphoneIcon,
-  TabletIcon,
-  Trash2Icon,
-  type LucideIcon,
-} from "lucide-react"
+import { PencilIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -19,16 +12,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAppContext } from "@/app-context"
+import { DEVICE_LOOKS } from "@/components/device-looks"
 import type { OwnDevice } from "@/hooks/devices"
 import type { ZernoDevice } from "@/service"
 import { formatDate, formatDaysAgo } from "@/utilities"
-
-const KINDS: Record<ZernoDevice["kind"], { label: string; icon: LucideIcon }> =
-  {
-    phone: { label: "Phone", icon: SmartphoneIcon },
-    tablet: { label: "Tablet", icon: TabletIcon },
-    desktop: { label: "Desktop", icon: MonitorIcon },
-  }
 
 // Builds before this day did not note when a device was online
 const SEEN_SINCE = new Date(2026, 11, 24).getTime()
@@ -83,7 +70,7 @@ export function DeviceRow({
     )
   }
 
-  const { icon: Icon } = KINDS[record.kind]
+  const { icon: Icon } = DEVICE_LOOKS[record.kind]
   return (
     <div className="flex min-w-0 items-center gap-2 pr-4">
       <button
@@ -199,16 +186,18 @@ function DeviceEditor({
           onValueChange={(v) => v && setKind(v as ZernoDevice["kind"])}
           aria-label="Device type"
         >
-          {Object.entries(KINDS).map(([value, { label, icon: Icon }]) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              aria-label={label}
-              className="text-muted-foreground data-[state=on]:text-foreground"
-            >
-              <Icon />
-            </ToggleGroupItem>
-          ))}
+          {Object.entries(DEVICE_LOOKS).map(
+            ([value, { label, icon: Icon }]) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                aria-label={label}
+                className="text-muted-foreground data-[state=on]:text-foreground"
+              >
+                <Icon />
+              </ToggleGroupItem>
+            )
+          )}
         </ToggleGroup>
         <Input
           value={name}

@@ -1,6 +1,7 @@
 import type { DocHandle } from "zerno-react"
 import { toast } from "sonner"
 
+import { showUploadToast } from "@/components/app-toast"
 import type { EventDraft } from "@/components/events/event-dialog"
 import type {
   EventDetails,
@@ -29,8 +30,11 @@ export async function saveFiles(
   let isShown = false
   const showProgress = () => {
     isShown = true
-    const percent = total === 0 ? 100 : Math.floor((sent / total) * 100)
-    toast.loading(`Sending ${label}, ${percent}%`, { id: toastId })
+    showUploadToast({
+      id: toastId,
+      title: `Sending ${label}`,
+      part: total === 0 ? 1 : sent / total,
+    })
   }
   // A photo on a good connection is there before anyone reads a toast
   const timer = setTimeout(showProgress, 700)

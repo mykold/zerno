@@ -14,6 +14,7 @@ import type { AutomergeUrl } from "zerno-core"
 import type { DocHandle } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { showUndoToast } from "@/components/app-toast"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -109,7 +110,7 @@ export function NoteMenu({
         run(`bring the ${what} back`, () =>
           notes.bringBack({ channel, noteUrl })
         )
-      toast(`Deleted "${title}"`, { action: { label: "Undo", onClick: undo } })
+      showUndoToast({ title: `Deleted "${title}"`, onUndo: undo })
     })
 
   return (

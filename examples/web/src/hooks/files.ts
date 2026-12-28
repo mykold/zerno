@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim"
 import { toast } from "sonner"
 import { useDocument } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
+import { downloadFile } from "@/lib/file-url"
 import { prepareFile } from "@/lib/prepare-file"
+import { prepareVideo } from "@/lib/prepare-video"
 import {
   fileChunks,
   MAX_FILE_SIZE,
@@ -63,6 +71,24 @@ function useLoadLimit(): number {
   return limit * 1024 * 1024
 }
 
+// MARK: useDownloadFile
+
+export function useDownloadFile() {
+  const { files } = useAppContext().service
+  return useCallback(
+    async (file: ZernoFile) => {
+      try {
+        downloadFile(file.name, await files.load(file))
+      } catch (e) {
+        toast.error(`Could not download ${file.name}`, {
+          description: (e as Error).message,
+        })
+      }
+    },
+    [files]
+  )
+}
+
 /** `undefined` when it cannot be sent, which is told */
 export async function prepareOrTell(
   original: File
@@ -103,6 +129,9 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     setPreparingCount((count) => count + accepted.length)
     for (const original of accepted) {
       const file = await prepareOrTell(original)
+      if (file && original.type.startsWith("video/")) {
+        file.video = await prepareVideo(original)
+      }
       if (file) update((files) => [...files, file])
       setPreparingCount((count) => count - 1)
     }

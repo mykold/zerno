@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { toast } from "sonner"
 
-import { useAppContext } from "@/app-context"
-import { fileUrl } from "@/lib/file-url"
+import { setPlayingSpeed, useMediaPlayer } from "@/hooks/media"
 import { startRecording, type VoiceRecorder } from "@/lib/voice-recorder"
 import type { ZernoUnsentFile, ZernoVoiceFile } from "@/service"
 import {
@@ -79,75 +78,30 @@ export function useVoiceRecorder(onLeave: (voice: ZernoUnsentFile) => void) {
 
 // MARK: useVoicePlayer
 
-let playing: HTMLAudioElement | undefined
-
 /** `ref` is of an `audio` element that gets the `events` */
 export function useVoicePlayer(
   file: ZernoVoiceFile,
   ref: React.RefObject<HTMLAudioElement | null>
 ) {
-  const { files } = useAppContext().service
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [at, setAt] = useState(0)
+  const player = useMediaPlayer(file, ref, "voice message")
   const speed = useSyncExternalStore(
     onSettingsChange,
     () => settings.voiceSpeed
   )
 
-  const play = async () => {
-    const audio = ref.current!
-    setIsLoading(true)
-    try {
-      if (!audio.src) {
-        audio.src = fileUrl(file.id, await files.load(file), file.type)
-        audio.currentTime = at
-      }
-      // The channel may be closed by now
-      if (ref.current) await audio.play()
-    } catch (e) {
-      // Paused before it began
-      if ((e as Error).name !== "AbortError") {
-        toast.error("Could not play the voice message", {
-          description: (e as Error).message,
-        })
-      }
-    }
-    setIsLoading(false)
-  }
-
-  const seek = (seconds: number) => {
-    setAt(seconds)
-    if (ref.current!.src) ref.current!.currentTime = seconds
-  }
-
   const changeSpeed = () => {
     const next = (VOICE_SPEEDS.indexOf(speed) + 1) % VOICE_SPEEDS.length
     changeSettings({ voiceSpeed: VOICE_SPEEDS[next] })
-    if (playing) playing.playbackRate = VOICE_SPEEDS[next]
+    setPlayingSpeed(VOICE_SPEEDS[next])
   }
 
-  const events: React.AudioHTMLAttributes<HTMLAudioElement> = {
+  const events: typeof player.events = {
+    ...player.events,
     onPlay: (e) => {
-      if (playing !== e.currentTarget) playing?.pause()
-      playing = e.currentTarget
-      playing.playbackRate = speed
-      setIsPlaying(true)
+      e.currentTarget.playbackRate = speed
+      player.events.onPlay!(e)
     },
-    onPause: () => setIsPlaying(false),
-    onTimeUpdate: (e) => setAt(e.currentTarget.currentTime),
-    onEnded: () => seek(0),
   }
 
-  return {
-    events,
-    isPlaying,
-    isLoading,
-    at,
-    speed,
-    play,
-    pause: () => ref.current!.pause(),
-    seek,
-    changeSpeed,
-  }
+  return { ...player, events, speed, changeSpeed }
 }

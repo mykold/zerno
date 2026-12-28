@@ -11,12 +11,14 @@ import { useDocSelector, usePresence, type DocHandle } from "zerno-react"
 import { useAppContext } from "@/app-context"
 import type { Member } from "@/components/member-row"
 import { useDeviceOwners, useProfile, useProfiles } from "@/hooks/accounts"
-import { useVisible } from "@/hooks/browser"
+import { useActive, useVisible } from "@/hooks/browser"
 import { useRelayConnected, useRelayOffline } from "@/hooks/relay"
 import type { ZernoChannel } from "@/service"
 
 const ONLINE_REPEAT_MS = 15_000
 const TYPING_REPEAT_MS = 3000
+// A computer left open would keep the phone silent
+const IDLE_MS = 5 * 60_000
 
 function readTrue(value: unknown): true | undefined {
   return value === true ? true : undefined
@@ -27,14 +29,15 @@ const OnlineDevicesContext = createContext(NOBODY)
 const OnlineContext = createContext(NOBODY)
 
 /**
- * Says that you are online while Zerno is on screen, unless you turned it
- * off, and listens to everyone in your channels
+ * Says that you are online while you use Zerno, unless you turned it off,
+ * and listens to everyone in your channels
  */
 export function OnlineProvider({ children }: { children: React.ReactNode }) {
-  const { workspace, account } = useAppContext()
+  const { workspace, account, service } = useAppContext()
   const isShown = useDocSelector(workspace, (d) => d.privacy.online)
   const isConnected = useRelayConnected()
   const isVisible = useVisible()
+  const isActive = useActive(IDLE_MS)
   const owners = useDeviceOwners()
   const profiles = useProfiles()
   useMarkSeen()
@@ -51,10 +54,13 @@ export function OnlineProvider({ children }: { children: React.ReactNode }) {
     repeatMs: ONLINE_REPEAT_MS,
     read: readTrue,
   })
-  const isTold = isShown && isVisible && isConnected
+  const isTold = isShown && isVisible && isActive && isConnected
   useEffect(() => share(isTold || undefined), [share, isTold])
 
   const devices = useMemo(() => new Set(heard.keys()), [heard])
+  useEffect(() => {
+    service.push.setOnline(isConnected ? devices : NOBODY)
+  }, [service, devices, isConnected])
   const accounts = useMemo(() => {
     const accounts = new Set<string>()
     if (isShown) accounts.add(account)
