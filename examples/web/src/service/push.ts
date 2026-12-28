@@ -21,6 +21,8 @@ const DAY = 24 * 60 * 60_000
 const MAX_TEXT = 300 /* characters */
 // The service has no such address any more
 const GONE = [404, 410]
+// Whoever has Zerno on screen says so every 15 s
+const WAIT_FOR_SIGN = 20_000 /* ms */
 
 /** What `sw.js` gets, it decides how much of it to show */
 export interface PushData {
@@ -28,6 +30,12 @@ export interface PushData {
   body: string
   path: string
   tag: string
+}
+
+interface Receiver {
+  account: string
+  devices: string[]
+  pushes: ZernoPush[]
 }
 
 interface Queued {
@@ -44,6 +52,7 @@ export class PushService {
   private readonly queue: Record<string /* ZernoMessage.id */, Queued>
   private readonly gone = new Set<string /* endpoint */>()
   private proxy: Promise<string | undefined> | undefined
+  private online = new Set<string /* Device id */>()
 
   constructor(args: {
     zerno: Zerno
@@ -75,6 +84,11 @@ export class PushService {
     return found
   }
 
+  /** The devices with Zerno on screen: their people see messages anyway */
+  setOnline(devices: Set<string>) {
+    this.online = devices
+  }
+
   /** Tells about the message once a relay has it, also after a restart */
   add(channel: DocHandle<ZernoChannel>, id: string) {
     this.queue[id] = { channelUrl: channel.url, at: Date.now() }
@@ -103,20 +117,59 @@ export class PushService {
 
     const data = await this.describe(channel, message)
     await Promise.all(
-      receivers.map(async (push) => {
-        const address = toAddress(push)
-        const payload = toPayload(data, push.origin.val)
-        const status = await sendPush({ proxy, address, payload })
-        if (GONE.includes(status)) this.gone.add(address.endpoint)
+      receivers.map(async (receiver) => {
+        if (await this.isHere(channel, receiver)) return
+        await Promise.all(
+          receiver.pushes.map((push) => this.send(proxy, push, data))
+        )
       })
     )
+  }
+
+  private async send(proxy: string, push: ZernoPush, data: PushData) {
+    const address = toAddress(push)
+    const payload = toPayload(data, push.origin.val)
+    const status = await sendPush({ proxy, address, payload })
+    if (GONE.includes(status)) this.gone.add(address.endpoint)
+  }
+
+  /**
+   * Whether someone has Zerno on screen, on any device. One that was online a
+   * moment ago may have lost its connection, so this waits for a new sign.
+   */
+  private async isHere(
+    channel: DocHandle<ZernoChannel>,
+    { account, devices }: Receiver
+  ): Promise<boolean> {
+    if (!devices.some((device) => this.online.has(device))) return false
+    const { profiles } = await this.contents.read(channel)
+    const url = profiles[account]
+    const profile = url && this.zerno.documents.get<ZernoProfile>(url)
+    const online = profile && readProfile(profile.fullDoc()).online
+    if (!online) return false
+
+    return await new Promise((resolve) => {
+      const finish = (isHere: boolean) => {
+        clearTimeout(timer)
+        document.removeEventListener("visibilitychange", onHidden)
+        signals.close().catch(console.warn)
+        resolve(isHere)
+      }
+      // A phone stops this page soon, better to tell twice than never
+      const onHidden = () => finish(false)
+      const signals = this.zerno.signals.open(online, ({ sender }) => {
+        if (devices.includes(sender)) finish(true)
+      })
+      const timer = setTimeout(() => finish(false), WAIT_FOR_SIGN)
+      document.addEventListener("visibilitychange", onHidden)
+    })
   }
 
   /** The devices to tell, only of those who are in the channel now */
   private async receivers(
     channel: DocHandle<ZernoChannel>,
     message: ZernoMessage
-  ): Promise<ZernoPush[]> {
+  ): Promise<Receiver[]> {
     const { pushes, messages } = await this.contents.read(channel)
     const members = await this.zerno.groups.members(channel.fullDoc().group)
     const called = new Set(mentionsIn(message))
@@ -127,18 +180,20 @@ export class PushService {
       if (author) called.add(author)
     }
 
-    const receivers: ZernoPush[] = []
+    const receivers: Receiver[] = []
     for (const { id: account } of members) {
       if (account === message.author) continue
       const theirs = pushes.filter((push) => push.account === account)
       if (theirs.length === 0) continue
       const devices = await this.zerno.accounts.devices(account)
+      const told: ZernoPush[] = []
       for (const { device, push } of theirs) {
         if (!devices.includes(device)) continue
         if (push.about.val !== "all" && !called.has(account)) continue
         if (this.gone.has(push.endpoint.val)) continue
-        receivers.push(push)
+        told.push(push)
       }
+      if (told.length > 0) receivers.push({ account, devices, pushes: told })
     }
     return receivers
   }

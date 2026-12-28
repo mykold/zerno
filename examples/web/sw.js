@@ -97,7 +97,8 @@ async function showPush(event) {
   const proposed = event.notification ?? event.data?.json().notification
   const { title, body, path, tag } = proposed.data
   const windows = await sw.clients.matchAll({ type: "window" })
-  const isOpen = windows.some((client) => client.focused)
+  // The page tells about it by itself
+  const isOpen = windows.some((client) => client.visibilityState === "visible")
   // An iPhone shows it anyway
   if (isOpen && !event.notification) return
 

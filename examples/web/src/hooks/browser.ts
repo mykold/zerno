@@ -35,6 +35,39 @@ export function useVisible() {
   return useSyncExternalStore(onVisibilityChange, () => !document.hidden)
 }
 
+const ACTIVITY = ["pointermove", "pointerdown", "keydown", "wheel", "focus"]
+
+/** Whether the person did anything here in the last `idleMs` */
+export function useActive(idleMs: number): boolean {
+  const [isActive, setIsActive] = useState(true)
+
+  useEffect(() => {
+    let last = Date.now()
+    const onActivity = () => {
+      last = Date.now()
+      setIsActive(true)
+    }
+    const check = () => {
+      if (Date.now() - last > idleMs) setIsActive(false)
+    }
+    const timer = setInterval(check, 10_000)
+    const options = { passive: true, capture: true }
+    for (const name of ACTIVITY) {
+      window.addEventListener(name, onActivity, options)
+    }
+    document.addEventListener("visibilitychange", onActivity)
+    return () => {
+      clearInterval(timer)
+      for (const name of ACTIVITY) {
+        window.removeEventListener(name, onActivity, options)
+      }
+      document.removeEventListener("visibilitychange", onActivity)
+    }
+  }, [idleMs])
+
+  return isActive
+}
+
 /** The size of the element that gets `ref`, zero until it is measured */
 export function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null)

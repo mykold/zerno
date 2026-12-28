@@ -204,6 +204,8 @@ export function useMessageNotifications(
     if (!isAway() || about === "nothing") return
     if (isDesktopApp) desktop.markUnread().catch(console.error)
     if (settings.isMuted) return
+    // Then sw.js shows it, or two of them would come
+    if (document.hidden && service.pushAddress.isTold(channelUrl)) return
 
     if (about === "forYou") fresh = fresh.filter(isForYou)
     if (fresh.length === 0) return
