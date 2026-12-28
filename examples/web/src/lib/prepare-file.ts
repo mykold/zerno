@@ -1,19 +1,30 @@
 import { stickerHash, type ZernoUnsentFile } from "@/service"
 
+/** A picture that was changed here */
+export interface DrawnPicture {
+  bitmap: ImageBitmap
+  name: string
+  type: string /* MIME, of the file that it was */
+}
+
 export interface PrepareRequest {
-  file: File
+  original: File | DrawnPicture
   isSticker: boolean
 }
 
 export type Prepared = { file: ZernoUnsentFile } | { error: Error }
 
-export async function prepareFile(file: File): Promise<ZernoUnsentFile> {
-  return await prepare({ file, isSticker: false })
+export async function prepareFile(
+  original: File | DrawnPicture
+): Promise<ZernoUnsentFile> {
+  return await prepare({ original, isSticker: false })
 }
 
 /** A picture as a sticker */
-export async function prepareSticker(file: File): Promise<ZernoUnsentFile> {
-  const prepared = await prepare({ file, isSticker: true })
+export async function prepareSticker(
+  original: DrawnPicture
+): Promise<ZernoUnsentFile> {
+  const prepared = await prepare({ original, isSticker: true })
   return { ...prepared, sticker: await stickerHash(prepared.bytes) }
 }
 

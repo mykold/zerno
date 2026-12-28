@@ -1,12 +1,16 @@
-import { FileIcon, XIcon } from "lucide-react"
+import { useState } from "react"
+import { FileIcon, PencilIcon, StickerIcon, XIcon } from "lucide-react"
 
+import { PictureEditor } from "@/components/picture-editor"
 import { UnsentPicture } from "@/components/stickers/sticker"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { UnsentSticker } from "@/hooks/stickers"
 import { fileUrl } from "@/lib/file-url"
+import type { PictureKind } from "@/lib/picture-edit"
 import type { ZernoUnsentFile } from "@/service"
 import { formatSize } from "@/utilities"
+import { cn } from "cn"
 import { UnsentVoice } from "./unsent-voice"
 
 export interface UnsentFilesProps {
@@ -16,7 +20,10 @@ export interface UnsentFilesProps {
   preparingCount: number
   /** The one whose text is made at once */
   checkedId: string | undefined
-  onChange: (file: ZernoUnsentFile) => void
+  /** `id` when the changed one has another */
+  onChange: (file: ZernoUnsentFile, id?: string) => void
+  /** The photo becomes a sticker of the message */
+  onSticker: (sticker: ZernoUnsentFile, photoId: string) => Promise<void>
   onRemove: (id: string) => void
   onRemoveSticker: () => void
 }
@@ -27,9 +34,12 @@ export function UnsentFiles({
   preparingCount,
   checkedId,
   onChange,
+  onSticker,
   onRemove,
   onRemoveSticker,
 }: UnsentFilesProps) {
+  const [editing, setEditing] = useState<Editing>()
+
   if (!sticker && files.length === 0 && preparingCount === 0) return null
   return (
     <ul
@@ -45,10 +55,9 @@ export function UnsentFiles({
       {files.map((file) => (
         <li key={file.id} className="relative shrink-0">
           {file.photo ? (
-            <img
-              src={fileUrl(file.id, [file.bytes], file.type)}
-              alt={file.name}
-              className="size-16 rounded-lg object-cover"
+            <UnsentPhoto
+              file={file}
+              onEdit={(kind) => setEditing({ file, kind })}
             />
           ) : file.voice ? (
             <UnsentVoice
@@ -76,14 +85,78 @@ export function UnsentFiles({
       ))}
       {Array.from({ length: preparingCount }, (_, i) => (
         <li key={i}>
-          <Skeleton className="size-16 rounded-lg" />
+          <Skeleton className="size-20 rounded-lg" />
         </li>
       ))}
+      {editing && (
+        <PictureEditor
+          file={editing.file}
+          kind={editing.kind}
+          onDone={async (made) => {
+            const { id } = editing.file
+            if (editing.kind === "sticker") await onSticker(made, id)
+            else onChange(made, id)
+          }}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </ul>
   )
 }
 
 // MARK: Its parts
+
+interface Editing {
+  file: ZernoUnsentFile
+  kind: PictureKind
+}
+
+interface UnsentPhotoProps {
+  file: ZernoUnsentFile
+  onEdit: (kind: PictureKind) => void
+}
+
+function UnsentPhoto({ file, onEdit }: UnsentPhotoProps) {
+  const photo = (
+    <img
+      src={fileUrl(file.id, [file.bytes], file.type)}
+      alt={file.name}
+      className="size-20 rounded-lg object-cover"
+    />
+  )
+  // Only its first frame would stay
+  if (file.type === "image/gif") return photo
+
+  const mark =
+    "pointer-events-none grid size-6 place-items-center rounded-full bg-black/60 text-white [&_svg]:size-3.5"
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Edit ${file.name}`}
+        title="Edit"
+        onClick={() => onEdit("photo")}
+        className="block cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {photo}
+        <span className={cn("absolute bottom-1 left-1", mark)}>
+          <PencilIcon />
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Make a sticker of ${file.name}`}
+        title="Make a sticker"
+        onClick={() => onEdit("sticker")}
+        className="absolute right-0 bottom-0 cursor-pointer rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className={mark}>
+          <StickerIcon />
+        </span>
+      </button>
+    </>
+  )
+}
 
 interface RemoveButtonProps {
   label: string

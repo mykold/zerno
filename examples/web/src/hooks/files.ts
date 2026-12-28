@@ -112,10 +112,9 @@ export function useUnsentFiles(channelUrl: AutomergeUrl) {
     files,
     preparingCount,
     add,
-    change: (changed: ZernoUnsentFile) =>
-      update((files) =>
-        files.map((file) => (file.id === changed.id ? changed : file))
-      ),
+    /** `id` when the changed one has another */
+    change: (changed: ZernoUnsentFile, id: string = changed.id) =>
+      update((files) => files.map((file) => (file.id === id ? changed : file))),
     remove: (id: string) =>
       update((files) => files.filter((file) => file.id !== id)),
     clear: () => update(() => []),
