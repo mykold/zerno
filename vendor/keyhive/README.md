@@ -22,7 +22,7 @@ Keyhive opens its archive and builds a cache of events on the main thread, so th
 Take the version that `@automerge/automerge-repo-keyhive` pins.
 
 1. **Try it without the patch.** Set the new version in the `catalog` of `pnpm-workspace.yaml` and remove the keyhive line from `overrides` there. Put `"catalog:"` instead of the `file:` path in the four `package.json` that have it (`git grep keyhive-0.11.0-faster`), and run `pnpm install`. If the release is about as fast as our build in step 4, delete this folder and stop here.
-2. **Move the patch.** In a clone of keyhive check out the commit of the release and run `git apply --3way faster.patch`. Each of the three parts works without the others, so drop a part that upstream has done or rewritten. Then run keyhive's own tests: `cargo test -p keyhive_crypto -p keyhive_core`.
+2. **Move the patch.** In a clone of keyhive (on Windows with `-c core.autocrlf=false`) check out the commit of the release and run `git apply --3way faster.patch`. Each of the three parts works without the others, so drop a part that upstream has done or rewritten. Then run keyhive's own tests: `cargo test -p keyhive_crypto -p keyhive_core`.
 3. **Build it.** Save the result with `git diff > faster.patch`, put the new commit and version into `build.sh`, and run `vendor/keyhive/build.sh <empty folder>`. If the name of the `.tgz` changed, change it in the same places. Then run `pnpm install`.
 4. **Compare it with the release.** Both builds open the same archive and must give the same events for everyone, and each must open what the other saved:
 

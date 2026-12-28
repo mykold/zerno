@@ -5,7 +5,7 @@
 #   vendor/keyhive/build.sh <empty folder for the sources>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-git clone -q https://github.com/inkandswitch/keyhive "$1"
+git clone -q -c core.autocrlf=false https://github.com/inkandswitch/keyhive "$1"
 cd "$1"
 git checkout -q 527c0fedb70363c1dc9697afbfe9b3d21ec0e782
 git apply "$here/faster.patch"
