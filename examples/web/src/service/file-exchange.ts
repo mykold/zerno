@@ -1,6 +1,7 @@
 import { fromHex, isSignalAddress, toHex } from "zerno-core"
 import type { Signal, SignalChannel, Zerno } from "zerno-core"
 
+import { canLinkDirectly, DirectLink } from "../lib/direct-link.js"
 import {
   countPieces,
   pieceLength,
@@ -16,7 +17,9 @@ import {
 // Pieces of large files from device to device. They go through the relay as
 // signals: it stores nothing, cannot read them, and nobody sees the address of
 // anybody else. Whoever wants a file asks in its channel and gets it at a
-// random address, part by part, so what is lost is only asked for again
+// random address, part by part, so what is lost is only asked for again.
+// Between the devices of one person the parts can go past the relay, see
+// `DirectLink`: then only the first words are signals
 
 /** A signal holds up to 64 KB */
 const PART = 60_000
@@ -29,12 +32,18 @@ const QUICK_MS = 400
 const LOST_MS = 4000
 const MIN_PARTS = 2
 const MAX_PARTS = 64
+/** More overflow a direct link, and it waits for seconds after that */
+const MAX_DIRECT_PARTS = 8
 /** Whoever is silent for so long is gone, another one is taken */
 const SILENT_MS = 10_000
 const IDLE_MS = 20_000
 
 /** Pieces that are kept in memory while their parts go */
 const MAX_READ = 8
+
+/** After that no device of yours has the file or can be reached directly */
+const FIND_MS = 1500
+const LINK_MS = 6000
 const MAX_GIVEN_AT_ONCE = 3
 /** How many times one device can take the same file in a day */
 const MAX_TIMES = 3
@@ -45,6 +54,8 @@ const TAKE = 2 // "I take it from ..."
 const ASK = 3
 const GIVE = 4
 const BYE = 5 // "I have all of it"
+const OFFER = 6 // For a direct link, from the one who takes
+const ANSWER = 7
 const HEAD = 6 /* bytes: the kind, the piece, the part */
 
 /** What is said in the channel */
@@ -54,6 +65,8 @@ interface Wish {
   key: string
   /** Nobody waits for it, so nobody is to be asked */
   isQuiet?: boolean
+  /** Only past the relay, from a device of the same person */
+  isDirect?: boolean
 }
 
 export interface FileRequest {
@@ -74,7 +87,13 @@ function readWish(bytes: Uint8Array): Wish | undefined {
     const { file, address, key } = wish
     const areKeys = [file, key].every((v) => /^[0-9a-f]{64}$/.test(v))
     return areKeys && isSignalAddress(address)
-      ? { file, address, key, isQuiet: wish.isQuiet === true }
+      ? {
+          file,
+          address,
+          key,
+          isQuiet: wish.isQuiet === true,
+          isDirect: wish.isDirect === true,
+        }
       : undefined
   } catch {
     return undefined
@@ -95,6 +114,14 @@ function readFrame(bytes: Uint8Array) {
   if (bytes.length < HEAD) return { kind: bytes[0], n: 0, part: 0 }
   const view = new DataView(bytes.buffer, bytes.byteOffset)
   return { kind: bytes[0], n: view.getUint32(1), part: view.getUint8(5) }
+}
+
+function textFrame(kind: number, text: string): Uint8Array {
+  return Uint8Array.of(kind, ...new TextEncoder().encode(text))
+}
+
+function readText(frame: Uint8Array): string {
+  return new TextDecoder().decode(frame.subarray(1))
 }
 
 async function hash(text: string): Promise<string> {
@@ -132,6 +159,12 @@ class Waiting {
   })
 }
 
+interface TakenLink {
+  to: string /* Device id */
+  direct: DirectLink
+  offer?: Uint8Array
+}
+
 /** A file that this device gets from another one, open while it is needed */
 class TakenFile {
   private readonly zerno: Zerno
@@ -140,6 +173,9 @@ class TakenFile {
   /** Of the channel, another one once someone is removed */
   liveKey: string
   isQuiet = false
+  /** Whether a device is one of yours, only for a file that goes directly */
+  private readonly isOwnDevice?: IsOwnDevice
+  private link?: TakenLink
   onGiver?: (isThere: boolean) => void
 
   /** In the order they are needed */
@@ -165,12 +201,19 @@ class TakenFile {
     zerno: Zerno,
     files: SealedFiles,
     sealed: SealedFile,
-    liveKey: string
+    liveKey: string,
+    isOwnDevice?: IsOwnDevice
   ) {
+    this.isOwnDevice = isOwnDevice
     this.zerno = zerno
     this.files = files
     this.sealed = sealed
     this.liveKey = liveKey
+  }
+
+  /** Whether somebody with the file answered */
+  get isFound(): boolean {
+    return this.link !== undefined || this.giver !== undefined
   }
 
   /** Resolves once the piece is on this device */
@@ -248,7 +291,11 @@ class TakenFile {
 
   /** So that the other side can give to somebody else */
   finish() {
-    if (this.waiting.size > 0 || !this.channel) return
+    if (this.waiting.size === 0) this.leave()
+  }
+
+  leave() {
+    if (!this.channel) return
     this.send(Uint8Array.of(BYE))
     this.close()
   }
@@ -256,6 +303,7 @@ class TakenFile {
   private close() {
     clearInterval(this.timer)
     this.setGiver(undefined)
+    this.link?.direct.close()
     this.channel?.place.close().catch(console.warn)
     this.channel?.file.close().catch(console.warn)
     this.channel = undefined
@@ -294,10 +342,16 @@ class TakenFile {
       }
     }
     if (!this.giver && this.waiting.size > 0) {
+      // Any of the first words can be lost
+      if (this.link) return void this.sendOffer(this.link).catch(console.warn)
       if (now - this.wishedAt < ASK_EVERY_MS) return
       this.wishedAt = now
       const { place } = this.channel!
-      const wish: Wish = { ...this.channel!.wish, isQuiet: this.isQuiet }
+      const wish: Wish = {
+        ...this.channel!.wish,
+        isQuiet: this.isQuiet,
+        isDirect: this.isOwnDevice !== undefined,
+      }
       const bytes = new TextEncoder().encode(JSON.stringify(wish))
       place.send(bytes).catch(console.warn)
       return
@@ -312,7 +366,22 @@ class TakenFile {
       if (this.liars.has(sender)) return
       const silentAt = this.silent.get(sender) ?? 0
       if (Date.now() - silentAt < SILENT_MS) return
+      if (this.isOwnDevice) {
+        this.connect(sender, this.isOwnDevice).catch((e) => {
+          console.warn("Could not connect directly", e)
+          this.link?.direct.close()
+        })
+        return
+      }
       this.choose(sender).catch(console.warn)
+      return
+    }
+    if (kind === ANSWER && sender === this.link?.to) {
+      const { direct } = this.link
+      direct.accept(readText(bytes)).catch((e) => {
+        console.warn("Could not connect directly", e)
+        direct.close()
+      })
       return
     }
     if (kind !== GIVE || sender !== this.giver) return
@@ -321,12 +390,44 @@ class TakenFile {
     this.fill()
   }
 
+  /** Nothing is asked for before the link is open */
+  private async connect(sender: string, isOwnDevice: IsOwnDevice) {
+    if (this.link && this.link.to !== sender) return
+    if (!this.link) {
+      const direct = new DirectLink({
+        onOpen: () => {
+          this.heardAt = Date.now()
+          this.setGiver(sender)
+          this.fill()
+        },
+        onMessage: (bytes) => this.hear({ sender, bytes }),
+        onClose: () => {
+          if (this.link?.direct !== direct) return
+          this.link = undefined
+          this.setGiver(undefined)
+        },
+      })
+      const link: TakenLink = { to: sender, direct }
+      this.link = link
+      // The offer has the address of this device
+      if (!(await isOwnDevice(sender))) return direct.close()
+      link.offer = textFrame(OFFER, await direct.offer())
+    }
+    await this.sendOffer(this.link)
+  }
+
+  private async sendOffer({ to, offer }: TakenLink) {
+    if (!offer || !this.channel) return
+    const { file } = this.channel
+    await file.send(textFrame(TAKE, to))
+    await file.send(offer)
+  }
+
   private async choose(sender: string) {
     // It did not hear that it was taken, nor what was asked after that
     this.setGiver(undefined)
-    const name = new TextEncoder().encode(sender)
     // Signals that are sent at once can come in another order
-    await this.channel?.file.send(Uint8Array.of(TAKE, ...name))
+    await this.channel?.file.send(textFrame(TAKE, sender))
     if (!this.channel || this.giver) return
     this.heardAt = Date.now()
     this.setGiver(sender)
@@ -339,7 +440,8 @@ class TakenFile {
     if (askedAt !== undefined) {
       this.asked.delete(id)
       const ms = Date.now() - askedAt
-      if (ms < QUICK_MS) this.atOnce = Math.min(MAX_PARTS, this.atOnce + 1)
+      const max = this.isOwnDevice ? MAX_DIRECT_PARTS : MAX_PARTS
+      if (ms < QUICK_MS) this.atOnce = Math.min(max, this.atOnce + 1)
       else if (ms > SLOW_MS) this.atOnce = Math.max(MIN_PARTS, this.atOnce - 1)
     }
     const piece = this.pieces.get(n)
@@ -390,7 +492,9 @@ class TakenFile {
         if (this.asked.size >= this.atOnce) return
         piece.asked.add(part)
         this.asked.set(`${n}/${part}`, Date.now())
-        this.send(frame(ASK, n, part))
+        const ask = frame(ASK, n, part)
+        if (this.link) this.link.direct.send(ask)
+        else this.send(ask)
       }
     }
   }
@@ -409,6 +513,8 @@ class GivenFile {
   private readonly onClose: () => void
   private readonly timer: ReturnType<typeof setInterval>
   private readonly read = new Map<number, Promise<Uint8Array>>()
+  private readonly isDirect: boolean
+  private link?: { direct: DirectLink; answer: Promise<Uint8Array> }
   private isTaken = false
   private heardAt = Date.now()
 
@@ -426,6 +532,7 @@ class GivenFile {
     this.files = args.files
     this.file = args.file
     this.taker = args.taker
+    this.isDirect = wish.isDirect === true
     this.me = zerno.identity.id
     this.onSent = args.onSent
     this.onClose = args.onClose
@@ -447,6 +554,7 @@ class GivenFile {
 
   close() {
     clearInterval(this.timer)
+    this.link?.direct.close()
     this.channel.close().catch(console.warn)
     this.onClose()
   }
@@ -465,8 +573,14 @@ class GivenFile {
     const { kind, n, part } = readFrame(bytes)
     if (kind === BYE) return this.close()
     if (kind === TAKE) {
-      this.isTaken = new TextDecoder().decode(bytes.subarray(1)) === this.me
+      this.isTaken = readText(bytes) === this.me
       if (!this.isTaken) this.close()
+    }
+    if (kind === OFFER && this.isTaken && this.isDirect) {
+      this.connect(readText(bytes)).catch((e) => {
+        console.warn("Could not connect directly", e)
+        this.close()
+      })
     }
     if (kind === ASK && this.isTaken) {
       this.give(n, part).catch((e) => {
@@ -474,6 +588,22 @@ class GivenFile {
         this.close()
       })
     }
+  }
+
+  private async connect(offer: string) {
+    if (!this.link) {
+      const direct = new DirectLink({
+        onMessage: (bytes) => this.hear({ sender: this.taker, bytes }),
+        onClose: () => {
+          if (this.link?.direct !== direct) return
+          this.link = undefined
+          this.close()
+        },
+      })
+      const answer = direct.answer(offer).then((sdp) => textFrame(ANSWER, sdp))
+      this.link = { direct, answer }
+    }
+    await this.channel.send(await this.link.answer)
   }
 
   private async give(n: number, part: number) {
@@ -487,11 +617,16 @@ class GivenFile {
     }
     const bytes = (await piece).subarray(part * PART, (part + 1) * PART)
     if (!this.onSent(bytes.length)) throw new Error("It was taken too often.")
-    await this.channel.send(frame(GIVE, n, part, bytes))
+    const given = frame(GIVE, n, part, bytes)
+    if (this.isDirect) this.link?.direct.send(given)
+    else await this.channel.send(given)
   }
 }
 
 // MARK: FileExchange
+
+/** Whether the device is of this account */
+export type IsOwnDevice = (device: string) => Promise<boolean>
 
 /** What you sent goes without a question */
 export async function mayGive(
@@ -507,16 +642,63 @@ export async function mayGive(
 export class FileExchange {
   private readonly zerno: Zerno
   private readonly files: SealedFiles
+  private readonly allowsDirect: () => boolean
+  private readonly isOwnDevice: IsOwnDevice
   private readonly taken = new Map<string /* ZernoFile.key */, TakenFile>()
   private readonly given = new Map<string /* Wish.address */, GivenFile>()
   private readonly sent = new Map<string, { bytes: number; since: number }>()
 
-  constructor(zerno: Zerno, files: SealedFiles) {
+  constructor(
+    zerno: Zerno,
+    files: SealedFiles,
+    allowsDirect: () => boolean,
+    isOwnDevice: IsOwnDevice
+  ) {
     this.zerno = zerno
     this.files = files
+    this.allowsDirect = () => canLinkDirectly && allowsDirect()
+    this.isOwnDevice = isOwnDevice
   }
 
   // MARK: Taking
+
+  /**
+   * From another device of yours past the relay. Throws when there is none that
+   * has it or no way to it, what came stays
+   */
+  async loadDirectly(
+    sealed: SealedFile,
+    ownKey: string,
+    options: { signal: AbortSignal; onProgress: (bytes: number) => void }
+  ): Promise<void> {
+    if (!this.allowsDirect()) throw new FileGoneError()
+    const file = new TakenFile(
+      this.zerno,
+      this.files,
+      sealed,
+      ownKey,
+      this.isOwnDevice
+    )
+    const stop = new AbortController()
+    const since = Date.now()
+    let hadGiver = false
+    const timer = setInterval(() => {
+      if (file.giver) hadGiver = true
+      else {
+        const limit = file.isFound ? LINK_MS : FIND_MS
+        if (hadGiver || Date.now() - since > limit) {
+          stop.abort(new FileGoneError())
+        }
+      }
+    }, 100)
+    try {
+      const signal = AbortSignal.any([options.signal, stop.signal])
+      await this.loadFrom(file, sealed, { ...options, signal })
+    } finally {
+      clearInterval(timer)
+      file.leave()
+    }
+  }
 
   /** The pieces that are not here, goes on until all are or it is stopped */
   async load(
@@ -529,27 +711,35 @@ export class FileExchange {
       onGiver: (isThere: boolean) => void
     }
   ): Promise<void> {
-    const { signal, onProgress, onGiver } = options
     const file = this.takenFile(sealed, liveKey)
-    file.onGiver = onGiver
+    file.onGiver = options.onGiver
     file.isQuiet = options.isQuiet
+    try {
+      await this.loadFrom(file, sealed, options)
+      file.finish()
+    } finally {
+      file.onGiver = undefined
+    }
+  }
+
+  private async loadFrom(
+    file: TakenFile,
+    sealed: SealedFile,
+    options: { signal: AbortSignal; onProgress: (bytes: number) => void }
+  ) {
+    const { signal, onProgress } = options
     const missing = await this.files.missing(sealed)
     let left = missing.length
     const tell = () =>
       onProgress(Math.max(0, sealed.size - left * SEALED_PIECE))
     if (file.giver) tell()
-    try {
-      await Promise.all(
-        missing.map(async (n) => {
-          await file.get(n, signal)
-          left--
-          tell()
-        })
-      )
-      file.finish()
-    } finally {
-      file.onGiver = undefined
-    }
+    await Promise.all(
+      missing.map(async (n) => {
+        await file.get(n, signal)
+        left--
+        tell()
+      })
+    )
   }
 
   /** One that is needed now, throws if nobody with the file is there */
@@ -585,7 +775,12 @@ export class FileExchange {
   // MARK: Giving
 
   /** Gives the others in a channel what they ask for, until it is stopped */
-  listen(liveKey: string, decide: Decide): () => void {
+  listen(
+    liveKey: string,
+    decide: Decide,
+    /** Whether only your devices hear it */
+    isOwn: () => boolean
+  ): () => void {
     let isStopped = false
     let channel: SignalChannel | undefined
     meetingPlace(liveKey)
@@ -593,7 +788,8 @@ export class FileExchange {
         if (isStopped) return
         const hear = ({ sender, bytes }: Signal) => {
           const wish = readWish(bytes)
-          if (wish) this.give(sender, wish, decide).catch(console.error)
+          if (!wish || (wish.isDirect && !isOwn())) return
+          this.give(sender, wish, decide).catch(console.error)
         }
         channel = this.zerno.signals.open(address, hear, key)
       })
@@ -612,7 +808,9 @@ export class FileExchange {
     if (!about) return
     const { size } = about
     if (!(await this.files.isComplete({ key, size }))) return
-    if (!(await mayGive(about, taker, decide, wish.isQuiet))) return
+    if (wish.isDirect) {
+      if (!this.allowsDirect() || !(await this.isOwnDevice(taker))) return
+    } else if (!(await mayGive(about, taker, decide, wish.isQuiet))) return
     if (this.given.has(wish.address)) return
     if (this.given.size >= MAX_GIVEN_AT_ONCE) return
     if (!this.count(taker, wish.file, size, 0)) return

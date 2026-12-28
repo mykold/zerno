@@ -14,7 +14,7 @@ import {
 import { onSettingsChange, settings, type LargeFilesLimit } from "@/settings"
 import { formatSize } from "@/utilities"
 import { useChannelAccounts, useDeviceOwners, useNames } from "./accounts"
-import { useChannelContents } from "./channels"
+import { useChannelContents, useSavedUrl } from "./channels"
 import { useLatestLists, useMessages } from "./messages"
 
 const QUESTION_MS = 60_000
@@ -51,6 +51,7 @@ export function useGiveFiles() {
   const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
   const channels = useDocHandles<ZernoChannel>(channelUrls, { suspense: false })
   const contents = useChannelContents(channelUrls)
+  const savedUrl = useSavedUrl()
   const owners = useDeviceOwners()
   const nameOf = useNames()
 
@@ -73,6 +74,11 @@ export function useGiveFiles() {
       return await answer
     }
   }, [owners, account, nameOf])
+
+  useEffect(() => {
+    const channel = savedUrl && channels.get(savedUrl)
+    largeFiles.own = channel ? { channel, account } : undefined
+  }, [largeFiles, channels, savedUrl, account])
 
   useEffect(() => {
     const stops: (() => void)[] = []

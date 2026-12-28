@@ -40,6 +40,8 @@ export interface ServiceOptions {
   storeUrls?: string[]
   /** Whether this device can go to a store of a channel */
   allowsStore?: (url: string) => boolean
+  /** Whether your devices can connect to each other */
+  allowsDirect?: () => boolean
 }
 
 export class Service {
@@ -91,7 +93,8 @@ export class Service {
       this.files,
       this.contents,
       sealed,
-      stores
+      stores,
+      options.allowsDirect ?? (() => false)
     )
     this.stickers = new StickerService(
       zerno,

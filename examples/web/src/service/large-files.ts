@@ -59,6 +59,8 @@ export class LargeFileService {
   private readonly sealed: SealedFiles
   private readonly stores: FileStoreService
   private readonly exchange: FileExchange
+  /** The channel for what you save: only your devices hear each other there */
+  own?: FileSource
 
   private readonly states = new Map<string /* ZernoFile.id */, LargeFileState>()
   private readonly loading = new Map<
@@ -77,13 +79,23 @@ export class LargeFileService {
     files: FileService,
     contents: ContentService,
     sealed: SealedFiles,
-    stores: FileStoreService
+    stores: FileStoreService,
+    allowsDirect: () => boolean
   ) {
     this.files = files
     this.contents = contents
     this.sealed = sealed
     this.stores = stores
-    this.exchange = new FileExchange(zerno, sealed)
+    this.exchange = new FileExchange(
+      zerno,
+      sealed,
+      allowsDirect,
+      async (device) => {
+        if (!this.own) return false
+        const devices = await zerno.accounts.devices(this.own.account)
+        return devices.includes(device)
+      }
+    )
   }
 
   state(file: ZernoLargeFile): LargeFileState {
@@ -327,7 +339,8 @@ export class LargeFileService {
       if (next === liveKey) return
       stop()
       liveKey = next
-      stop = next ? this.exchange.listen(next, decide) : () => {}
+      const isOwn = () => this.own?.channel.url === channel.url
+      stop = next ? this.exchange.listen(next, decide, isOwn) : () => {}
     }
     listen()
     channel.on("change", listen)
@@ -397,6 +410,7 @@ export class LargeFileService {
       await this.sealed.keep(sealed, id, { title: file.name, usedAt })
       const onProgress = (bytes: number) =>
         this.setState(id, { status: "loading", part: bytes / size })
+      await this.bringDirectly(sealed, { signal, onProgress })
       while (!(await this.sealed.isComplete(file))) {
         try {
           const stores = this.stores.of(from?.channel)
@@ -419,6 +433,20 @@ export class LargeFileService {
       this.setState(id, WAITING)
       if (signal.aborted && from) await this.unwant(file, from)
       throw e
+    }
+  }
+
+  /** What another device of yours does not give comes as always */
+  private async bringDirectly(
+    sealed: SealedFile,
+    options: { signal: AbortSignal; onProgress: (bytes: number) => void }
+  ) {
+    const ownKey = this.own?.channel.fullDoc().live?.key
+    if (!ownKey) return
+    try {
+      await this.exchange.loadDirectly(sealed, ownKey, options)
+    } catch (e) {
+      if (!isGone(e)) throw e
     }
   }
 

@@ -33,6 +33,7 @@ import {
   type StoredFile,
 } from "@/hooks/storage"
 import { channelPath } from "@/lib/channel-link"
+import { canLinkDirectly } from "@/lib/direct-link"
 import type { ZernoChannel } from "@/service"
 import {
   changeSettings,
@@ -61,6 +62,7 @@ function Storage() {
       <div className="grid grid-cols-1 gap-3">
         <KeepFilesSetting />
         <GiveFilesSetting />
+        {canLinkDirectly && <DirectSetting />}
       </div>
 
       <section aria-label="Everything else" className="border-t pt-3">
@@ -129,6 +131,65 @@ function GiveFilesSetting() {
         onChange={(giveFiles) => changeSettings({ giveFiles })}
         show={(option) => option[0].toUpperCase() + option.slice(1)}
       />
+    </Setting>
+  )
+}
+
+// MARK: DirectSetting
+
+function DirectSetting() {
+  const id = useId()
+  const { service, workspace } = useAppContext()
+  const [isAsking, setIsAsking] = useState(false)
+  const sendsDirectly = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.sendsDirectly
+  )
+
+  const turnOn = async () => {
+    try {
+      // The devices find each other there
+      await service.channels.saved(workspace)
+    } catch (e) {
+      const description = (e as Error).message
+      toast.error("Could not turn it on", { description })
+      return
+    }
+    changeSettings({ sendsDirectly: true })
+    setIsAsking(false)
+  }
+
+  return (
+    <Setting
+      title="Send directly between your devices"
+      about="Large files go past the server when both devices are on the same network. Turn it on for each of them"
+      htmlFor={id}
+    >
+      <Switch
+        id={id}
+        checked={sendsDirectly}
+        onCheckedChange={(isOn) => {
+          if (isOn) setIsAsking(true)
+          else changeSettings({ sendsDirectly: false })
+        }}
+      />
+      <Dialog open={isAsking} onOpenChange={setIsAsking}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send directly between your devices?</DialogTitle>
+            <DialogDescription>
+              Your devices will see the network (IP) address of each other.
+              Other people in your channels will not, their files go as before.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAsking(false)}>
+              Cancel
+            </Button>
+            <Button onClick={turnOn}>Turn on</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Setting>
   )
 }
