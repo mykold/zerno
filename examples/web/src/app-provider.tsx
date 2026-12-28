@@ -18,6 +18,7 @@ import { useChannelUrls, useReplacedChannels } from "@/hooks/channels"
 import {
   useCompact,
   useEraseRemoved,
+  useShareLists,
   useKeepStorage,
   useMigrateChannels,
 } from "@/hooks/database"
@@ -120,6 +121,7 @@ function Background() {
   useCompact()
   useMigrateChannels()
   useEraseRemoved()
+  useShareLists()
   useReplacedChannels()
   useSettleInvites()
   useShareProfile()
