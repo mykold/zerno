@@ -80,6 +80,8 @@ export interface KeptAbout {
   title?: string
   /** You sent it from this device */
   isMine?: boolean
+  /** When it was last needed, the oldest go first. Missing before 2026-12-29 */
+  usedAt?: number /* ms */
 }
 
 const KEPT_KEY = "zerno-web.large-files"
@@ -88,11 +90,17 @@ function readKept(): Kept {
   return JSON.parse(localStorage.getItem(KEPT_KEY) ?? "{}")
 }
 
+const UNWANTED_KEY = "zerno-web.unwanted-files"
+const MAX_UNWANTED = 1000
+
+function readUnwanted(): string[] /* ZernoFile.id */ {
+  return JSON.parse(localStorage.getItem(UNWANTED_KEY) ?? "[]")
+}
+
 /** A large file on this device, whole or a part of it */
-export interface KeptFile {
-  /** What it is called on the disk */
+/** `size` is what it takes here, less than the file while it loads */
+export interface KeptFile extends KeptAbout {
   name: string
-  size: number /* bytes that it takes */
   ids: string[] /* ZernoFile.id */
 }
 
@@ -204,7 +212,7 @@ export class SealedFiles {
   async keep(
     { key, size }: SealedFile,
     fileId: string,
-    { title, isMine }: Omit<KeptAbout, "size">
+    { title, isMine, usedAt = Date.now() }: Omit<KeptAbout, "size">
   ) {
     const name = await localName(key)
     const kept = readKept()
@@ -212,6 +220,7 @@ export class SealedFiles {
     if (!file.ids.includes(fileId)) file.ids.push(fileId)
     file.title = title
     if (isMine) file.isMine = true
+    file.usedAt = Math.max(file.usedAt ?? 0, usedAt)
     localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
   }
 
@@ -231,11 +240,26 @@ export class SealedFiles {
   async list(): Promise<KeptFile[]> {
     const sizes = await folderSizes(FOLDER)
     const files: KeptFile[] = []
-    for (const [name, { ids }] of Object.entries(readKept())) {
+    for (const [name, about] of Object.entries(readKept())) {
       const size = sizes.get(name)
-      if (size !== undefined) files.push({ name, size, ids })
+      if (size !== undefined) files.push({ ...about, name, size })
     }
     return files
+  }
+
+  /** You did not want them here, so they do not come back by themselves */
+  setUnwanted(fileIds: string[], isUnwanted: boolean) {
+    const unwanted = new Set(readUnwanted())
+    for (const id of fileIds) {
+      unwanted.delete(id)
+      if (isUnwanted) unwanted.add(id)
+    }
+    const newest = [...unwanted].slice(-MAX_UNWANTED)
+    localStorage.setItem(UNWANTED_KEY, JSON.stringify(newest))
+  }
+
+  isUnwanted(fileId: string): boolean {
+    return readUnwanted().includes(fileId)
   }
 
   /** Copies of opened files, they go at the next start */

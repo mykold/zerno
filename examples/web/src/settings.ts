@@ -25,6 +25,10 @@ export type Clock = (typeof CLOCKS)[number]
 export const GIVE_FILES = ["always", "ask", "never"] as const
 export type GiveFiles = (typeof GIVE_FILES)[number]
 
+/** How much large files can take on this device, in GB, 0 for no limit */
+export const LARGE_FILES_LIMITS = [1, 5, 20, 100, 0] as const
+export type LargeFilesLimit = (typeof LARGE_FILES_LIMITS)[number]
+
 export const VOICE_SPEEDS = [1, 1.5, 2] as const
 export type VoiceSpeed = (typeof VOICE_SPEEDS)[number]
 
@@ -56,6 +60,9 @@ export interface Settings {
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
   giveFiles: GiveFiles
+  /** Loads all large files by itself, for others and for later */
+  keepsFiles: boolean
+  largeFilesLimit: LargeFilesLimit
   voiceSpeed: VoiceSpeed
   /** Your voice messages get their text after they are sent */
   voiceText: boolean
@@ -89,6 +96,8 @@ export const defaultSettings: Settings = {
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
   giveFiles: detectDevice().kind === "phone" ? "ask" : "always",
+  keepsFiles: false,
+  largeFilesLimit: 0,
   voiceSpeed: 1,
   voiceText: true,
   spokenLanguage: "",
@@ -139,6 +148,8 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "clock",
   "loadLimit",
   "giveFiles",
+  "keepsFiles",
+  "largeFilesLimit",
   "voiceSpeed",
   "voiceText",
   "spokenLanguage",

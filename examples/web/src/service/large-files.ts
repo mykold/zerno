@@ -1,6 +1,7 @@
 import type { DocHandle, Zerno } from "zerno-core"
 
 import {
+  FileGoneError,
   isGone,
   type KeptFile,
   type SealedFiles,
@@ -29,6 +30,8 @@ const WANTED_MS = 7 * 24 * 60 * 60_000
 /** How long to look for somebody who is there before it is written down */
 const WANT_AFTER_MS = 6000
 const MAX_RETURNS = 3
+/** What stays free on the disk when files are loaded without a tap */
+const RESERVE = 1024 ** 3
 /** So that not everyone who has it brings it back at once */
 const MAX_DELAY_MS = 8000
 
@@ -36,6 +39,13 @@ const MAX_DELAY_MS = 8000
 export interface FileSource {
   channel: DocHandle<ZernoChannel>
   account: string
+}
+
+interface BringOptions {
+  from?: FileSource
+  /** Nobody waits for it: gives up when nobody who is online has it */
+  isQuiet: boolean
+  usedAt: number /* ms */
 }
 
 /**
@@ -51,11 +61,14 @@ export class LargeFileService {
   private readonly states = new Map<string /* ZernoFile.id */, LargeFileState>()
   private readonly loading = new Map<
     string /* ZernoFile.id */,
-    { controller: AbortController; done: Promise<void> }
+    { controller: AbortController; done: Promise<void>; isQuiet: boolean }
   >()
   private readonly returning = new Set<string /* ZernoFile.id */>()
   private readonly returned = new Map<string /* ZernoFile.id */, number>()
   private readonly listeners = new Set<() => void>()
+  /** How much all of them can take on this device */
+  private limit = Infinity /* bytes */
+  private keeping: Promise<void> = Promise.resolve()
 
   constructor(
     zerno: Zerno,
@@ -71,6 +84,15 @@ export class LargeFileService {
 
   state(file: ZernoLargeFile): LargeFileState {
     return this.states.get(file.id) ?? WAITING
+  }
+
+  /** Changes when one gets here or goes */
+  countLoaded(): number {
+    let count = 0
+    for (const { status } of this.states.values()) {
+      if (status === "loaded") count++
+    }
+    return count
   }
 
   onChange(listener: () => void): () => void {
@@ -90,21 +112,129 @@ export class LargeFileService {
    * does not have it, asks in the channel and waits for somebody who does
    */
   async load(file: ZernoLargeFile, from?: FileSource): Promise<void> {
-    let loading = this.loading.get(file.id)
-    if (!loading) {
-      const controller = new AbortController()
-      const done = this.bring(file, controller.signal, from)
-      loading = { controller, done }
-      this.loading.set(file.id, loading)
-      done.catch(() => {}).finally(() => this.loading.delete(file.id))
-    }
-    await loading.done
+    this.sealed.setUnwanted([file.id], false)
+    const loading = this.loading.get(file.id)
+    if (loading?.isQuiet) {
+      loading.controller.abort()
+      await loading.done.catch(() => {})
+    } else if (loading) return await loading.done
+
+    await this.makeRoom(file, Date.now())
+    await this.start(file, { from, isQuiet: false, usedAt: Date.now() })
   }
 
   /** What came already stays for the next time */
   stop(file: ZernoLargeFile) {
-    this.loading.get(file.id)?.controller.abort()
+    const loading = this.loading.get(file.id)
+    if (loading?.isQuiet) this.sealed.setUnwanted([file.id], true)
+    loading?.controller.abort()
   }
+
+  private async start(file: ZernoLargeFile, options: BringOptions) {
+    // Two taps at once
+    const before = this.loading.get(file.id)
+    if (before) return await before.done
+    const controller = new AbortController()
+    const done = this.bring(file, controller.signal, options)
+    const { isQuiet } = options
+    this.loading.set(file.id, { controller, done, isQuiet })
+    try {
+      await done
+    } finally {
+      this.loading.delete(file.id)
+    }
+  }
+
+  // MARK: Keeping
+
+  setLimit(bytes: number) {
+    this.limit = bytes
+  }
+
+  /** What would have to go for a smaller limit, the oldest first */
+  async overLimit(bytes: number): Promise<KeptFile[]> {
+    return (await this.toRemove(bytes, Infinity)).files
+  }
+
+  /**
+   * Loads what is not here without a tap, one after another. Whoever has it is
+   * not asked, and nothing newer goes to make room for it
+   */
+  async keepAll(
+    files: { file: ZernoLargeFile; createdAt: number }[],
+    from: FileSource,
+    signal: AbortSignal
+  ): Promise<void> {
+    const before = this.keeping
+    const run = async () => {
+      await before
+      for (const { file, createdAt } of files) {
+        if (signal.aborted) return
+        try {
+          await this.keepOne(file, createdAt, from)
+        } catch (e) {
+          const { name } = e as Error
+          if (name === "AbortError" || isGone(e)) continue
+          console.warn(`Could not keep ${file.name}`, e)
+        }
+      }
+    }
+    this.keeping = run()
+    await this.keeping
+  }
+
+  private async keepOne(
+    file: ZernoLargeFile,
+    createdAt: number,
+    from: FileSource
+  ) {
+    if (this.loading.has(file.id) || this.sealed.isUnwanted(file.id)) return
+    if (await this.sealed.isComplete(file)) return
+    if ((await this.sealed.largestHere()) < file.size + RESERVE) return
+    if (!(await this.makeRoom(file, createdAt, true))) return
+    await this.start(file, { from, isQuiet: true, usedAt: createdAt })
+  }
+
+  /** `false` if there is not enough of what was last needed before `usedAt` */
+  private async makeRoom(
+    { id, size }: ZernoLargeFile,
+    usedAt: number,
+    onlyIfFits = false
+  ): Promise<boolean> {
+    if (this.limit === Infinity) return true
+    const { files, fits } = await this.toRemove(this.limit - size, usedAt, id)
+    if (onlyIfFits && !fits) return false
+    for (const kept of files) await this.drop(kept)
+    return fits
+  }
+
+  /** What you sent stays, maybe nobody else has it */
+  private async toRemove(limit: number, usedAt: number, exceptId?: string) {
+    let total = 0
+    const old: KeptFile[] = []
+    for (const kept of await this.sealed.list()) {
+      if (exceptId && kept.ids.includes(exceptId)) continue
+      total += kept.size
+      const isLoading = kept.ids.some((id) => this.loading.has(id))
+      if (kept.isMine || isLoading || (kept.usedAt ?? 0) >= usedAt) continue
+      old.push(kept)
+    }
+    old.sort((a, b) => (a.usedAt ?? 0) - (b.usedAt ?? 0))
+    const files: KeptFile[] = []
+    for (const kept of old) {
+      if (total <= limit) break
+      files.push(kept)
+      total -= kept.size
+    }
+    return { files, fits: total <= limit }
+  }
+
+  private async drop(kept: KeptFile) {
+    await this.sealed.remove(kept)
+    for (const id of kept.ids) this.setState(id, WAITING)
+  }
+
+  // MARK: Reading
 
   /** The whole file, once it is loaded */
   async open(file: ZernoLargeFile): Promise<File> {
@@ -117,6 +247,8 @@ export class LargeFileService {
     from?: FileSource
   ): Promise<(n: number) => Promise<ArrayBuffer>> {
     const sealed = await this.files.sealedOf(file)
+    this.sealed.setUnwanted([file.id], false)
+    await this.makeRoom(file, Date.now())
     await this.sealed.keep(sealed, file.id, { title: file.name })
     return async (n) => {
       try {
@@ -161,8 +293,8 @@ export class LargeFileService {
       loading?.controller.abort()
       await loading?.done.catch(() => {})
     }
-    await this.sealed.remove(kept)
-    for (const id of kept.ids) this.setState(id, WAITING)
+    this.sealed.setUnwanted(kept.ids, true)
+    await this.drop(kept)
   }
 
   /** Whether others can load it while everyone who has it is away */
@@ -234,13 +366,13 @@ export class LargeFileService {
   private async bring(
     file: ZernoLargeFile,
     signal: AbortSignal,
-    from?: FileSource
+    { from, isQuiet, usedAt }: BringOptions
   ) {
     const { id, size } = file
     this.setState(id, { status: "loading", part: 0 })
     try {
       const sealed = await this.files.sealedOf(file)
-      await this.sealed.keep(sealed, id, { title: file.name })
+      await this.sealed.keep(sealed, id, { title: file.name, usedAt })
       const onProgress = (bytes: number) =>
         this.setState(id, { status: "loading", part: bytes / size })
       while (!(await this.sealed.isComplete(file))) {
@@ -248,7 +380,14 @@ export class LargeFileService {
           await this.sealed.load(sealed, { signal, onProgress })
         } catch (e) {
           if (!isGone(e) || !from) throw e
-          await this.borrow({ file, sealed, from, signal, onProgress })
+          await this.borrow({
+            file,
+            sealed,
+            from,
+            isQuiet,
+            signal,
+            onProgress,
+          })
         }
       }
       this.setState(id, LOADED)
@@ -265,10 +404,11 @@ export class LargeFileService {
     file: ZernoLargeFile
     sealed: SealedFile
     from: FileSource
+    isQuiet: boolean
     signal: AbortSignal
     onProgress: (bytes: number) => void
   }) {
-    const { file, sealed, from, onProgress } = args
+    const { file, sealed, from, isQuiet, onProgress } = args
     const stop = new AbortController()
     const signal = AbortSignal.any([args.signal, stop.signal])
     const { live } = from.channel.fullDoc()
@@ -279,13 +419,14 @@ export class LargeFileService {
       const onGiver = (isThere: boolean) => {
         if (!isThere) this.setState(file.id, { status: "asked" })
       }
-      const options = { signal, onProgress, onGiver }
+      const options = { signal, isQuiet, onProgress, onGiver }
       waits.push(this.exchange.load(sealed, live.key, options))
     }
     // For who has it and opens Zerno later
     let isWritten = false
     const timer = setInterval(() => {
       if (isWritten || this.exchange.isGiven(sealed)) return
+      if (isQuiet) return stop.abort(new FileGoneError())
       isWritten = true
       this.want(file, from).catch(console.error)
     }, WANT_AFTER_MS)

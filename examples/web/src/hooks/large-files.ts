@@ -1,17 +1,28 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react"
+import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
-import { useDocHandles, useDocSelector } from "zerno-react"
+import { useDocHandle, useDocHandles, useDocSelector } from "zerno-react"
 
 import { useAppContext } from "@/app-context"
-import type { Decide, FileRequest, ZernoChannel } from "@/service"
-import { settings } from "@/settings"
+import {
+  isLarge,
+  type Decide,
+  type FileRequest,
+  type ZernoChannel,
+  type ZernoLargeFile,
+} from "@/service"
+import { onSettingsChange, settings, type LargeFilesLimit } from "@/settings"
 import { formatSize } from "@/utilities"
-import { useDeviceOwners, useNames } from "./accounts"
+import { useChannelAccounts, useDeviceOwners, useNames } from "./accounts"
 import { useChannelContents } from "./channels"
+import { useLatestLists, useMessages } from "./messages"
 
 const QUESTION_MS = 60_000
 /** Whoever waits for a file keeps asking, you are asked only once */
 const REMEMBER_MS = 60 * 60_000
+/** What nobody online had is looked for again */
+const KEEP_AGAIN_MS = 10 * 60_000
+const SEARCH_TIMEOUT_MS = 60_000
 
 const answers = new Map<string /* device and file */, Promise<boolean>>()
 
@@ -50,6 +61,7 @@ export function useGiveFiles() {
       if (owner === account) return true
       if (!owner || settings.giveFiles === "never") return false
       if (settings.giveFiles === "always") return true
+      if (request.isQuiet) return false
 
       const id = `${request.device} ${request.title} ${request.size}`
       let answer = answers.get(id)
@@ -80,4 +92,77 @@ export function useGiveFiles() {
         .catch(console.error)
     }
   }, [largeFiles, contents])
+}
+
+// MARK: useKeepFiles
+
+export function limitInBytes(limit: LargeFilesLimit): number {
+  return limit === 0 ? Infinity : limit * 1024 ** 3
+}
+
+export function useLargeFilesLimit() {
+  const { largeFiles } = useAppContext().service
+  const limit = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.largeFilesLimit
+  )
+  useEffect(() => largeFiles.setLimit(limitInBytes(limit)), [largeFiles, limit])
+}
+
+export function useKeepsFiles(): boolean {
+  return useSyncExternalStore(onSettingsChange, () => settings.keepsFiles)
+}
+
+/** Loads every large file of the channel, the newest first */
+export function useKeepFiles(channelUrl: AutomergeUrl) {
+  const { service, account } = useAppContext()
+  const channel = useDocHandle<ZernoChannel>(channelUrl, { suspense: false })
+  const accounts = useChannelAccounts()
+  const messages = useMessages(useLatestLists(channelUrl))
+  // Not on every message
+  const newest = useMemo(() => {
+    const ids: string[] = []
+    for (const { files = [] } of messages) {
+      for (const file of files) if (isLarge(file)) ids.push(file.id)
+    }
+    return ids.join()
+  }, [messages])
+
+  useEffect(() => {
+    if (!channel) return
+    const stop = new AbortController()
+    const run = async () => {
+      const files: { file: ZernoLargeFile; createdAt: number }[] = []
+      const signal = AbortSignal.any([
+        stop.signal,
+        AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+      ])
+      for await (const { found } of service.messages.search({
+        channels: [channel],
+        accounts,
+        matches: ({ files = [] }) => files.some(isLarge),
+        signal,
+      })) {
+        for (const { message } of found) {
+          const { createdAt, files: all = [] } = message
+          for (const file of all) {
+            if (isLarge(file)) files.push({ file, createdAt })
+          }
+        }
+      }
+      files.sort((a, b) => b.createdAt - a.createdAt)
+      await service.largeFiles.keepAll(files, { channel, account }, stop.signal)
+    }
+    const start = () => {
+      run().catch((e) => {
+        if (!stop.signal.aborted) console.warn("Could not keep the files", e)
+      })
+    }
+    start()
+    const timer = setInterval(start, KEEP_AGAIN_MS)
+    return () => {
+      clearInterval(timer)
+      stop.abort()
+    }
+  }, [service, account, accounts, channel, newest])
 }

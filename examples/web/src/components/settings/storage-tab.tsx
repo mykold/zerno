@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react"
+import { useId, useState, useSyncExternalStore } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { FileIcon, FilmIcon, Trash2Icon } from "lucide-react"
 import { useNavigate } from "react-router"
@@ -21,6 +21,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
+import { limitInBytes, useKeepsFiles } from "@/hooks/large-files"
 import { closeSettings, useSettingsDialog } from "@/hooks/navigation"
 import {
   useServerCopies,
@@ -35,8 +37,10 @@ import type { ZernoChannel } from "@/service"
 import {
   changeSettings,
   GIVE_FILES,
+  LARGE_FILES_LIMITS,
   onSettingsChange,
   settings,
+  type LargeFilesLimit,
 } from "@/settings"
 import { formatDay } from "@/utilities"
 
@@ -54,7 +58,10 @@ function Storage() {
   return (
     <div className="grid grid-cols-1 gap-6">
       <LargeFiles use={use} onChange={refresh} />
-      <GiveFilesSetting />
+      <div className="grid grid-cols-1 gap-3">
+        <KeepFilesSetting />
+        <GiveFilesSetting />
+      </div>
 
       <section aria-label="Everything else" className="border-t pt-3">
         {use.temporary > 0 && (
@@ -80,6 +87,25 @@ function Storage() {
         </Setting>
       </section>
     </div>
+  )
+}
+
+// MARK: KeepFilesSetting
+
+function KeepFilesSetting() {
+  const id = useId()
+  return (
+    <Setting
+      title="Keep all large files"
+      about="Loads them by itself, so others can get them here when the sender is away"
+      htmlFor={id}
+    >
+      <Switch
+        id={id}
+        checked={useKeepsFiles()}
+        onCheckedChange={(keepsFiles) => changeSettings({ keepsFiles })}
+      />
+    </Setting>
   )
 }
 
@@ -117,6 +143,21 @@ interface LargeFilesProps {
 function LargeFiles({ use, onChange }: LargeFilesProps) {
   const { files, isDone } = useStoredFiles(use.files)
   const [toRemove, setToRemove] = useState<StoredFile[]>()
+  /** Waits until what is over it is removed */
+  const [nextLimit, setNextLimit] = useState<LargeFilesLimit>()
+  const { largeFiles } = useAppContext().service
+  const limit = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.largeFilesLimit
+  )
+
+  const changeLimit = async (largeFilesLimit: LargeFilesLimit) => {
+    const over = await largeFiles.overLimit(limitInBytes(largeFilesLimit))
+    const names = new Set(over.map(({ name }) => name))
+    if (names.size === 0) return changeSettings({ largeFilesLimit })
+    setNextLimit(largeFilesLimit)
+    setToRemove(files.filter(({ name }) => names.has(name)))
+  }
 
   let total = 0
   const channels = new Map<AutomergeUrl | undefined, StoredFile[]>()
@@ -142,6 +183,27 @@ function LargeFiles({ use, onChange }: LargeFilesProps) {
             Remove all
           </Button>
         )}
+      </Setting>
+
+      <Setting
+        title="Limit, GB"
+        about="The oldest go first when there is no room. Those that you sent stay"
+        wraps
+      >
+        <Choice
+          label="Limit of large files, GB"
+          value={limit}
+          options={LARGE_FILES_LIMITS}
+          onChange={(limit) => {
+            changeLimit(limit).catch((e: Error) =>
+              toast.error("Could not change the limit", {
+                description: e.message,
+              })
+            )
+          }}
+          show={(limit) => limit || "None"}
+          isDisabled={() => !isDone}
+        />
       </Setting>
 
       {files.length === 0 && (
@@ -176,8 +238,17 @@ function LargeFiles({ use, onChange }: LargeFilesProps) {
       {toRemove && (
         <RemoveDialog
           files={toRemove}
-          onClose={() => setToRemove(undefined)}
-          onRemoved={onChange}
+          isForLimit={nextLimit !== undefined}
+          onClose={() => {
+            setToRemove(undefined)
+            setNextLimit(undefined)
+          }}
+          onRemoved={() => {
+            if (nextLimit !== undefined) {
+              changeSettings({ largeFilesLimit: nextLimit })
+            }
+            onChange()
+          }}
         />
       )}
     </section>
@@ -264,11 +335,18 @@ function aboutRemoving(files: StoredFile[], copies: ServerCopies): string {
 
 interface RemoveDialogProps {
   files: StoredFile[]
+  /** All of them have to go */
+  isForLimit: boolean
   onClose: () => void
   onRemoved: () => void
 }
 
-function RemoveDialog({ files, onClose, onRemoved }: RemoveDialogProps) {
+function RemoveDialog({
+  files,
+  isForLimit,
+  onClose,
+  onRemoved,
+}: RemoveDialogProps) {
   const { largeFiles } = useAppContext().service
   const copies = useServerCopies(files)
   const [isRemoving, setIsRemoving] = useState(false)
@@ -306,7 +384,7 @@ function RemoveDialog({ files, onClose, onRemoved }: RemoveDialogProps) {
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          {others.length > 0 && others.length < files.length && (
+          {!isForLimit && others.length > 0 && others.length < files.length && (
             <Button
               variant="outline"
               disabled={isRemoving}

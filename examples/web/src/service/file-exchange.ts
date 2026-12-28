@@ -44,6 +44,7 @@ const HAVE = 1 // "I have it"
 const TAKE = 2 // "I take it from ..."
 const ASK = 3
 const GIVE = 4
+const BYE = 5 // "I have all of it"
 const HEAD = 6 /* bytes: the kind, the piece, the part */
 
 /** What is said in the channel */
@@ -51,6 +52,8 @@ interface Wish {
   file: string /* ZernoFile.key, hex */
   address: string /* Signal address */
   key: string
+  /** Nobody waits for it, so nobody is to be asked */
+  isQuiet?: boolean
 }
 
 export interface FileRequest {
@@ -58,6 +61,8 @@ export interface FileRequest {
   size: number
   /** Missing for a file from before 2026-12-29 */
   title?: string
+  /** The other device keeps all files, nobody waits there */
+  isQuiet: boolean
 }
 
 /** Whether the device gives a file that somebody else sent */
@@ -65,10 +70,11 @@ export type Decide = (request: FileRequest) => Promise<boolean>
 
 function readWish(bytes: Uint8Array): Wish | undefined {
   try {
-    const { file, address, key } = JSON.parse(new TextDecoder().decode(bytes))
+    const wish = JSON.parse(new TextDecoder().decode(bytes))
+    const { file, address, key } = wish
     const areKeys = [file, key].every((v) => /^[0-9a-f]{64}$/.test(v))
     return areKeys && isSignalAddress(address)
-      ? { file, address, key }
+      ? { file, address, key, isQuiet: wish.isQuiet === true }
       : undefined
   } catch {
     return undefined
@@ -133,6 +139,7 @@ class TakenFile {
   private readonly sealed: SealedFile
   /** Of the channel, another one once someone is removed */
   liveKey: string
+  isQuiet = false
   onGiver?: (isThere: boolean) => void
 
   /** In the order they are needed */
@@ -239,6 +246,13 @@ class TakenFile {
       .finally(() => (this.opening = undefined))
   }
 
+  /** So that the other side can give to somebody else */
+  finish() {
+    if (this.waiting.size > 0 || !this.channel) return
+    this.send(Uint8Array.of(BYE))
+    this.close()
+  }
+
   private close() {
     clearInterval(this.timer)
     this.setGiver(undefined)
@@ -282,7 +296,8 @@ class TakenFile {
     if (!this.giver && this.waiting.size > 0) {
       if (now - this.wishedAt < ASK_EVERY_MS) return
       this.wishedAt = now
-      const { place, wish } = this.channel!
+      const { place } = this.channel!
+      const wish: Wish = { ...this.channel!.wish, isQuiet: this.isQuiet }
       const bytes = new TextEncoder().encode(JSON.stringify(wish))
       place.send(bytes).catch(console.warn)
       return
@@ -448,6 +463,7 @@ class GivenFile {
     if (sender !== this.taker) return
     this.heardAt = Date.now()
     const { kind, n, part } = readFrame(bytes)
+    if (kind === BYE) return this.close()
     if (kind === TAKE) {
       this.isTaken = new TextDecoder().decode(bytes.subarray(1)) === this.me
       if (!this.isTaken) this.close()
@@ -481,9 +497,10 @@ class GivenFile {
 export async function mayGive(
   { isMine, size, title }: KeptAbout,
   device: string,
-  decide: Decide
+  decide: Decide,
+  isQuiet = false
 ): Promise<boolean> {
-  return isMine || (await decide({ device, size, title }))
+  return isMine || (await decide({ device, size, title, isQuiet }))
 }
 
 /** Large files from device to device, while both are online */
@@ -507,6 +524,7 @@ export class FileExchange {
     liveKey: string,
     options: {
       signal: AbortSignal
+      isQuiet: boolean
       onProgress: (bytes: number) => void
       onGiver: (isThere: boolean) => void
     }
@@ -514,6 +532,7 @@ export class FileExchange {
     const { signal, onProgress, onGiver } = options
     const file = this.takenFile(sealed, liveKey)
     file.onGiver = onGiver
+    file.isQuiet = options.isQuiet
     const missing = await this.files.missing(sealed)
     let left = missing.length
     const tell = () =>
@@ -527,6 +546,7 @@ export class FileExchange {
           tell()
         })
       )
+      file.finish()
     } finally {
       file.onGiver = undefined
     }
@@ -535,6 +555,7 @@ export class FileExchange {
   /** One that is needed now, throws if nobody with the file is there */
   async piece(sealed: SealedFile, liveKey: string, n: number) {
     const file = this.takenFile(sealed, liveKey)
+    file.isQuiet = false
     const stop = new AbortController()
     const timer = setInterval(() => {
       if (!file.giver) stop.abort(new FileGoneError())
@@ -591,7 +612,7 @@ export class FileExchange {
     if (!about) return
     const { size } = about
     if (!(await this.files.isComplete({ key, size }))) return
-    if (!(await mayGive(about, taker, decide))) return
+    if (!(await mayGive(about, taker, decide, wish.isQuiet))) return
     if (this.given.has(wish.address)) return
     if (this.given.size >= MAX_GIVEN_AT_ONCE) return
     if (!this.count(taker, wish.file, size, 0)) return

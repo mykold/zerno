@@ -1,8 +1,9 @@
 import { useCallback, useState, useSyncExternalStore } from "react"
 import useSound from "use-sound"
 import type { AutomergeUrl } from "zerno-core"
+import { useDocSelector } from "zerno-react"
 
-import { AppContextProvider } from "@/app-context"
+import { AppContextProvider, useAppContext } from "@/app-context"
 import { JoinChannelDialog } from "@/components/join-channel-dialog"
 import { LanguagesDialog } from "@/components/languages-dialog"
 import { LinkDeviceDialog } from "@/components/link-device-dialog"
@@ -22,7 +23,12 @@ import {
   useKeepStorage,
   useMigrateChannels,
 } from "@/hooks/database"
-import { useGiveFiles } from "@/hooks/large-files"
+import {
+  useGiveFiles,
+  useKeepFiles,
+  useKeepsFiles,
+  useLargeFilesLimit,
+} from "@/hooks/large-files"
 import { useInstallToast } from "@/hooks/install"
 import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
 import {
@@ -57,6 +63,7 @@ export function AppProvider({
     onSettingsChange,
     () => settings.sound || settings.notifications
   )
+  const keepsFiles = useKeepsFiles()
   const [problem, setProblem] = useState(initialProblem)
   const [hasSkippedPrivacy, setHasSkippedPrivacy] = useState(false)
   const [workspaceUrl, setWorkspaceUrl] = useState(() => {
@@ -109,6 +116,7 @@ export function AppProvider({
           <Background />
           {isNotified && <MessageNotifications />}
           {hasSkippedPrivacy && <PrivacyDefaultsToast />}
+          {keepsFiles && <KeepFiles />}
           <Tour />
         </OnlineProvider>
       </ProfilesProvider>
@@ -126,11 +134,28 @@ function Background() {
   useReplacedChannels()
   useSettleInvites()
   useGiveFiles()
+  useLargeFilesLimit()
   useShareProfile()
   useMarkDevice()
   useJoinNotifications()
   usePush()
   useOpenedPaths()
+  return null
+}
+
+// MARK: KeepFiles
+
+function KeepFiles() {
+  const { workspace } = useAppContext()
+  // With the one for what you save
+  const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
+  return channelUrls.map((channelUrl) => (
+    <KeepChannelFiles key={channelUrl} channelUrl={channelUrl} />
+  ))
+}
+
+function KeepChannelFiles({ channelUrl }: { channelUrl: AutomergeUrl }) {
+  useKeepFiles(channelUrl)
   return null
 }
 

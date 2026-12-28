@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import type { AutomergeUrl } from "@automerge/automerge-repo"
 import { toast } from "sonner"
 import { useDocHandles, useDocSelector } from "zerno-react"
@@ -44,6 +44,10 @@ export function useStorage() {
   const { largeFiles } = useAppContext().service
   const [use, setUse] = useState<StorageUse>()
   const [reads, setReads] = useState(0)
+  const loaded = useSyncExternalStore(
+    useCallback((onChange) => largeFiles.onChange(onChange), [largeFiles]),
+    () => largeFiles.countLoaded()
+  )
 
   useEffect(() => {
     const read = async () => {
@@ -62,7 +66,7 @@ export function useStorage() {
     read().catch((e: Error) =>
       toast.error("Could not read the storage", { description: e.message })
     )
-  }, [largeFiles, reads])
+  }, [largeFiles, reads, loaded])
 
   return { use, refresh: () => setReads((reads) => reads + 1) }
 }
