@@ -484,6 +484,8 @@ export class MessageService {
     listUrl: AutomergeUrl
     fileId: string
     text: string
+    /** Stays as it was when only the text is corrected */
+    language?: string
   }) {
     const messageList = await this.zerno.documents.find<ZernoMessageList>(
       args.listUrl
@@ -493,6 +495,9 @@ export class MessageService {
         const voice = files.find(({ id }) => id === args.fileId)?.voice
         if (!voice) continue
         voice.text = new ImmutableString(args.text)
+        if (args.language) {
+          voice.language = new ImmutableString(args.language)
+        }
         return
       }
       throw new Error("Message not found")

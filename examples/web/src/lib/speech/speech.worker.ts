@@ -218,11 +218,10 @@ class Engine {
   }
 
   /** `undefined` when nobody speaks */
-  detect(samples: Float32Array): string | undefined {
+  detect(samples: Float32Array, languages: string[]): string | undefined {
     const part = samples.subarray(0, LANGUAGE_PART)
-    const candidates = PACKS.flatMap(({ languages }) => languages)
     return this.lend(
-      [bytesOf(part), cText(candidates.join()), new Uint8Array(32)],
+      [bytesOf(part), cText(languages.join()), new Uint8Array(32)],
       (samplesAt, candidatesAt, languageAt) => {
         const found = this.api.tinylid_detect(
           this.detector,
@@ -319,16 +318,17 @@ let engine: Promise<Engine> | undefined
 async function listen(
   files: ModelFiles,
   samples: Float32Array,
-  asked?: string
+  languages: string[]
 ): Promise<Heard> {
   engine ??= Engine.open(files)
   const opened = await engine
-  const language = asked ?? opened.detect(samples)
+  const language =
+    languages.length === 1 ? languages[0] : opened.detect(samples, languages)
   if (!language) return { text: "" }
   if (!(await packsOnDevice(files)).includes(packOf(language)!.id)) {
     return { missing: language }
   }
-  return { text: await opened.transcribe(samples, language) }
+  return { text: await opened.transcribe(samples, language), language }
 }
 
 async function answer(request: SpeechRequest): Promise<unknown> {
@@ -349,7 +349,7 @@ async function answer(request: SpeechRequest): Promise<unknown> {
       await removePack(files, request.pack)
       return
     case "listen":
-      return await listen(files, request.samples, request.language)
+      return await listen(files, request.samples, request.languages)
   }
 }
 

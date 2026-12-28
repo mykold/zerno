@@ -3,6 +3,7 @@ import { ImmutableString } from "@automerge/automerge"
 import { MicIcon, TextIcon } from "lucide-react"
 
 import { IconAction } from "@/components/icon-action"
+import { LanguageMenu } from "@/components/language-menu"
 import { SpokenTextStatus } from "@/components/spoken-text-status"
 import { Textarea } from "@/components/ui/textarea"
 import { useSpokenText } from "@/hooks/voice-text"
@@ -25,11 +26,16 @@ export function UnsentVoice({
   isChecked,
   onChange,
 }: UnsentVoiceProps) {
-  const setText = (text: string) =>
-    onChange({ ...file, voice: { ...voice, text: new ImmutableString(text) } })
-  const { state, make, download } = useSpokenText({
+  const change = (changes: Partial<ZernoVoice>) =>
+    onChange({ ...file, voice: { ...voice, ...changes } })
+  const { state, make, pick, download } = useSpokenText({
     load: async () => new Blob([file.bytes as BlobPart]),
-    onText: setText,
+    onText: (text, language) =>
+      change({
+        text: new ImmutableString(text),
+        language: new ImmutableString(language),
+      }),
+    isOwn: true,
   })
   const hasText = voice.text !== undefined
 
@@ -57,15 +63,22 @@ export function UnsentVoice({
         )}
       </div>
       {state && (
-        <SpokenTextStatus state={state} onDownload={download} onPick={make} />
+        <SpokenTextStatus state={state} onDownload={download} onPick={pick} />
       )}
       {hasText && (
         <Textarea
           aria-label="Text of the voice message"
           value={voice.text!.val}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) =>
+            change({ text: new ImmutableString(e.target.value) })
+          }
           className="max-h-32 min-h-0 border-0 bg-foreground/5 px-2 py-1 dark:bg-foreground/5"
         />
+      )}
+      {hasText && !state && (
+        <span>
+          <LanguageMenu language={voice.language?.val} onPick={pick} />
+        </span>
       )}
     </div>
   )

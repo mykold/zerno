@@ -15,7 +15,7 @@ export interface VoiceTextProps {
 
 /** What is said in a voice message, below it */
 export function VoiceText({ voiceText, isOwn }: VoiceTextProps) {
-  const { text, state, save, make, download } = voiceText
+  const { text, language, state, save, pick, download } = voiceText
   const [draft, setDraft] = useState<string>()
 
   const saveDraft = () => {
@@ -60,14 +60,18 @@ export function VoiceText({ voiceText, isOwn }: VoiceTextProps) {
   return (
     <div className="grid gap-1 px-2.5 pb-2">
       {state && (
-        <SpokenTextStatus state={state} onDownload={download} onPick={make} />
+        <SpokenTextStatus state={state} onDownload={download} onPick={pick} />
       )}
       {text !== undefined && (
-        <div className="flex items-end gap-1">
-          <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-wrap">
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          <p className="w-full text-sm break-words whitespace-pre-wrap">
             {text}
           </p>
-          {!state && <LanguageMenu onPick={make} />}
+          {!state && (
+            <span className="mr-auto">
+              <LanguageMenu language={language} onPick={pick} />
+            </span>
+          )}
           {isOwn && (
             <IconAction label="Correct the text" onClick={() => setDraft(text)}>
               <PencilIcon />

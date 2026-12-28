@@ -11,7 +11,7 @@ type Asked =
   | { type: "list" }
   | { type: "download"; pack: string /* LanguagePack.id */ }
   | { type: "remove"; pack: string }
-  | { type: "listen"; samples: Float32Array; language?: string }
+  | { type: "listen"; samples: Float32Array; languages: string[] }
 
 export type SpeechRequest = Asked & {
   id: number
@@ -27,7 +27,7 @@ export type SpeechAnswer =
   | { call: number; file: FileCall }
 
 /** `text` is empty when nobody speaks; `missing` is a language without its pack */
-export type Heard = { text: string } | { missing: string }
+export type Heard = { text: string; language?: string } | { missing: string }
 
 interface Waiting {
   resolve: (result: unknown) => void
@@ -110,10 +110,10 @@ export function removePack(pack: LanguagePack): Promise<void> {
   return ask({ type: "remove", pack: pack.id })
 }
 
-/** Without `language` it finds out itself */
-export async function textOf(sound: Blob, language?: string): Promise<Heard> {
+/** Finds out itself which of the languages it is */
+export async function textOf(sound: Blob, languages: string[]): Promise<Heard> {
   const context = new OfflineAudioContext(1, 1, SAMPLE_RATE)
   const audio = await context.decodeAudioData(await sound.arrayBuffer())
   const samples = audio.getChannelData(0)
-  return await ask({ type: "listen", samples, language })
+  return await ask({ type: "listen", samples, languages })
 }
