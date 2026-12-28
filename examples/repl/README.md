@@ -19,6 +19,7 @@ REPL itself only calls `zerno-core`: `zerno.identity`, `zerno.documents` and
 
 By default it connects to `wss://subduction.mykold.xyz`. Point it at another
 relay with `RELAY_URL` and the relay's verifying key (base64) in `RELAY_KEY`.
+[The main README](../../README.md#relay) shows how to run one.
 
 ## Usage
 
