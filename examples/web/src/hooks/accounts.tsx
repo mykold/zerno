@@ -21,6 +21,7 @@ import { useChannelContents } from "@/hooks/channels"
 import { detectDevice } from "@/lib/device"
 import {
   readProfile,
+  type DeviceKind,
   type ZernoChannel,
   type ZernoContact,
   type ZernoProfile,
@@ -34,6 +35,7 @@ const ProfilesContext = createContext<
   Map<string /* Account id */, ZernoProfile>
 >(new Map())
 const DeviceOwnersContext = createContext(NO_OWNERS)
+const DeviceKindsContext = createContext<Record<string, DeviceKind>>({})
 
 /** The profiles of everyone in your channels */
 export function ProfilesProvider({ children }: { children: React.ReactNode }) {
@@ -56,6 +58,12 @@ export function ProfilesProvider({ children }: { children: React.ReactNode }) {
     suspense: false,
   })
 
+  const kinds = useMemo(() => {
+    const kinds: Record<string /* Device id */, DeviceKind> = {}
+    for (const content of contents.values()) Object.assign(kinds, content.kinds)
+    return kinds
+  }, [contents])
+
   const profiles = useMemo(() => {
     const profiles = new Map<string, ZernoProfile>()
     for (const [id, url] of profileUrls) {
@@ -68,7 +76,9 @@ export function ProfilesProvider({ children }: { children: React.ReactNode }) {
   return (
     <ProfilesContext.Provider value={profiles}>
       <DeviceOwnersContext.Provider value={useOwners()}>
-        {children}
+        <DeviceKindsContext.Provider value={kinds}>
+          {children}
+        </DeviceKindsContext.Provider>
       </DeviceOwnersContext.Provider>
     </ProfilesContext.Provider>
   )
@@ -107,6 +117,11 @@ export function useProfile(id: string): ZernoProfile | undefined {
 /** Whose device it is: the sender of a signal is a device */
 export function useDeviceOwners() {
   return useContext(DeviceOwnersContext)
+}
+
+/** The kinds of the devices whose accounts show them */
+export function useDeviceKinds() {
+  return useContext(DeviceKindsContext)
 }
 
 /** The name you gave someone, or the one they chose, or their short id */
@@ -166,6 +181,11 @@ export function useShareProfile() {
   const { workspace, service } = useAppContext()
   const version = useKeyhiveVersion()
   const profileUrl = useDocSelector(workspace, (d) => d.profileUrl)
+  const isKindShown = useDocSelector(workspace, (d) => d.privacy.device)
+  const kind = useDocSelector(
+    workspace,
+    (d) => d.devices[service.zerno.identity.id]?.kind
+  )
   const channelUrls = useDocSelector(workspace, (d) => d.channelUrls)
   const handles = useDocHandles<ZernoChannel>(channelUrls, { suspense: false })
   const channels = useMemo(
@@ -188,7 +208,7 @@ export function useShareProfile() {
         })
       })
       .catch((e) => console.error("Could not share your profile", e))
-  }, [service, workspace, profileUrl, channels, version])
+  }, [service, workspace, profileUrl, isKindShown, kind, channels, version])
 }
 
 // MARK: useMarkDevice

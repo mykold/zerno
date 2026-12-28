@@ -28,6 +28,7 @@ export type {
   VersionedOptions,
 } from "./versions.js";
 export type { SharedWith } from "./document.js";
+export type { AddedBy } from "./delegations.js";
 export type { GroupDocument, GroupMember } from "./groups.js";
 export type { Member } from "./power.js";
 export type { Invite } from "./invites.js";

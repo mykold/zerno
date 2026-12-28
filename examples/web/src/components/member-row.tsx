@@ -16,7 +16,6 @@ import { openSettings } from "@/hooks/navigation"
 export interface Member {
   id: string
   power: Power
-  addedBy?: string
 }
 
 export function PowerBadge({ power }: { power: Power | string }) {

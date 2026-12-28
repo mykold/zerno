@@ -4,16 +4,13 @@ import type { LocalKeyhive } from "@automerge/automerge-repo-keyhive";
 import { MemberedId, Power } from "@keyhive/keyhive/slim";
 import { fromHex } from "./bytes.js";
 import { KeyhiveCache } from "./cache.js";
-import { delegations, holdersOf } from "./delegations.js";
+import { type AddedBy, addedBy, delegations, holdersOf } from "./delegations.js";
 import { idOf, toDocumentId, toGroupId, toIdentifier } from "./ids.js";
 import type { Member } from "./power.js";
 import type { RecentWrites } from "./recent-writes.js";
 import { waitFor } from "./wait-for.js";
 
-export interface GroupMember extends Member {
-  /** Who added them: a device or an invite */
-  addedBy?: string;
-}
+export type GroupMember = Member;
 
 export interface GroupDocument {
   url: AutomergeUrl;
@@ -96,18 +93,28 @@ export class GroupService {
   private async loadMembers(group: string): Promise<GroupMember[]> {
     const found = await this.local.members(MemberedId.group(toGroupId(group)));
     const members: GroupMember[] = [];
-    for (const { who, can, proof } of found ?? []) {
+    for (const { who, can } of found ?? []) {
       // The device that created the group is in it too, its account covers it
       const principal = await this.local.getPrincipal(who);
       if (!principal.isGroup) continue;
-      const issuer = proof.delegation?.issuer;
-      members.push({
-        id: idOf(who),
-        power: can,
-        addedBy: issuer && idOf(issuer),
-      });
+      members.push({ id: idOf(who), power: can });
     }
     return members;
+  }
+
+  /**
+   * Who let a member in first. `undefined` for the one who created the group,
+   * and when several people changed the power of the member since: keyhive does
+   * not keep which of them came first. For `through` see {@link holders}.
+   */
+  async addedBy(args: {
+    group: string;
+    member: string;
+    through?: string;
+  }): Promise<AddedBy | undefined> {
+    const { group, member, through = group } = args;
+    const found = await delegations(this.local, toIdentifier(through));
+    return addedBy({ group, member }, found);
   }
 
   /** The power of an account or an invite, `undefined` if it is not in the group */

@@ -26,6 +26,7 @@ import {
   type ZernoIndex,
   type ZernoShared,
 } from "@/service"
+import type { AddedBy } from "zerno-core"
 
 /** The channel for what you save, `undefined` until you save something */
 export function useSavedUrl(): AutomergeUrl | undefined {
@@ -180,6 +181,21 @@ export function useChannelContent(
   )
   const contents = useChannelContents(channelUrls)
   return channelUrl && contents.get(channelUrl)
+}
+
+// MARK: useAddedBy
+
+/** Who let them into the channel, `undefined` when it is not known */
+export function useAddedBy(
+  channel: ZernoChannel,
+  member: string /* Account id */
+): AddedBy | undefined {
+  const { service } = useAppContext()
+  const ask = useCallback(
+    () => service.channels.addedBy({ channel, member }),
+    [service, channel, member]
+  )
+  return useKeyhive<AddedBy | undefined>(ask, undefined)
 }
 
 // MARK: useChannelPower

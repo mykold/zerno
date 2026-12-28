@@ -298,6 +298,18 @@ members(group: string): Promise<GroupMember[]>
 The accounts in the group. Invites are not listed
 
 ```ts
+addedBy(args: {
+  group: string;
+  member: string;
+  through?: string;
+}): Promise<AddedBy | undefined>
+```
+
+Who let a member in first. `undefined` for the one who created the group,
+and when several people changed the power of the member since: keyhive does
+not keep which of them came first. For `through` see `holders`.
+
+```ts
 getPower(args: {
   group: string;
   member: string;
@@ -697,6 +709,14 @@ interface SharedWith {
 The group a new document is shared with, and what its members may do
 
 ```ts
+interface AddedBy {
+  account: string;
+  /** With an invite that the account made */
+  isInvite: boolean;
+}
+```
+
+```ts
 interface GroupDocument {
   url: AutomergeUrl;
   /** The device that made it, and nobody else could have */
@@ -705,10 +725,7 @@ interface GroupDocument {
 ```
 
 ```ts
-interface GroupMember extends Member {
-  /** Who added them: a device or an invite */
-  addedBy?: string;
-}
+type GroupMember = Member;
 ```
 
 ```ts

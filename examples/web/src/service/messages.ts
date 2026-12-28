@@ -133,6 +133,10 @@ export class MessageService {
   private readonly outbox: OutboxService
   private readonly queues = new Map<AutomergeUrl, Promise<unknown>>()
   // Those whose account is not known yet are by their device
+  private readonly devices = new Map<
+    AutomergeUrl /* ZernoMessageList */,
+    string /* Device id */
+  >()
   private readonly authors = new Map<
     AutomergeUrl /* ZernoMessageList */,
     string /* Account id or Device id */
@@ -172,6 +176,11 @@ export class MessageService {
     return this.authors.get(listUrl)
   }
 
+  /** The device that made the list, known together with {@link author} */
+  device(listUrl: AutomergeUrl): string | undefined {
+    return this.devices.get(listUrl)
+  }
+
   /** An account, or a device if it is of none of `accounts` */
   async findAuthor(args: {
     listUrl: AutomergeUrl
@@ -182,6 +191,7 @@ export class MessageService {
     if (known && args.accounts.includes(known)) return known
     const device = await this.zerno.power.maker(args.listUrl)
     if (!device) return known
+    this.devices.set(args.listUrl, device)
     const account = await this.zerno.accounts.owner({
       device,
       accounts: args.accounts.filter((id) => ACCOUNT_ID.test(id)),
@@ -318,6 +328,7 @@ export class MessageService {
       { group, power: Power.read() }
     )
     this.authors.set(messageList.url, initial.author)
+    this.devices.set(messageList.url, this.zerno.identity.id)
     const index = await this.contents.index(channel, initial.author)
     await index.change((d) => (d.messages = messageList.url))
     return messageList
