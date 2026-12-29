@@ -38,6 +38,7 @@ import {
   HOME_PATH,
   useIsChannelList,
   useSelectedChannelUrl,
+  useThemeEditing,
 } from "@/hooks/navigation"
 import { channelPath } from "@/lib/channel-link"
 import { changeSettings } from "@/settings"
@@ -116,6 +117,11 @@ export function AppSidebar() {
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile])
+  // It would cover the app that the editor changes
+  const themeEditing = useThemeEditing()
+  useEffect(() => {
+    if (themeEditing) setOpenMobile(false)
+  }, [themeEditing, setOpenMobile])
 
   const isInline = useIsChannelList()
   const isHome = !useSelectedChannelUrl() && !isInline
