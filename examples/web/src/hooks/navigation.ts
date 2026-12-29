@@ -17,7 +17,7 @@ import {
   type NotesView,
 } from "@/lib/channel-link"
 import { useIsMobile } from "@/hooks/use-mobile"
-import type { ChannelContent } from "@/service"
+import type { ChannelContent, ZernoTheme, ZernoThemeDraft } from "@/service"
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 
 /** What the address shows, `undefined` outside of a channel */
@@ -165,7 +165,7 @@ function subscribe(listener: () => void) {
 }
 
 export type SettingsTab =
-  "profile" | "privacy" | "devices" | "general" | "advanced"
+  "profile" | "privacy" | "devices" | "general" | "appearance" | "advanced"
 
 // The tab stays while the dialog fades out
 let settingsDialog = { isOpen: false, tab: "profile" as SettingsTab }
@@ -183,6 +183,31 @@ export function closeSettings() {
 
 export function useSettingsDialog() {
   return useSyncExternalStore(subscribe, () => settingsDialog)
+}
+
+export interface ThemeEditing {
+  id: string
+  theme: ZernoTheme
+  /** What was changed before, when it opens again */
+  draft?: ZernoThemeDraft
+}
+
+let themeEditing: ThemeEditing | undefined
+
+/** Next to the app, which shows the theme at once */
+export function openThemeEditor(editing: ThemeEditing) {
+  themeEditing = editing
+  closeSettings()
+  emit()
+}
+
+export function closeThemeEditor() {
+  themeEditing = undefined
+  emit()
+}
+
+export function useThemeEditing(): ThemeEditing | undefined {
+  return useSyncExternalStore(subscribe, () => themeEditing)
 }
 
 let isHelpOpen = false

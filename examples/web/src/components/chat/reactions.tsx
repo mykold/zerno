@@ -90,8 +90,7 @@ export function Reactions({ message, reactions, onShow }: ReactionsProps) {
             onClick={() => (canWrite ? react(message, emoji) : onShow())}
             className={cn(
               "rounded-full [--hint-left:0] [--hint-shift:0] pointer-fine:hint",
-              isMine &&
-                "border-blue-500/40 bg-blue-500/15 dark:border-blue-400/40 dark:bg-blue-400/15"
+              isMine && "border-mention/40 bg-mention/15"
             )}
           >
             <Emoji emoji={emoji} className="text-[1rem]" />

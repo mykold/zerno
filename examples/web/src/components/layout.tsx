@@ -1,7 +1,8 @@
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { SettingsDialog } from "@/components/settings/settings-dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { HasRoomContext, useHasRoom } from "@/hooks/navigation"
+import { HasRoomContext, useHasRoom, useThemeEditing } from "@/hooks/navigation"
+import { cn } from "cn"
 
 export interface LayoutProps {
   sidebar: React.ReactNode
@@ -12,11 +13,16 @@ export interface LayoutProps {
 
 export default function Layout({ sidebar, hasAccount, children }: LayoutProps) {
   const { ref, hasRoom } = useHasRoom<HTMLElement>()
+  const isEditingTheme = useThemeEditing() !== undefined
 
   return (
     <TooltipProvider delayDuration={300}>
       <HasRoomContext value={hasRoom}>
-        <SidebarProvider>
+        <SidebarProvider
+          className={cn(
+            isEditingTheme && "max-md:[--app-height:50dvh] md:pr-80"
+          )}
+        >
           {sidebar}
           <main ref={ref} className="w-full min-w-0 flex-1">
             {children}

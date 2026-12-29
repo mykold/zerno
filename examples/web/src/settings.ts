@@ -47,6 +47,8 @@ export interface Settings {
   channelNotifyAbout: Record<string /* channel */, NotifyAbout>
   /** Percent of the browser's font size; every size in the app follows it */
   scale: number
+  /** The theme is the one that all your devices share */
+  sharesTheme: boolean
   dateOrder: DateOrder
   clock: Clock
   /** Larger files wait for a tap */
@@ -79,6 +81,7 @@ export const defaultSettings: Settings = {
   isMuted: false,
   channelNotifyAbout: {},
   scale: 100,
+  sharesTheme: true,
   dateOrder: "day",
   clock: 24,
   // A phone is often on mobile data
@@ -129,6 +132,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "isMuted",
   "channelNotifyAbout",
   "scale",
+  "sharesTheme",
   "dateOrder",
   "clock",
   "loadLimit",

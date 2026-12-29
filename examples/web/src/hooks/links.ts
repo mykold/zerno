@@ -17,7 +17,8 @@ import { desktop } from "@/lib/desktop"
 import { linkedCode } from "@/lib/device-link"
 import { openedInvite, type InviteLink } from "@/lib/invite-link"
 import { onOpenFromOtherTab } from "@/lib/other-tab"
-import type { Service } from "@/service"
+import { isThemeHash, openedTheme } from "@/lib/theme-link"
+import type { Service, ZernoTheme } from "@/service"
 
 function subscribe(onChange: () => void) {
   window.addEventListener("hashchange", onChange)
@@ -35,7 +36,9 @@ export function useOpenPath() {
   const navigate = useNavigate()
   return useCallback(
     (path: string) => {
-      navigate(path)
+      // A theme shows on what is open now
+      const isTheme = path.startsWith("/") && isThemeHash(path.slice(1))
+      navigate(isTheme ? path.slice(1) : path)
       // The router does not fire it, and invites are read from the hash
       window.dispatchEvent(new HashChangeEvent("hashchange"))
     },
@@ -117,6 +120,30 @@ export function useInviteLink(): [InviteLink | undefined, () => void] {
 
   return [opened.invite, forgetLink]
 }
+
+// MARK: Theme links
+
+/** The theme of an opened theme link, until it is handled */
+export function useThemeLink(): [ZernoTheme | undefined, () => void] {
+  const hash = useSyncExternalStore(subscribe, () => location.hash)
+  const opened = useMemo(() => {
+    try {
+      return { theme: openedTheme(hash) }
+    } catch {
+      return { isInvalid: true }
+    }
+  }, [hash])
+
+  useEffect(() => {
+    if (!opened.isInvalid) return
+    toast.error("Invalid theme link")
+    forgetLink()
+  }, [opened])
+
+  return [opened.theme, forgetLink]
+}
+
+// MARK: useSettleInvites
 
 /**
  * Settles the invites this account created while the app is open: revokes

@@ -290,7 +290,7 @@ export function ChannelMessageList({
       <div
         onPointerDown={startDrag}
         className={cn(
-          "@container/list relative flex min-h-0 flex-1 flex-col",
+          "@container/list relative flex min-h-0 flex-1 flex-col chat-text",
           isSelecting && "select-none"
         )}
       >

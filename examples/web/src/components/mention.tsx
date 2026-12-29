@@ -21,7 +21,7 @@ const mentionComponents: Components = {
 
 export function Mention({ id }: { id: string }) {
   return (
-    <span className="rounded bg-blue-500/15 px-1 font-medium text-blue-600 dark:text-blue-300">
+    <span className="rounded bg-mention/15 px-1 font-medium text-mention-foreground">
       @<AccountLink id={id} />
     </span>
   )

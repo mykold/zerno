@@ -14,7 +14,7 @@ export function UnreadBadge({ count, hasMore, isMentioned }: UnreadBadgeProps) {
       className={cn(
         "flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums",
         isMentioned
-          ? "bg-red-500 text-white"
+          ? "bg-unread text-unread-foreground"
           : "bg-foreground/15 text-foreground"
       )}
     >

@@ -153,9 +153,9 @@ export const TOPICS: Topic[] = [
       OPEN_SETTINGS,
       {
         target: "theme",
-        tab: "general",
+        tab: "appearance",
         title: "Theme",
-        text: "Light, dark, or the same as your system.",
+        text: "Light, dark, the same as your system, or one with your own colors.",
       },
       {
         target: "notifications",

@@ -1,5 +1,6 @@
 import {
   LockIcon,
+  PaletteIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
   UserIcon,
@@ -10,10 +11,12 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AdvancedTab } from "@/components/settings/advanced-tab"
+import { AppearanceTab } from "@/components/settings/appearance-tab"
 import { DevicesTab } from "@/components/settings/devices-tab"
 import { GeneralTab } from "@/components/settings/general-tab"
 import { PrivacyTab } from "@/components/settings/privacy-tab"
 import { ProfileTab } from "@/components/settings/profile-tab"
+import { THEME_EDITOR_ID } from "@/lib/theme"
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
   closeSettings,
@@ -37,6 +40,12 @@ const TABS: Tab[] = [
     title: "General",
     icon: SlidersHorizontalIcon,
     content: <GeneralTab />,
+  },
+  {
+    value: "appearance",
+    title: "Appearance",
+    icon: PaletteIcon,
+    content: <AppearanceTab />,
   },
   {
     value: "profile",
@@ -67,6 +76,7 @@ const TABS: Tab[] = [
 // What works before the account is open, and helps when it does not open
 const START_TABS: Tab[] = [
   TABS[0],
+  { ...TABS[1], content: <AppearanceTab hasAccount={false} /> },
   { ...TABS[TABS.length - 1], content: <AdvancedTab hasAccount={false} /> },
 ]
 
@@ -100,6 +110,12 @@ export function SettingsDialog({ hasAccount = true }: SettingsDialogProps) {
         className="flex h-[min(36rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
         onOpenAutoFocus={keepForTour}
         onInteractOutside={keepForTour}
+        onCloseAutoFocus={(e) => {
+          const editor = document.getElementById(THEME_EDITOR_ID)
+          if (!editor) return
+          e.preventDefault()
+          editor.focus()
+        }}
         onEscapeKeyDown={(e) => {
           // Escape in an inline editor cancels the edit, not the dialog
           if ((e.target as Element).closest("[data-inline-editor]")) {

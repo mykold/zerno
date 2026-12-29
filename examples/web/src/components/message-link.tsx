@@ -10,7 +10,8 @@ import {
   pathInApp,
   type ChannelLink,
 } from "@/lib/channel-link"
-import type { ZernoChannel } from "@/service"
+import { openedTheme } from "@/lib/theme-link"
+import type { ZernoChannel, ZernoTheme } from "@/service"
 
 export interface MessageLinkProps {
   href: string
@@ -32,6 +33,13 @@ export function MessageLink({ href, children, className }: MessageLinkProps) {
   const link = parseChannelLink(href)
   // Text that the author wrote for the link stays
   const isBare = children === href
+  const theme = isBare ? themeOf(path) : undefined
+
+  let label = children
+  if (theme) label = <ThemeLabel theme={theme} />
+  else if (link && isBare) {
+    label = <LinkLabel link={link}>{children}</LinkLabel>
+  }
 
   return (
     <a
@@ -41,12 +49,34 @@ export function MessageLink({ href, children, className }: MessageLinkProps) {
       onClick={onClick}
       className={className}
     >
-      {link && isBare ? (
-        <LinkLabel link={link}>{children}</LinkLabel>
-      ) : (
-        children
-      )}
+      {label}
     </a>
+  )
+}
+
+/** Its address is long and says nothing, `undefined` for any other link */
+function themeOf(path: string | undefined): ZernoTheme | undefined {
+  if (!path?.startsWith("/#")) return undefined
+  try {
+    return openedTheme(path.slice(1))
+  } catch {
+    return undefined
+  }
+}
+
+function ThemeLabel({ theme }: { theme: ZernoTheme }) {
+  const { background, text, buttons } = theme.colors
+  return (
+    <>
+      Theme {theme.name}
+      {[background, text, buttons].map((color, i) => (
+        <span
+          key={i}
+          className="ml-1 inline-block size-3 rounded-full border align-middle"
+          style={{ background: color }}
+        />
+      ))}
+    </>
   )
 }
 

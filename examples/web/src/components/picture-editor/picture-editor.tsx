@@ -42,7 +42,6 @@ import {
 import { prepareFile, prepareSticker } from "@/lib/prepare-file"
 import type { ZernoUnsentFile } from "@/service"
 import { EditorButton } from "./editor-button"
-import "./fonts.css"
 import { Stage, type Brush, type Tool } from "./stage"
 import {
   BrushOptions,

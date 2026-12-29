@@ -34,8 +34,8 @@ const FRESH_MS = 1000
 const LIKE = "👍"
 
 const bottomSpacingClass = {
-  compact: "pb-0.5",
-  relaxed: "pb-4",
+  compact: "pb-[calc(0.125rem*var(--chat-spacing))]",
+  relaxed: "pb-[calc(1rem*var(--chat-spacing))]",
 } as const
 
 // MARK: DayDivider
@@ -56,8 +56,8 @@ function DayDivider({ date }: DayDividerProps) {
 
 function UnreadDivider() {
   return (
-    <div className="flex items-center gap-2 py-1.5 text-xs font-medium text-red-500">
-      <span className="h-px flex-1 bg-red-500/60" />
+    <div className="flex items-center gap-2 py-1.5 text-xs font-medium text-unread">
+      <span className="h-px flex-1 bg-unread/60" />
       New messages
     </div>
   )
@@ -161,10 +161,11 @@ export const ChatMessageEntry = memo(function ChatMessageEntry({
       data-message-id={message.id}
       className={cn(
         "group/row relative transition-colors",
+        isOwn && "[--bubble:var(--bubble-own)]",
         isFresh && "animate-in duration-200 fade-in slide-in-from-bottom-2",
         isMention &&
-          "-mx-3 bg-blue-500/10 px-3 shadow-[inset_2px_0_0] shadow-blue-500 md:-mx-6 md:px-6",
-        isEditing && "-mx-3 rounded-md bg-amber-500/10 px-3 md:-mx-6 md:px-6",
+          "-mx-3 bg-mention/10 px-3 shadow-[inset_2px_0_0] shadow-mention md:-mx-6 md:px-6",
+        isEditing && "-mx-3 rounded-md bg-highlight/10 px-3 md:-mx-6 md:px-6",
         isJumpedTo &&
           "-mx-3 animate-jump-flash rounded-md px-3 md:-mx-6 md:px-6"
       )}

@@ -53,7 +53,7 @@ import {
 } from "@/service"
 
 const FOOTER =
-  "shrink-0 bg-background px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
+  "shrink-0 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
 
 export function ComposerSkeleton() {
   return (
@@ -318,7 +318,7 @@ export function Composer({ channel }: ComposerProps) {
         <div className="absolute inset-x-0 bottom-full mb-1">
           {mentionPicker.list}
         </div>
-        <div className="rounded-2xl border bg-muted/40 transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
+        <div className="rounded-2xl border bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
           {replyingTo !== undefined && (
             <ReplyPreview
               message={replyingTo}

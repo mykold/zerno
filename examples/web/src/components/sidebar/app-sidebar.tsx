@@ -123,7 +123,7 @@ export function AppSidebar() {
   return (
     <Sidebar
       collapsible={isInline ? "none" : "icon"}
-      className="overflow-hidden whitespace-nowrap max-md:h-dvh max-md:w-full"
+      className="overflow-hidden whitespace-nowrap max-md:h-(--app-height) max-md:w-full"
     >
       <SidebarHeader className="flex h-12 shrink-0 flex-row items-center gap-2 border-b px-2 group-data-[collapsible=icon]:justify-center">
         <a

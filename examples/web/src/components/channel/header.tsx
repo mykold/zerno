@@ -53,7 +53,7 @@ export function ChannelHeader({
   )
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3 font-semibold md:px-6">
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 font-semibold md:px-6">
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center">
         {isSaved ? (
