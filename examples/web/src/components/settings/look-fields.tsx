@@ -10,6 +10,7 @@ import { ResetAction } from "@/components/settings/reset-action"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { prepareOrTell } from "@/hooks/files"
+import { chooseMetadata } from "@/lib/metadata"
 import {
   addFont,
   allColors,
@@ -69,8 +70,9 @@ export function LookFields(props: LookFieldsProps) {
   )
 
   const chooseFont = async (original: File) => {
-    const fontFile = await prepareOrTell(original)
-    if (!fontFile) return
+    const prepared = await prepareOrTell(original)
+    if (!prepared) return
+    const fontFile = chooseMetadata(prepared, false)
     try {
       await addFont(fontFile.id, [fontFile.bytes])
       set({ fontFile })
@@ -182,8 +184,9 @@ function FillFields({ look, opened, colors, onChange }: LookFieldsProps) {
   const photoInput = useRef<HTMLInputElement>(null)
 
   const choosePhoto = async (original: File) => {
-    const photo = await prepareOrTell(original)
-    if (!photo) return
+    const prepared = await prepareOrTell(original)
+    if (!prepared) return
+    const photo = chooseMetadata(prepared, false)
     if (!photo.photo) {
       toast.error(`${original.name} is not a photo that the browser can read`)
       return
