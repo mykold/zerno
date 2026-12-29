@@ -104,7 +104,7 @@ export const defaultSettings: Settings = {
   giveFiles: detectDevice().kind === "phone" ? "ask" : "always",
   keepsFiles: false,
   largeFilesLimit: 0,
-  savesSpace: false,
+  savesSpace: true,
   sendsDirectly: false,
   fileStores: {},
   voiceSpeed: 1,
