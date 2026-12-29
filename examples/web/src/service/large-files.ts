@@ -63,7 +63,7 @@ export class LargeFileService {
   private readonly stores: FileStoreService
   private readonly exchange: FileExchange
   /** The channel for what you save: only your devices hear each other there */
-  own?: FileSource
+  private own?: FileSource
 
   private readonly states = new Map<string /* ZernoFile.id */, LargeFileState>()
   private readonly loading = new Map<
@@ -171,6 +171,10 @@ export class LargeFileService {
 
   setLimit(bytes: number) {
     this.limit = bytes
+  }
+
+  setOwn(own: FileSource | undefined) {
+    this.own = own
   }
 
   setSavesSpace(savesSpace: boolean) {

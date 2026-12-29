@@ -77,7 +77,7 @@ export function useGiveFiles() {
 
   useEffect(() => {
     const channel = savedUrl && channels.get(savedUrl)
-    largeFiles.own = channel ? { channel, account } : undefined
+    largeFiles.setOwn(channel ? { channel, account } : undefined)
   }, [largeFiles, channels, savedUrl, account])
 
   useEffect(() => {
