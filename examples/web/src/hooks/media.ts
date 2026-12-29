@@ -9,6 +9,9 @@ import { isLarge, type ZernoFile } from "@/service"
 
 // MARK: useMediaPlayer
 
+/** Some browsers do not ask the service worker for media, known after a try */
+let canStream = true
+
 /** Only one thing plays in the app at a time */
 let playing: HTMLMediaElement | undefined
 
@@ -33,7 +36,7 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
 
   /** A large file plays while it loads, where the browser lets it */
   const urlOf = async () => {
-    if (isLarge(file)) {
+    if (isLarge(file) && canStream) {
       const url = streamUrl(file, await largeFiles.reader(file, source))
       if (url) return url
     }
@@ -49,16 +52,42 @@ export function useMediaPlayer<T extends HTMLMediaElement>(
     })
   }
 
+  const start = async (media: T) => {
+    if (!media.src) {
+      media.src = await urlOf()
+      media.currentTime = at
+    }
+    // The channel may be closed by now
+    if (ref.current) await media.play()
+  }
+
+  /** `false` if it did not play for another reason */
+  const playWhole = async (media: T): Promise<boolean> => {
+    canStream = false
+    media.removeAttribute("src")
+    try {
+      await start(media)
+      return true
+    } catch (e) {
+      const { name } = e as Error
+      canStream = name === "NotSupportedError"
+      if (canStream) return false
+      throw e
+    }
+  }
+
   const play = async () => {
     const media = ref.current!
     setIsLoading(true)
     try {
-      if (!media.src) {
-        media.src = await urlOf()
-        media.currentTime = at
-      }
-      // The channel may be closed by now
-      if (ref.current) await media.play()
+      await start(media).catch(async (e: Error) => {
+        const isStream = isLarge(file) && canStream
+        if (e.name !== "NotSupportedError" || !isStream) throw e
+        const isThere = await largeFiles
+          .isAvailable(file, source?.channel)
+          .catch(() => false)
+        if (!isThere || !(await playWhole(media))) throw e
+      })
     } catch (e) {
       const { name, message } = e as Error
       const isLost =
