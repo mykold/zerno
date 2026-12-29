@@ -28,6 +28,7 @@ import {
   useKeepFiles,
   useKeepsFiles,
   useLargeFilesLimit,
+  useSaveSpace,
 } from "@/hooks/large-files"
 import { useInstallToast } from "@/hooks/install"
 import { useOpenedPaths, useSettleInvites } from "@/hooks/links"
@@ -135,6 +136,7 @@ function Background() {
   useSettleInvites()
   useGiveFiles()
   useLargeFilesLimit()
+  useSaveSpace()
   useShareProfile()
   useMarkDevice()
   useJoinNotifications()

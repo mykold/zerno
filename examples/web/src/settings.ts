@@ -63,6 +63,8 @@ export interface Settings {
   /** Loads all large files by itself, for others and for later */
   keepsFiles: boolean
   largeFilesLimit: LargeFilesLimit
+  /** Removes what was not opened for long and can be loaded again */
+  savesSpace: boolean
   /** Your devices see the network address of each other */
   sendsDirectly: boolean
   /** What you answered about the stores of channels */
@@ -102,6 +104,7 @@ export const defaultSettings: Settings = {
   giveFiles: detectDevice().kind === "phone" ? "ask" : "always",
   keepsFiles: false,
   largeFilesLimit: 0,
+  savesSpace: false,
   sendsDirectly: false,
   fileStores: {},
   voiceSpeed: 1,
@@ -156,6 +159,7 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "giveFiles",
   "keepsFiles",
   "largeFilesLimit",
+  "savesSpace",
   "sendsDirectly",
   "fileStores",
   "voiceSpeed",

@@ -33,6 +33,9 @@ const WANT_AFTER_MS = 6000
 const MAX_RETURNS = 3
 /** What stays free on the disk when files are loaded without a tap */
 const RESERVE = 1024 ** 3
+const UNUSED_MS = 14 * 24 * 60 * 60_000
+/** Time to load it again after it is removed here */
+const STORED_FOR_MS = 3 * 24 * 60 * 60_000
 /** So that not everyone who has it brings it back at once */
 const MAX_DELAY_MS = 8000
 
@@ -72,6 +75,7 @@ export class LargeFileService {
   private readonly listeners = new Set<() => void>()
   /** How much all of them can take on this device */
   private limit = Infinity /* bytes */
+  private savesSpace = false
   private keeping: Promise<void> = Promise.resolve()
 
   constructor(
@@ -136,6 +140,8 @@ export class LargeFileService {
     } else if (loading) return await loading.done
 
     await this.makeRoom(file, Date.now())
+    // Opening it takes as much again
+    await this.saveSpace(file.size * 2)
     await this.start(file, { from, isQuiet: false, usedAt: Date.now() })
   }
 
@@ -165,6 +171,25 @@ export class LargeFileService {
 
   setLimit(bytes: number) {
     this.limit = bytes
+  }
+
+  setSavesSpace(savesSpace: boolean) {
+    this.savesSpace = savesSpace
+  }
+
+  /**
+   * Removes what was not opened for two weeks and the server still has. With
+   * `needed` also newer ones, until there is so much room
+   */
+  async saveSpace(needed = 0 /* bytes */) {
+    if (!this.savesSpace) return
+    const now = Date.now()
+    for (const kept of (await this.toRemove(0, now)).files) {
+      const isUnused = (kept.usedAt ?? 0) < now - UNUSED_MS
+      if (!isUnused && (await this.sealed.largestHere()) >= needed) return
+      const until = await this.sealed.keptUntil(kept)
+      if (until && until > now + STORED_FOR_MS) await this.drop(kept)
+    }
   }
 
   /** What would have to go for a smaller limit, the oldest first */
@@ -254,7 +279,10 @@ export class LargeFileService {
 
   /** The whole file, once it is loaded */
   async open(file: ZernoLargeFile): Promise<File> {
-    return await this.sealed.open(await this.files.sealedOf(file))
+    const sealed = await this.files.sealedOf(file)
+    // It was needed now, so it stays for longer
+    await this.sealed.keep(sealed, file.id, { title: file.name })
+    return await this.sealed.open(sealed)
   }
 
   /** For a player that does not wait for all of it */

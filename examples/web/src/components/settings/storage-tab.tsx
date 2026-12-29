@@ -60,6 +60,7 @@ function Storage() {
     <div className="grid grid-cols-1 gap-6">
       <LargeFiles use={use} onChange={refresh} />
       <div className="grid grid-cols-1 gap-3">
+        <SaveSpaceSetting />
         <KeepFilesSetting />
         <GiveFilesSetting />
         {canLinkDirectly && <DirectSetting />}
@@ -89,6 +90,35 @@ function Storage() {
         </Setting>
       </section>
     </div>
+  )
+}
+
+// MARK: SaveSpaceSetting
+
+function SaveSpaceSetting() {
+  const id = useId()
+  const keepsFiles = useKeepsFiles()
+  const savesSpace = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.savesSpace
+  )
+  return (
+    <Setting
+      title="Save space"
+      about={
+        keepsFiles
+          ? "Not while this device keeps all large files"
+          : "Removes files that you did not open for 2 weeks and can load again"
+      }
+      htmlFor={id}
+    >
+      <Switch
+        id={id}
+        checked={savesSpace && !keepsFiles}
+        disabled={keepsFiles}
+        onCheckedChange={(savesSpace) => changeSettings({ savesSpace })}
+      />
+    </Setting>
   )
 }
 

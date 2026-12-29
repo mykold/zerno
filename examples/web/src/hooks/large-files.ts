@@ -117,6 +117,32 @@ export function useLargeFilesLimit() {
   useEffect(() => largeFiles.setLimit(limitInBytes(limit)), [largeFiles, limit])
 }
 
+const SAVE_SPACE_EVERY_MS = 6 * 60 * 60_000
+/** Not while the app starts */
+const SAVE_SPACE_AFTER_MS = 30_000
+
+/** Not on a device that keeps all files, it would load them again */
+export function useSaveSpace() {
+  const { largeFiles } = useAppContext().service
+  const isOn = useSyncExternalStore(
+    onSettingsChange,
+    () => settings.savesSpace && !settings.keepsFiles
+  )
+  useEffect(() => {
+    largeFiles.setSavesSpace(isOn)
+    if (!isOn) return
+    const run = () => {
+      largeFiles.saveSpace().catch(console.error)
+    }
+    const first = setTimeout(run, SAVE_SPACE_AFTER_MS)
+    const timer = setInterval(run, SAVE_SPACE_EVERY_MS)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [largeFiles, isOn])
+}
+
 export function useKeepsFiles(): boolean {
   return useSyncExternalStore(onSettingsChange, () => settings.keepsFiles)
 }

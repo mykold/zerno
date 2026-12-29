@@ -86,6 +86,8 @@ export interface KeptAbout {
   title?: string
   /** The store that you sent it to, to delete it there */
   store?: string
+  /** Its name in a store. Missing before 2026-12-30 */
+  storeId?: string
   /** You sent it from this device */
   isMine?: boolean
   /** When it was last needed, the oldest go first. Missing before 2026-12-29 */
@@ -284,13 +286,15 @@ export class SealedFiles {
 
   /** Remembers that a message needs it, the rest goes at the next start */
   async keep(
-    { key, size }: SealedFile,
+    sealed: SealedFile,
     fileId: string,
     { title, isMine, store, usedAt = Date.now() }: Omit<KeptAbout, "size">
   ) {
-    const name = await localName(key)
+    const name = await localName(sealed.key)
+    const id = await storeId(sealed)
     const kept = readKept()
-    const file = (kept[name] ??= { size, ids: [] })
+    const file = (kept[name] ??= { size: sealed.size, ids: [] })
+    file.storeId = id
     if (!file.ids.includes(fileId)) file.ids.push(fileId)
     file.title = title
     if (isMine) file.isMine = true
@@ -309,6 +313,19 @@ export class SealedFiles {
     if (file.ids.length === 0) delete kept[name]
     localStorage.setItem(KEPT_KEY, JSON.stringify(kept))
     if (file.ids.length === 0) await this.call("remove", { name })
+  }
+
+  /**
+   * When the server deletes a file of `list`, `undefined` if it is not known to
+   * have all of it
+   */
+  async keptUntil({ storeId, store }: KeptFile): Promise<number | undefined> {
+    if (!storeId) return undefined
+    for (const url of await this.findStores(store ? [store] : [])) {
+      const until = await askUntil(url, storeId).catch(() => undefined)
+      if (until) return until
+    }
+    return undefined
   }
 
   /** What messages have on this device, not what is being sent now */
@@ -372,8 +389,9 @@ export class SealedFiles {
     stores: string[]
   ): Promise<number | undefined> {
     const urls = await this.findStores(stores)
+    const id = await storeId(sealed)
     const answers = await Promise.allSettled(
-      urls.map((url) => askUntil(url, sealed))
+      urls.map((url) => askUntil(url, id))
     )
     // Of its own addresses only one has to have a store
     let isUnknown =
@@ -437,8 +455,9 @@ export class SealedFiles {
     stores: string[]
   ): Promise<string | undefined> {
     const urls = await this.findStores(stores)
+    const id = await storeId(sealed)
     const untils = await Promise.all(
-      urls.map((url) => askUntil(url, sealed).catch(() => undefined))
+      urls.map((url) => askUntil(url, id).catch(() => undefined))
     )
     return urls.find((_, i) => untils[i] !== undefined)
   }
@@ -512,11 +531,8 @@ export async function askLimits(url: string): Promise<StoreLimits | undefined> {
 }
 
 /** `undefined` if it does not have all of the file */
-async function askUntil(
-  url: string,
-  sealed: SealedFile
-): Promise<number | undefined> {
-  const response = await fetch(`${url}/${await storeId(sealed)}/about`, {
+async function askUntil(url: string, id: string): Promise<number | undefined> {
+  const response = await fetch(`${url}/${id}/about`, {
     signal: AbortSignal.timeout(10_000),
   })
   if (response.status === 404) return undefined
