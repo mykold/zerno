@@ -197,7 +197,7 @@ function LoadedChannel({
         <span
           className={cn(
             "pointer-events-none absolute top-0.5 right-0.5 hidden size-2 rounded-full ring-2 ring-sidebar group-data-[collapsible=icon]:block",
-            unread.isMentioned ? "bg-red-500" : "bg-sidebar-foreground"
+            unread.isMentioned ? "bg-unread" : "bg-sidebar-foreground"
           )}
         />
       )}

@@ -16,6 +16,7 @@ import { ProfileService } from "./profiles.js"
 import { PushAddressService } from "./push-address.js"
 import { PushService } from "./push.js"
 import { StickerService } from "./stickers.js"
+import { ThemeService } from "./themes.js"
 import { shareLists } from "../upgrades/share-lists.js"
 import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
@@ -47,6 +48,7 @@ export class Service {
   public readonly channels: ChannelService
   public readonly files: FileService
   public readonly stickers: StickerService
+  public readonly themes: ThemeService
   public readonly outbox: OutboxService
   public readonly push: PushService
   public readonly pushAddress: PushAddressService
@@ -74,6 +76,7 @@ export class Service {
       this.contents,
       this.channels
     )
+    this.themes = new ThemeService()
     this.outbox = new OutboxService(zerno)
     this.notes = new NoteService(zerno, this.contents, this.stored)
     this.push = new PushService({

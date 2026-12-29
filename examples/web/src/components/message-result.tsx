@@ -69,7 +69,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   return (
     <>
       <EmojiText text={text.slice(0, start)} />
-      <mark className="rounded-sm bg-amber-400/40 text-inherit">
+      <mark className="rounded-sm bg-highlight/40 text-inherit">
         <EmojiText text={text.slice(start, end)} />
       </mark>
       <EmojiText text={text.slice(end)} />

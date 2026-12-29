@@ -171,6 +171,11 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-bubble: var(--bubble);
+  --color-mention: var(--mention);
+  --color-mention-foreground: var(--mention-foreground);
+  --color-unread: var(--unread);
+  --color-unread-foreground: var(--unread-foreground);
+  --color-highlight: var(--highlight);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
@@ -218,7 +223,15 @@
   --data: #9cc6f8;
   --online: oklch(0.6 0.1 149);
   --radius: 0.625rem;
+  /* Less while something lies over the bottom of a phone */
+  --app-height: 100dvh;
   --bubble: oklch(0.95 0 0);
+  --bubble-own: oklch(0.95 0 0);
+  --mention: var(--color-blue-500);
+  --mention-foreground: var(--color-blue-600);
+  --unread: var(--color-red-500);
+  --unread-foreground: white;
+  --highlight: var(--color-amber-500);
   --sidebar: oklch(0.97 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -256,6 +269,12 @@
   --data: #1d5fae;
   --online: oklch(0.68 0.09 149);
   --bubble: oklch(0.27 0 0);
+  --bubble-own: oklch(0.27 0 0);
+  --mention: var(--color-blue-400);
+  --mention-foreground: var(--color-blue-300);
+  --unread: var(--color-red-500);
+  --unread-foreground: white;
+  --highlight: var(--color-amber-500);
   --sidebar: oklch(0.16 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -322,10 +341,10 @@
   @keyframes jump-flash {
     0%,
     50% {
-      background-color: --alpha(var(--color-amber-500) / 25%);
+      background-color: --alpha(var(--highlight) / 25%);
     }
     25% {
-      background-color: --alpha(var(--color-amber-500) / 5%);
+      background-color: --alpha(var(--highlight) / 5%);
     }
     100% {
       background-color: transparent;

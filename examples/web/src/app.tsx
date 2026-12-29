@@ -13,6 +13,7 @@ import {
   useDetails,
   useNotesView,
   useSelectedChannelUrl,
+  useThemeEditing,
 } from "@/hooks/navigation"
 import { QuickSearch } from "@/components/quick-search"
 import { ShortcutsDialog } from "@/components/shortcuts-dialog"
@@ -29,6 +30,7 @@ import { ChannelInput } from "@/components/channel/input"
 import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NextEvent } from "@/components/events/next-event"
+import { ThemeEditor } from "@/components/settings/theme-editor"
 import { NotesPane } from "@/components/notes/notes-pane"
 import {
   useChannelContent,
@@ -59,7 +61,7 @@ import { cn } from "cn"
 
 export function ChannelSkeleton() {
   return (
-    <div className="flex h-dvh w-full flex-col bg-background">
+    <div className="flex h-(--app-height) w-full flex-col bg-background">
       <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
         <SidebarTrigger className="md:hidden" />
       </div>
@@ -86,7 +88,7 @@ function ChannelClosed({
   const closeChannel = useCloseChannel()
 
   return (
-    <div className="flex h-dvh w-full flex-col bg-background">
+    <div className="flex h-(--app-height) w-full flex-col bg-background">
       <div className="flex h-12 shrink-0 items-center border-b px-3 md:px-6">
         <SidebarTrigger className="md:hidden" />
       </div>
@@ -152,7 +154,7 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
   const detailsView = isSaved ? undefined : details.view
 
   return (
-    <div className="@container/channel relative flex h-dvh w-full bg-background">
+    <div className="@container/channel relative flex h-(--app-height) w-full bg-background">
       <div
         className={cn(
           "relative flex min-w-0 flex-1 flex-col",
@@ -246,6 +248,7 @@ export function Channel({ channelUrl }: { channelUrl: AutomergeUrl }) {
 export function App() {
   const selectedChannelUrl = useSelectedChannelUrl()
   useFollowLink(selectedChannelUrl)
+  const themeEditing = useThemeEditing()
   const dateFormat = useSyncExternalStore(
     onSettingsChange,
     () => `${settings.dateOrder} ${settings.clock}`
@@ -260,6 +263,9 @@ export function App() {
       <QuickSearch />
       <ShortcutsDialog />
       <EmojiCodes />
+      {themeEditing && (
+        <ThemeEditor key={themeEditing.id} editing={themeEditing} />
+      )}
     </Layout>
   )
 }

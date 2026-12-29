@@ -10,6 +10,20 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
     />
+    <script>
+      // The colors of the theme before the app is there
+      const theme = localStorage.getItem("zerno-web.theme")
+      const own = localStorage.getItem("zerno-web.theme-own")
+      const isLight =
+        theme === "light" ||
+        (theme === "system" &&
+          !matchMedia("(prefers-color-scheme: dark)").matches)
+      if (isLight) document.documentElement.classList.replace("dark", "light")
+      if (own) {
+        const { background } = JSON.parse(own).colors
+        document.documentElement.style.setProperty("--background", background)
+      }
+    </script>
     <title>zerno-web</title>
   </head>
   <body>

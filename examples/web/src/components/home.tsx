@@ -72,7 +72,7 @@ export function Home() {
 
 function NoChannels() {
   return (
-    <Empty className="h-dvh w-full">
+    <Empty className="h-(--app-height) w-full">
       <EmptyHeader className="max-w-sm">
         <EmptyMedia>
           <img src="/favicon.svg" alt="" className="size-12" />
@@ -283,7 +283,7 @@ function HomeFrame({
   children: React.ReactNode
 }) {
   return (
-    <div className="@container/page h-dvh w-full overflow-y-auto bg-background">
+    <div className="@container/page h-(--app-height) w-full overflow-y-auto bg-background">
       <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background px-3 md:hidden">
         <SidebarTrigger />
         <h1 className="text-base font-semibold">Home</h1>

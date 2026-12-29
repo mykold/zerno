@@ -1,5 +1,4 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -13,7 +12,6 @@ import { NOTIFY_ABOUT_TEXT } from "@/lib/notify-about"
 import { DownloadItem } from "@/components/settings/download-item"
 import { Setting } from "@/components/settings/setting"
 import { VoiceTextSettings } from "@/components/settings/voice-text-settings"
-import { useTheme } from "@/components/theme-provider"
 import { canMakeText } from "@/lib/speech/speech"
 import { useIsTouch } from "@/hooks/browser"
 import { useInstall } from "@/hooks/install"
@@ -38,22 +36,14 @@ import {
 } from "@/settings"
 import { formatDateIn, formatTimeIn } from "@/utilities"
 
-const THEMES = ["light", "dark", "system"] as const
-const THEME_ICONS = {
-  light: <SunIcon />,
-  dark: <MoonIcon />,
-  system: <MonitorIcon />,
-}
-const SCALES = [80, 90, 100, 110, 120]
 // A day that cannot be taken for a month, and an evening
 const EXAMPLE_DATE = new Date(2027, 0, 28, 19, 30).getTime()
 
 export function GeneralTab() {
-  const { scale, loadLimit, dateOrder, clock } = useSyncExternalStore(
+  const { loadLimit, dateOrder, clock } = useSyncExternalStore(
     onSettingsChange,
     () => settings
   )
-  const { theme, setTheme } = useTheme()
   const install = useInstall()
   const isComputer = detectDevice().kind === "desktop"
   const isMac = systemOf(navigator.userAgent) === "macOS"
@@ -66,27 +56,6 @@ export function GeneralTab() {
       {(!isComputer || isMac) && install && (
         <InstallItem install={install} variant="muted" className="mb-1" />
       )}
-
-      <Setting title="Theme" wraps tour="theme">
-        <Choice
-          label="Theme"
-          value={theme}
-          options={THEMES}
-          onChange={setTheme}
-          show={(theme) => THEME_ICONS[theme]}
-          describe={(theme) => theme[0].toUpperCase() + theme.slice(1)}
-        />
-      </Setting>
-
-      <Setting title="Interface size" about="Text, buttons and spacing" wraps>
-        <Choice
-          label="Interface size"
-          value={scale}
-          options={SCALES}
-          onChange={(scale) => changeSettings({ scale })}
-          show={(scale) => `${scale}%`}
-        />
-      </Setting>
 
       <Setting
         title="Date"
