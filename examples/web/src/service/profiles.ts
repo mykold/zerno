@@ -38,6 +38,8 @@ export interface ZernoPrivacy {
   zone?: boolean
   /** Whether it is a phone or a computer. Missing is off, as in `zone` */
   device?: boolean
+  /** Photos and videos say where they were taken. Missing is off */
+  metadata?: boolean
 }
 
 /** Your profile and who may know what about you */

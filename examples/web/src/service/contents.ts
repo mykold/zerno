@@ -29,6 +29,15 @@ export interface ZernoIndex {
   kind?: DeviceKind
   /** Missing if the device is not to be told about the channel */
   push?: ZernoPush
+  /** Large files that it could not get, for whoever has them */
+  wanted?: Record<string /* ZernoFile.id */, ZernoWanted>
+}
+
+export interface ZernoWanted {
+  list: AutomergeUrl /* ZernoFileList */
+  key: Uint8Array
+  size: number
+  at: number /* ms */
 }
 
 export interface DevicePush {
@@ -53,6 +62,8 @@ export interface ChannelContent extends ZernoShared {
   kinds: Record<string /* Device id */, DeviceKind>
   /** Also of those who left, ask who is a member now */
   pushes: DevicePush[]
+  /** By the devices that want them */
+  wanted: Record<string /* Device id */, NonNullable<ZernoIndex["wanted"]>>
   /** Those that did not open yet */
   missing: Record<string /* Device id */, AutomergeUrl /* ZernoIndex */>
 }
@@ -65,6 +76,7 @@ export const NO_CONTENT: ChannelContent = {
   profiles: {},
   kinds: {},
   pushes: [],
+  wanted: {},
   notes: {},
   invites: {},
   missing: {},
@@ -87,6 +99,7 @@ export function contentOf(args: {
     profiles: { ...channel.profiles },
     kinds: {},
     pushes: [],
+    wanted: {},
     notes: shared?.notes ?? {},
     invites: shared?.invites ?? {},
     missing: {},
@@ -106,6 +119,7 @@ export function contentOf(args: {
     if (index.kind && DEVICE_KINDS.includes(index.kind)) {
       content.kinds[device] = index.kind
     }
+    if (index.wanted) content.wanted[device] = index.wanted
     if (isPush(index.push)) {
       content.pushes.push({ device, account: index.account, push: index.push })
     }

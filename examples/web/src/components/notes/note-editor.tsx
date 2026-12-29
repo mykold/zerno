@@ -35,8 +35,9 @@ import { channelLink } from "@/lib/channel-link"
 import { createEvent } from "@/lib/create-event"
 import { fileText } from "@/lib/note-embeds"
 import { runChange } from "@/lib/run-change"
+import { chooseMetadata } from "@/lib/metadata"
 import { saveFiles } from "@/lib/save-files"
-import { prepareOrTell } from "@/hooks/files"
+import { prepareOrTell, useIsMetadataKept } from "@/hooks/files"
 import {
   embeds,
   insertEmbeds,
@@ -107,6 +108,7 @@ export default function NoteEditor({
 }: NoteEditorProps) {
   const zerno = useZerno()
   const { account, service } = useAppContext()
+  const isMetadataKept = useIsMetadataKept()
   const nameOf = useNames()
   const open = useOpenLink()
   const isTouch = useIsTouch()
@@ -195,7 +197,7 @@ export default function NoteEditor({
       const prepared: ZernoUnsentFile[] = []
       for (const original of picked) {
         const file = await prepareOrTell(original)
-        if (file) prepared.push(file)
+        if (file) prepared.push(chooseMetadata(file, isMetadataKept))
       }
       if (prepared.length === 0) return
       const files = await saveFiles(service, channel, account, prepared)

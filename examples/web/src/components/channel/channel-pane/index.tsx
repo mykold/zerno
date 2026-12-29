@@ -13,6 +13,7 @@ import { changeSettings, settings } from "@/settings"
 
 import { ChannelView } from "./channel"
 import { EditView } from "./edit"
+import { FileStoresView } from "./file-stores"
 import { MemberView } from "./member"
 import { InvitesView, InviteView } from "./invites"
 import { AddView, AddByCodeView, AddFromContactsView } from "./add-member"
@@ -31,6 +32,12 @@ const HEADERS: Record<
   edit: {
     title: "Name and icon",
     description: "Everyone in the channel sees them",
+    parent: { name: "channel" },
+  },
+  "file-stores": {
+    title: "File stores",
+    description:
+      "Files over 10 MB wait there for those who are away. The first with room takes them.",
     parent: { name: "channel" },
   },
   add: {
@@ -152,6 +159,8 @@ function ViewBody({ view, ...props }: ViewProps & { view: DetailsView }) {
       return <ChannelView {...props} />
     case "edit":
       return <EditView {...props} />
+    case "file-stores":
+      return <FileStoresView {...props} />
     case "add":
       return <AddView {...props} />
     case "member":

@@ -213,7 +213,9 @@ export function formatTimestamp(timestamp: number): {
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${Number((bytes / 1024 / 1024).toFixed(1))} MB`
+  const megabytes = bytes / 1024 / 1024
+  if (megabytes < 1024) return `${Number(megabytes.toFixed(1))} MB`
+  return `${Number((megabytes / 1024).toFixed(1))} GB`
 }
 
 // MARK: formatDuration

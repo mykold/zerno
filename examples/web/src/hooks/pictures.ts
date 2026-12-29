@@ -1,7 +1,7 @@
 import { useReducer } from "react"
 
 import type { PictureEdit } from "@/lib/picture-edit"
-import type { ZernoUnsentFile } from "@/service"
+import type { UnsentFile } from "@/lib/metadata"
 
 // MARK: useEditHistory
 
@@ -76,17 +76,17 @@ export function useEditHistory(start: PictureEdit) {
 // MARK: Changed before
 
 export interface ChangedPicture {
-  original: ZernoUnsentFile
+  original: UnsentFile
   edit: PictureEdit
 }
 
 // Until it is sent, a photo opens with all that was done to it
-const changed = new WeakMap<ZernoUnsentFile, ChangedPicture>()
+const changed = new WeakMap<UnsentFile, ChangedPicture>()
 
-export function rememberChange(file: ZernoUnsentFile, change: ChangedPicture) {
+export function rememberChange(file: UnsentFile, change: ChangedPicture) {
   changed.set(file, change)
 }
 
-export function changeOf(file: ZernoUnsentFile): ChangedPicture | undefined {
+export function changeOf(file: UnsentFile): ChangedPicture | undefined {
   return changed.get(file)
 }

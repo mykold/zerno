@@ -16,6 +16,7 @@ const DETAILS = [
   "add-by-code",
   "add-from-contacts",
   "invites",
+  "file-stores",
 ] as const
 
 /** What the pane about the channel shows */

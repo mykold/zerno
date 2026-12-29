@@ -11,6 +11,7 @@ import type {
 
 import type { ContentService, ZernoShared } from "./contents.js"
 import { addToList } from "./channel-list.js"
+import { fileStoresOf, MAX_FILE_STORES, parseStoreUrl } from "./file-stores.js"
 import {
   isOldChannel,
   splitOldChannel,
@@ -28,6 +29,8 @@ export interface AboutChannel extends Versioned {
   // Replaced when someone is removed, so they stop hearing them
   typing?: string /* Signal address */
   live?: ZernoLive
+  /** Where large files go before the store of the relay. Missing is none */
+  fileStores?: string[] /* URLs, read them with `fileStoresOf` */
 
   previous?: AutomergeUrl /* ZernoChannel this one replaced */
   // Nobody writes these since version 2: they keep what was in the channel
@@ -310,6 +313,28 @@ export class ChannelService {
       id: channel.url,
       member: account,
       power: Power.admin(),
+    })
+  }
+
+  async addFileStore(channel: DocHandle<ZernoChannel>, url: string) {
+    const urls = fileStoresOf(channel.fullDoc())
+    if (urls.includes(url)) throw new Error("It is in the list already")
+    if (urls.length >= MAX_FILE_STORES) {
+      throw new Error(`A channel has up to ${MAX_FILE_STORES} of them`)
+    }
+    await channel.change((d) => {
+      d.fileStores ??= []
+      d.fileStores.push(url)
+    })
+  }
+
+  /** What is there already stays until the store deletes it */
+  async removeFileStore(channel: DocHandle<ZernoChannel>, url: string) {
+    await channel.change((d) => {
+      const index = (d.fileStores ?? []).findIndex(
+        (text) => parseStoreUrl(String(text)) === url
+      )
+      if (index !== -1) d.fileStores!.splice(index, 1)
     })
   }
 

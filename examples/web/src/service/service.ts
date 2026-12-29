@@ -8,7 +8,9 @@ import { ContentService } from "./contents.js"
 import { DatabaseService } from "./database.js"
 import { DraftService } from "./drafts.js"
 import { EventService } from "./events.js"
+import { FileStoreService } from "./file-stores.js"
 import { FileService } from "./files.js"
+import { LargeFileService } from "./large-files.js"
 import { MessageService } from "./messages.js"
 import { NoteService } from "./notes.js"
 import { OutboxService } from "./outbox.js"
@@ -17,6 +19,7 @@ import { PushAddressService } from "./push-address.js"
 import { PushService } from "./push.js"
 import { StickerService } from "./stickers.js"
 import { ThemeService } from "./themes.js"
+import { SealedFiles } from "../lib/sealed-files/sealed-files.js"
 import { shareLists } from "../upgrades/share-lists.js"
 import { StorageService, type AppStorage } from "./storage.js"
 import { WorkspaceService, type ZernoWorkspace } from "./workspaces.js"
@@ -34,6 +37,12 @@ export interface ServiceOptions {
   storage: AppStorage
   /** Where `push-proxy.js` can be */
   proxyUrls?: string[]
+  /** Where `file-store.js` can be */
+  storeUrls?: string[]
+  /** Whether this device can go to a store of a channel */
+  allowsStore?: (url: string) => boolean
+  /** Whether your devices can connect to each other */
+  allowsDirect?: () => boolean
 }
 
 export class Service {
@@ -47,6 +56,7 @@ export class Service {
   public readonly drafts: DraftService
   public readonly channels: ChannelService
   public readonly files: FileService
+  public readonly largeFiles: LargeFileService
   public readonly stickers: StickerService
   public readonly themes: ThemeService
   public readonly outbox: OutboxService
@@ -59,7 +69,8 @@ export class Service {
   public readonly database: DatabaseService
   private readonly stored: StorageService
 
-  constructor({ zerno, relays, storage, proxyUrls = [] }: ServiceOptions) {
+  constructor(options: ServiceOptions) {
+    const { zerno, relays, storage, proxyUrls = [], storeUrls = [] } = options
     this.zerno = zerno
     this.relays = relays
     this.stored = new StorageService(storage)
@@ -69,7 +80,24 @@ export class Service {
     this.channelList = new ChannelListService()
     this.drafts = new DraftService()
     this.channels = new ChannelService(zerno, this.contents)
-    this.files = new FileService(zerno, relays, this.stored, this.contents)
+    const sealed = new SealedFiles(storeUrls)
+    const stores = new FileStoreService(options.allowsStore ?? (() => false))
+    this.files = new FileService(
+      zerno,
+      relays,
+      this.stored,
+      this.contents,
+      sealed,
+      stores
+    )
+    this.largeFiles = new LargeFileService(
+      zerno,
+      this.files,
+      this.contents,
+      sealed,
+      stores,
+      options.allowsDirect ?? (() => false)
+    )
     this.stickers = new StickerService(
       zerno,
       this.files,

@@ -119,6 +119,71 @@ async function showPush(event) {
   for (const notification of shown) notification.close()
 }
 
+// MARK: Large files, the page decrypts them. See src/lib/stream-file.ts
+
+/**
+ * @param {Client} page
+ * @param {{ id: string, n?: number }} question
+ */
+function askPage(page, question) {
+  return new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = ({ data }) => {
+      port1.close()
+      if (data) resolve(data)
+      else reject(new Error("The page does not have it"))
+    }
+    page.postMessage({ type: "stream", ...question }, [port2])
+  })
+}
+
+/**
+ * @param {FetchEvent} event
+ * @param {string} id
+ */
+async function stream(event, id) {
+  const [other] = await sw.clients.matchAll({ type: "window" })
+  const page = (await sw.clients.get(event.clientId)) ?? other
+  if (!page) return Response.error()
+  /** @type {{ size: number, piece: number, type: string }} */
+  const { size, piece, type } = await askPage(page, { id })
+
+  const range = event.request.headers.get("Range")
+  const [, from = "0", to] = /^bytes=(\d+)-(\d*)$/.exec(range ?? "") ?? []
+  let at = Number(from)
+  const end = Math.min(to ? Number(to) + 1 : size, size)
+  const headers = new Headers({
+    "Content-Type": type,
+    "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
+  })
+  if (at >= end) {
+    headers.set("Content-Range", `bytes */${size}`)
+    return new Response(null, { status: 416, headers })
+  }
+  headers.set("Content-Length", String(end - at))
+  if (range) headers.set("Content-Range", `bytes ${at}-${end - 1}/${size}`)
+
+  /** @type {ReadableStream<Uint8Array>} */
+  const body = new ReadableStream(
+    {
+      async pull(controller) {
+        const n = Math.floor(at / piece)
+        /** @type {ArrayBuffer} */
+        const bytes = await askPage(page, { id, n })
+        const start = n * piece
+        const part = new Uint8Array(bytes).subarray(at - start, end - start)
+        controller.enqueue(part)
+        at += part.length
+        if (at >= end) controller.close()
+      },
+    },
+    // Only what the player asks for
+    { highWaterMark: 0 }
+  )
+  return new Response(body, { status: range ? 206 : 200, headers })
+}
+
 sw.addEventListener("push", (event) => {
   event.waitUntil(showPush(event))
 })
@@ -133,6 +198,11 @@ sw.addEventListener("fetch", (event) => {
   const url = new URL(request.url)
   if (request.method !== "GET") return
   if (url.origin !== sw.location.origin) return
+
+  if (url.pathname.startsWith("/stream/")) {
+    event.respondWith(stream(event, url.pathname.slice("/stream/".length)))
+    return
+  }
 
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(cacheFirst(request))
