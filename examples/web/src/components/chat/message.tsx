@@ -34,8 +34,8 @@ const FRESH_MS = 1000
 const LIKE = "👍"
 
 const bottomSpacingClass = {
-  compact: "pb-0.5",
-  relaxed: "pb-4",
+  compact: "pb-[calc(0.125rem*var(--chat-spacing))]",
+  relaxed: "pb-[calc(1rem*var(--chat-spacing))]",
 } as const
 
 // MARK: DayDivider

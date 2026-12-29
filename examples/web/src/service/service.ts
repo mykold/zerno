@@ -76,7 +76,7 @@ export class Service {
       this.contents,
       this.channels
     )
-    this.themes = new ThemeService()
+    this.themes = new ThemeService(this.files, this.channels)
     this.outbox = new OutboxService(zerno)
     this.notes = new NoteService(zerno, this.contents, this.stored)
     this.push = new PushService({

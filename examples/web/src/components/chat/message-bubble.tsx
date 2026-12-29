@@ -110,9 +110,10 @@ export function MessageBubble({
       {stickersAbove.length > 0 && <Files files={stickersAbove} />}
       <BubbleContent
         className={cn(
-          "border-0 p-0",
+          "rounded-(--bubble-radius) border-0 p-0",
           // An outline sets it apart from the words of who forwarded it
-          message.forwarded && "ring-1 ring-border ring-inset",
+          message.forwarded &&
+            "ring-1 ring-border [--bubble-x:0.625rem] ring-inset",
           message.forwarded && isStickerOnly && "rounded-2xl!"
         )}
       >
@@ -131,7 +132,7 @@ export function MessageBubble({
         {(message.content.val || message.editedAt) && (
           <div
             className={cn(
-              "border border-transparent px-2.5 py-1",
+              "border border-transparent px-(--bubble-x) py-[calc(0.25rem*var(--chat-spacing))]",
               isAsWideAsFiles && "w-0 min-w-full"
             )}
           >

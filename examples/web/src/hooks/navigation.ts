@@ -17,7 +17,7 @@ import {
   type NotesView,
 } from "@/lib/channel-link"
 import { useIsMobile } from "@/hooks/use-mobile"
-import type { ChannelContent, ZernoTheme } from "@/service"
+import type { ChannelContent, ZernoTheme, ZernoThemeDraft } from "@/service"
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 
 /** What the address shows, `undefined` outside of a channel */
@@ -189,7 +189,7 @@ export interface ThemeEditing {
   id: string
   theme: ZernoTheme
   /** What was changed before, when it opens again */
-  draft?: ZernoTheme
+  draft?: ZernoThemeDraft
 }
 
 let themeEditing: ThemeEditing | undefined

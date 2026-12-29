@@ -2,16 +2,21 @@
 import * as React from "react"
 
 import { isDarkTheme, themeVariables } from "@/lib/theme"
-import type { ZernoThemeColors } from "@/service"
+import type { ZernoTheme, ZernoThemeDraft } from "@/service"
 
-type Theme = "dark" | "light" | "system"
+export type Theme = "dark" | "light" | "system"
 type ResolvedTheme = "dark" | "light"
 
 /** One of your own themes, kept here so that the next start has it at once */
-export interface OwnTheme {
+export interface OwnTheme extends Omit<ZernoTheme, "name"> {
   id: string
-  colors: ZernoThemeColors
 }
+
+/** What of a theme can be seen */
+export type ThemeStyle = Omit<ZernoThemeDraft, "name">
+
+/** Addresses of the photos that are loaded */
+type PhotoUrls = Record<string /* ZernoFile.id */, string>
 
 type ThemeProviderProps = {
   children: React.ReactNode
@@ -27,7 +32,8 @@ type ThemeProviderState = {
   ownTheme: OwnTheme | undefined
   setOwnTheme: (ownTheme: OwnTheme) => void
   /** Over the chosen one, not kept */
-  setPreview: (colors: ZernoThemeColors | undefined) => void
+  setPreview: (style: ThemeStyle | undefined) => void
+  addPhotoUrl: (id: string, url: string) => void
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
@@ -37,8 +43,8 @@ const ThemeProviderContext = React.createContext<
   ThemeProviderState | undefined
 >(undefined)
 
-function isTheme(value: string | null): value is Theme {
-  if (value === null) return false
+export function isTheme(value: string | null | undefined): value is Theme {
+  if (!value) return false
   return THEME_VALUES.includes(value as Theme)
 }
 
@@ -49,13 +55,14 @@ function getSystemTheme(): ResolvedTheme {
 
 let variables: string[] = []
 
-function setVariables(colors: ZernoThemeColors | undefined) {
-  const { style } = document.documentElement
-  for (const name of variables) style.removeProperty(name)
+function setVariables(style: ThemeStyle | undefined, photoUrls: PhotoUrls) {
+  const root = document.documentElement.style
+  for (const name of variables) root.removeProperty(name)
   variables = []
-  if (!colors) return
-  for (const [name, value] of Object.entries(themeVariables(colors))) {
-    style.setProperty(name, value)
+  if (!style) return
+  const values = themeVariables(style, photoUrls)
+  for (const [name, value] of Object.entries(values)) {
+    root.setProperty(name, value)
     variables.push(name)
   }
 }
@@ -102,8 +109,13 @@ export function ThemeProvider({
       return stored ? JSON.parse(stored) : undefined
     }
   )
-  const [preview, setPreview] = React.useState<ZernoThemeColors>()
-  const colors = preview ?? ownTheme?.colors
+  const [preview, setPreview] = React.useState<ThemeStyle>()
+  const [photoUrls, setPhotoUrls] = React.useState<PhotoUrls>({})
+  const style = preview ?? ownTheme
+
+  const addPhotoUrl = React.useCallback((id: string, url: string) => {
+    setPhotoUrls((urls) => (urls[id] === url ? urls : { ...urls, [id]: url }))
+  }, [])
 
   const setOwnTheme = React.useCallback(
     (next: OwnTheme) => {
@@ -129,14 +141,14 @@ export function ThemeProvider({
 
   const isApplied = React.useRef(false)
   const applyTheme = React.useCallback(
-    (nextTheme: Theme, colors?: ZernoThemeColors) => {
+    (nextTheme: Theme, photoUrls: PhotoUrls, style?: ThemeStyle) => {
       const root = document.documentElement
       const resolvedTheme =
         nextTheme === "system" ? getSystemTheme() : nextTheme
       const isFirst = !isApplied.current
       isApplied.current = true
       if (root.classList.contains(resolvedTheme)) {
-        setVariables(colors)
+        setVariables(style, photoUrls)
         return
       }
 
@@ -147,14 +159,14 @@ export function ThemeProvider({
 
         root.classList.remove("light", "dark")
         root.classList.add(resolvedTheme)
-        setVariables(colors)
+        setVariables(style, photoUrls)
 
         if (restoreTransitions) {
           restoreTransitions()
         }
       }
 
-      if (isFirst || colors || !document.startViewTransition) {
+      if (isFirst || style || !document.startViewTransition) {
         swap()
         return
       }
@@ -165,11 +177,12 @@ export function ThemeProvider({
   )
 
   React.useLayoutEffect(() => {
-    if (colors) {
-      applyTheme(isDarkTheme(colors) ? "dark" : "light", colors)
+    if (style) {
+      const theme = isDarkTheme(style.colors) ? "dark" : "light"
+      applyTheme(theme, photoUrls, style)
       return undefined
     }
-    applyTheme(theme)
+    applyTheme(theme, photoUrls)
 
     if (theme !== "system") {
       return undefined
@@ -177,7 +190,7 @@ export function ThemeProvider({
 
     const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
     const handleChange = () => {
-      applyTheme("system")
+      applyTheme("system", photoUrls)
     }
 
     mediaQuery.addEventListener("change", handleChange)
@@ -185,7 +198,7 @@ export function ThemeProvider({
     return () => {
       mediaQuery.removeEventListener("change", handleChange)
     }
-  }, [theme, colors, applyTheme])
+  }, [theme, style, photoUrls, applyTheme])
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -219,8 +232,9 @@ export function ThemeProvider({
       ownTheme,
       setOwnTheme,
       setPreview,
+      addPhotoUrl,
     }),
-    [theme, setTheme, ownTheme, setOwnTheme]
+    [theme, setTheme, ownTheme, setOwnTheme, addPhotoUrl]
   )
 
   return (

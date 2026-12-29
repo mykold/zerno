@@ -31,7 +31,7 @@ import {
   useTrayMenu,
 } from "@/hooks/notifications"
 import { OnlineProvider } from "@/hooks/presence"
-import { useFollowThemes } from "@/hooks/themes"
+import { useFollowThemes, useOwnThemeFiles } from "@/hooks/themes"
 import { useVolume } from "@/hooks/volume"
 import type { AccountProblem, Service } from "@/service"
 import { onSettingsChange, settings } from "@/settings"
@@ -130,6 +130,7 @@ function Background() {
   useJoinNotifications()
   usePush()
   useFollowThemes()
+  useOwnThemeFiles()
   useOpenedPaths()
   return null
 }

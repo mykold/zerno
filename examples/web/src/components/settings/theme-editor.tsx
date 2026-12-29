@@ -1,28 +1,36 @@
-import { useEffect, useId, useState } from "react"
-import { RotateCcwIcon, XIcon } from "lucide-react"
+import { useEffect, useState } from "react"
+import { XIcon } from "lucide-react"
 
 import { useAppContext } from "@/app-context"
 import { showUndoToast } from "@/components/app-toast"
 import { IconAction } from "@/components/icon-action"
+import { ColorRow } from "@/components/settings/color-row"
+import { LookFields } from "@/components/settings/look-fields"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   closeThemeEditor,
   openThemeEditor,
   type ThemeEditing,
 } from "@/hooks/navigation"
-import { useDeleteTheme, useMyThemes } from "@/hooks/themes"
+import {
+  useChooseTheme,
+  useDeleteTheme,
+  useMyThemes,
+  useThemeFiles,
+} from "@/hooks/themes"
 import { runChange } from "@/lib/run-change"
 import {
   allColors,
   hardToRead,
   isDarkTheme,
+  isSame,
   randomColors,
+  resetOf,
   THEME_EDITOR_ID,
 } from "@/lib/theme"
-import type { ZernoThemeColors } from "@/service"
+import type { ZernoThemeColors, ZernoThemeDraft } from "@/service"
 
 const MAX_NAME_LENGTH = 40
 
@@ -50,25 +58,41 @@ type Part = keyof typeof PARTS
 export function ThemeEditor({ editing }: { editing: ThemeEditing }) {
   const { id, theme } = editing
   const { service, workspace } = useAppContext()
-  const { setPreview, setOwnTheme } = useTheme()
+  const { setPreview } = useTheme()
+  const chooseTheme = useChooseTheme()
   const deleteTheme = useDeleteTheme()
   const isSaved = id in useMyThemes()
-  const [draft, setDraft] = useState(editing.draft ?? theme)
-  const { colors } = draft
-  const isChanged = JSON.stringify(draft) !== JSON.stringify(theme)
-  const unreadable = hardToRead(colors)
+  const [draft, setDraft] = useState<ZernoThemeDraft>(editing.draft ?? theme)
+  const [isSaving, setIsSaving] = useState(false)
+  const { colors, look } = draft
+  const isChanged = !isSame(draft, theme)
+  const unreadable = hardToRead(draft)
+  const fill = look?.fill
+  useThemeFiles(look?.fontFile, fill?.kind === "photo" ? fill.photo : undefined)
 
   useEffect(() => {
-    setPreview(colors)
+    setPreview({ colors, look })
     return () => setPreview(undefined)
-  }, [colors, setPreview])
+  }, [colors, look, setPreview])
 
   const setColors = (colors: ZernoThemeColors) => setDraft({ ...draft, colors })
-  const follow = (part: Part) => {
+  /** Without a color the part follows the main ones */
+  const setPart = (part: Part, color?: string) => {
     const next = { ...colors }
     delete next[part]
+    if (color) next[part] = color
     setColors(next)
   }
+  const resetMain = (key: Main) => {
+    const opened = theme.colors[key]
+    return resetOf(colors[key], opened, opened, (color) =>
+      setColors({ ...colors, [key]: color })
+    )
+  }
+  const resetPart = (part: Part) =>
+    resetOf(colors[part], theme.colors[part], undefined, (color) =>
+      setPart(part, color)
+    )
 
   const close = () => {
     closeThemeEditor()
@@ -78,13 +102,20 @@ export function ThemeEditor({ editing }: { editing: ThemeEditing }) {
       onUndo: () => openThemeEditor({ id, theme, draft }),
     })
   }
-  const save = () =>
-    runChange("save the theme", async () => {
+  const save = async () => {
+    setIsSaving(true)
+    await runChange("save the theme", async () => {
       const name = draft.name.trim() || theme.name
-      await service.themes.save({ workspace, id, theme: { name, colors } })
-      setOwnTheme({ id, colors })
+      const saved = await service.themes.save({
+        workspace,
+        id,
+        theme: { ...draft, name },
+      })
+      await chooseTheme(id, saved)
       closeThemeEditor()
     })
+    setIsSaving(false)
+  }
   const remove = () => {
     closeThemeEditor()
     deleteTheme(id, theme)
@@ -95,7 +126,7 @@ export function ThemeEditor({ editing }: { editing: ThemeEditing }) {
       id={THEME_EDITOR_ID}
       tabIndex={-1}
       aria-label="Theme"
-      className="dark fixed inset-x-0 bottom-0 z-40 flex h-1/2 flex-col border-t bg-background text-sm text-foreground scheme-dark outline-none md:top-0 md:left-auto md:h-auto md:w-80 md:border-t-0 md:border-l"
+      className="dark fixed inset-x-0 bottom-0 z-40 flex h-1/2 flex-col border-t bg-background plain-look text-sm text-foreground scheme-dark outline-none md:top-0 md:left-auto md:h-auto md:w-80 md:border-t-0 md:border-l"
     >
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
         <Input
@@ -116,6 +147,7 @@ export function ThemeEditor({ editing }: { editing: ThemeEditing }) {
             title={MAIN[key]}
             color={colors[key]}
             onChange={(color) => setColors({ ...colors, [key]: color })}
+            onReset={resetMain(key)}
           />
         ))}
         <p aria-live="polite" className="min-h-5 text-xs text-amber-400">
@@ -131,10 +163,17 @@ export function ThemeEditor({ editing }: { editing: ThemeEditing }) {
             key={key}
             title={PARTS[key]}
             color={allColors(colors)[key]}
-            onChange={(color) => setColors({ ...colors, [key]: color })}
-            onReset={colors[key] ? () => follow(key) : undefined}
+            onChange={(color) => setPart(key, color)}
+            onReset={resetPart(key)}
           />
         ))}
+
+        <LookFields
+          look={look ?? {}}
+          opened={theme.look ?? {}}
+          colors={colors}
+          onChange={(look) => setDraft({ ...draft, look })}
+        />
       </div>
 
       <footer className="flex shrink-0 flex-wrap gap-2 border-t p-3">
@@ -155,43 +194,15 @@ export function ThemeEditor({ editing }: { editing: ThemeEditing }) {
             Delete
           </Button>
         )}
-        <Button size="sm" className="ml-auto" onClick={save}>
-          Save
+        <Button
+          size="sm"
+          className="ml-auto"
+          disabled={isSaving}
+          onClick={save}
+        >
+          {isSaving ? "Saving" : "Save"}
         </Button>
       </footer>
     </aside>
-  )
-}
-
-// MARK: ColorRow
-
-interface ColorRowProps {
-  title: string
-  color: string
-  onChange: (color: string) => void
-  /** Only when it does not follow the others */
-  onReset?: () => void
-}
-
-function ColorRow({ title, color, onChange, onReset }: ColorRowProps) {
-  const id = useId()
-  return (
-    <div className="flex h-10 items-center gap-2">
-      <Label htmlFor={id} className="flex-1 font-normal">
-        {title}
-      </Label>
-      {onReset && (
-        <IconAction label={`Reset ${title.toLowerCase()}`} onClick={onReset}>
-          <RotateCcwIcon />
-        </IconAction>
-      )}
-      <input
-        id={id}
-        type="color"
-        value={color}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-7 w-11 cursor-pointer rounded-md border border-input bg-transparent p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      />
-    </div>
   )
 }

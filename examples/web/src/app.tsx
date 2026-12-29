@@ -31,6 +31,7 @@ import { UpdateToOpenChannel } from "@/components/update-app"
 import { SelectionBar } from "@/components/channel/selection-bar"
 import { NextEvent } from "@/components/events/next-event"
 import { ThemeEditor } from "@/components/settings/theme-editor"
+import { ThemeOffer } from "@/components/settings/theme-offer"
 import { NotesPane } from "@/components/notes/notes-pane"
 import {
   useChannelContent,
@@ -123,7 +124,7 @@ function AddChannelBar({ channelUrl }: { channelUrl: AutomergeUrl }) {
   if (isMine) return null
 
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b bg-muted/40 px-3 py-1.5 text-sm md:px-6">
+    <div className="flex shrink-0 items-center gap-3 border-b bg-muted px-3 py-1.5 text-sm md:px-6">
       <p className="min-w-0 flex-1 text-muted-foreground">
         This channel is not in your list.
       </p>
@@ -157,7 +158,7 @@ function ChannelPage({ channelUrl, channel, content }: ChannelPageProps) {
     <div className="@container/channel relative flex h-(--app-height) w-full bg-background">
       <div
         className={cn(
-          "relative flex min-w-0 flex-1 flex-col",
+          "relative flex min-w-0 flex-1 flex-col chat-fill",
           // Without room for both the pane covers the chat
           (notesView || detailsView) && "@max-3xl/channel:invisible",
           isBoardView(notesView, content.notes) && "invisible"
@@ -263,8 +264,10 @@ export function App() {
       <QuickSearch />
       <ShortcutsDialog />
       <EmojiCodes />
-      {themeEditing && (
+      {themeEditing ? (
         <ThemeEditor key={themeEditing.id} editing={themeEditing} />
+      ) : (
+        <ThemeOffer />
       )}
     </Layout>
   )

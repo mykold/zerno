@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "./fonts.css";
 
 @font-face {
   font-family: Twemoji;
@@ -10,6 +11,24 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+
+/* The theme editor looks the same in any theme */
+@utility plain-look {
+  --app-font: "Geist Variable";
+  --radius: 0.625rem;
+  font-family: "Geist Variable", sans-serif;
+}
+
+/* What the theme puts behind the messages */
+@utility chat-fill {
+  background: var(--chat-fill);
+}
+
+/* The messages follow the text size of the theme */
+@utility chat-text {
+  --text-scale: var(--chat-text);
+  --text-sm: calc(0.875rem * var(--chat-text));
+}
 
 @utility scrollbar-none {
   scrollbar-width: none;
@@ -72,15 +91,15 @@
 
   & h1 {
     margin-block-start: 0.75rem;
-    font-size: 1.125rem;
-    line-height: 1.75rem;
+    font-size: calc(1.125rem * var(--text-scale, 1));
+    line-height: calc(1.75rem * var(--text-scale, 1));
     font-weight: 600;
   }
 
   & h2 {
     margin-block-start: 0.75rem;
-    font-size: 1rem;
-    line-height: 1.5rem;
+    font-size: calc(1rem * var(--text-scale, 1));
+    line-height: calc(1.5rem * var(--text-scale, 1));
     font-weight: 600;
   }
 
@@ -131,7 +150,7 @@
 
   & table {
     margin-block: 0.375rem;
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--text-scale, 1));
   }
 
   & td,
@@ -143,10 +162,11 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", sans-serif;
+  --font-sans: var(--app-font), sans-serif;
+  --font-mono: var(--code-font), ui-monospace, Consolas, monospace;
   --font-emoji: Twemoji, sans-serif;
   /* For a field, which draws all its text in one style */
-  --font-field: "Geist Variable", Twemoji, sans-serif;
+  --font-field: var(--app-font), Twemoji, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -225,6 +245,14 @@
   --radius: 0.625rem;
   /* Less while something lies over the bottom of a phone */
   --app-height: 100dvh;
+  --app-font: "Geist Variable";
+  --code-font: ui-monospace;
+  --chat-fill: none;
+  --chat-spacing: 1;
+  --chat-text: 1;
+  /* From the edge of a bubble to its text */
+  --bubble-x: 0.625rem;
+  --bubble-radius: calc(var(--radius) * 1.4);
   --bubble: oklch(0.95 0 0);
   --bubble-own: oklch(0.95 0 0);
   --mention: var(--color-blue-500);

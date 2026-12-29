@@ -1,19 +1,28 @@
 import { useSyncExternalStore } from "react"
-import { PencilIcon, PlusIcon } from "lucide-react"
+import { LinkIcon, PencilIcon, PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { IconAction } from "@/components/icon-action"
 import { Choice } from "@/components/settings/choice"
+import { ResetAction } from "@/components/settings/reset-action"
 import { Setting } from "@/components/settings/setting"
-import { useTheme } from "@/components/theme-provider"
+import { useTheme, type Theme } from "@/components/theme-provider"
 import { openThemeEditor } from "@/hooks/navigation"
-import { useMyThemes } from "@/hooks/themes"
-import { allColors, DARK_COLORS, LIGHT_COLORS } from "@/lib/theme"
-import type { ZernoThemeColors } from "@/service"
+import {
+  useChooseTheme,
+  useMyThemes,
+  useSharesTheme,
+  useShareTheme,
+} from "@/hooks/themes"
+import { runChange } from "@/lib/run-change"
+import { allColors, DARK_COLORS, LIGHT_COLORS, resetOf } from "@/lib/theme"
+import type { ZernoTheme, ZernoThemeColors } from "@/service"
 import { changeSettings, onSettingsChange, settings } from "@/settings"
 import { cn } from "cn"
 
 const SCALES = [80, 90, 100, 110, 120]
+const SCALE = 100
 // In them your messages look like all others
 const LIGHT = { ...LIGHT_COLORS, ownMessages: allColors(LIGHT_COLORS).messages }
 const DARK = { ...DARK_COLORS, ownMessages: allColors(DARK_COLORS).messages }
@@ -29,26 +38,25 @@ export interface AppearanceTabProps {
 
 export function AppearanceTab({ hasAccount = true }: AppearanceTabProps) {
   const { scale } = useSyncExternalStore(onSettingsChange, () => settings)
-  const { theme, setTheme, ownTheme } = useTheme()
+  const { setTheme } = useTheme()
 
   return (
     <div className="grid gap-1">
       <section aria-label="Theme" data-tour="theme" className="mb-2">
         <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
-          {READY.map((ready) => (
-            <ThemeCard
-              key={ready.theme}
-              title={ready.title}
-              colors={ready.colors}
-              isOn={!ownTheme && theme === ready.theme}
-              onClick={() => setTheme(ready.theme)}
-            />
-          ))}
-          {hasAccount && <MyThemes />}
+          {hasAccount ? <AccountThemes /> : <ReadyThemes onChoose={setTheme} />}
         </div>
       </section>
 
+      {hasAccount && <ShareSetting />}
+
       <Setting title="Interface size" about="Text, buttons and spacing" wraps>
+        <ResetAction
+          title="Interface size"
+          onReset={resetOf(scale, SCALE, SCALE, (scale) =>
+            changeSettings({ scale })
+          )}
+        />
         <Choice
           label="Interface size"
           value={scale}
@@ -61,31 +69,81 @@ export function AppearanceTab({ hasAccount = true }: AppearanceTabProps) {
   )
 }
 
-// MARK: MyThemes
+// MARK: ShareSetting
 
-function MyThemes() {
+function ShareSetting() {
+  const [sharesTheme, change] = useSharesTheme()
+  return (
+    <Setting
+      title="Same theme on my devices"
+      about={
+        sharesTheme
+          ? "Choosing one here changes it on the others"
+          : "This device has a theme of its own"
+      }
+      htmlFor="settings-shares-theme"
+    >
+      <Switch
+        id="settings-shares-theme"
+        checked={sharesTheme}
+        onCheckedChange={change}
+      />
+    </Setting>
+  )
+}
+
+// MARK: Themes
+
+function ReadyThemes({ onChoose }: { onChoose: (theme: Theme) => void }) {
+  const { theme, ownTheme } = useTheme()
+  return READY.map((ready) => (
+    <ThemeCard
+      key={ready.theme}
+      title={ready.title}
+      colors={ready.colors}
+      isOn={!ownTheme && theme === ready.theme}
+      onClick={() => onChoose(ready.theme)}
+    />
+  ))
+}
+
+function AccountThemes() {
   const themes = useMyThemes()
-  const { ownTheme, setOwnTheme } = useTheme()
+  const { ownTheme } = useTheme()
+  const chooseTheme = useChooseTheme()
+  const shareTheme = useShareTheme()
+
+  const choose = (choice: string, own?: ZernoTheme) =>
+    runChange("change the theme", () => chooseTheme(choice, own))
 
   const create = () => {
     const isDark = document.documentElement.classList.contains("dark")
-    const colors = ownTheme?.colors ?? (isDark ? DARK_COLORS : LIGHT_COLORS)
+    const { colors, look } = ownTheme ?? {
+      colors: isDark ? DARK_COLORS : LIGHT_COLORS,
+    }
     openThemeEditor({
       id: crypto.randomUUID(),
-      theme: { name: "My theme", colors },
+      theme: { name: "My theme", colors, look },
     })
   }
 
   return (
     <>
+      <ReadyThemes onChoose={choose} />
       {Object.entries(themes).map(([id, theme]) => (
         <ThemeCard
           key={id}
           title={theme.name}
           colors={[theme.colors]}
           isOn={ownTheme?.id === id}
-          onClick={() => setOwnTheme({ id, colors: theme.colors })}
+          onClick={() => choose(id, theme)}
         >
+          <IconAction
+            label={`Copy link to ${theme.name}`}
+            onClick={() => shareTheme(theme)}
+          >
+            <LinkIcon />
+          </IconAction>
           <IconAction
             label={`Edit ${theme.name}`}
             onClick={() => openThemeEditor({ id, theme })}

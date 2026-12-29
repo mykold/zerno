@@ -1,9 +1,51 @@
-import type { ZernoThemeColors } from "@/service"
+import type {
+  ZernoThemeColors,
+  ZernoThemeDraft,
+  ZernoThemeLook,
+} from "@/service"
 
 export const THEME_EDITOR_ID = "theme-editor"
 
 /** Text with less is hard to read (WCAG AA) */
 export const MIN_CONTRAST = 4.5
+
+/** The look of the ready themes */
+export const READY_LOOK = {
+  font: "Geist Variable",
+  codeFont: "ui-monospace",
+  corners: 10,
+  spacing: 100,
+  textSize: 100,
+} satisfies ZernoThemeLook
+
+/** What the editor and a link allow */
+export const LOOK_LIMITS = {
+  textSize: { min: 80, max: 160 },
+  spacing: { min: 0, max: 250 },
+  corners: { min: 0, max: 20 },
+  angle: { min: 0, max: 360 },
+}
+
+const fonts = new Map<string /* ZernoFile.id */, Promise<unknown>>()
+
+function fontName(id: string): string {
+  return `zerno-${id}`
+}
+
+/** Lets the page use a font from a file, fails if it is not a font */
+export function addFont(id: string, chunks: Uint8Array[]): Promise<unknown> {
+  let added = fonts.get(id)
+  if (!added) {
+    added = loadFont(id, chunks)
+    fonts.set(id, added)
+  }
+  return added
+}
+
+async function loadFont(id: string, chunks: Uint8Array[]) {
+  const bytes = await new Blob(chunks as BlobPart[]).arrayBuffer()
+  document.fonts.add(await new FontFace(fontName(id), bytes).load())
+}
 
 /** The ready ones, in the colors that an own theme starts from */
 export const LIGHT_COLORS: ZernoThemeColors = {
@@ -76,10 +118,89 @@ export function allColors(
   }
 }
 
+/**
+ * Back to what it was when the editor opened, and from there to the ready one.
+ * Nothing when it is already both
+ */
+export function resetOf<T>(
+  now: T,
+  opened: T,
+  ready: T,
+  set: (value: T) => void
+): (() => void) | undefined {
+  if (!isSame(now, opened)) return () => set(opened)
+  if (!isSame(now, ready)) return () => set(ready)
+  return undefined
+}
+
+/** A missing field is the same as an undefined one */
+export function isSame(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!isRecord(a) || !isRecord(b)) return false
+  const keys = Object.keys({ ...a, ...b })
+  return keys.every((key) => isSame(a[key], b[key]))
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null
+}
+
 /** The variables of `index.css` that make the theme */
 export function themeVariables(
-  colors: ZernoThemeColors
+  { colors, look = {} }: Pick<ZernoThemeDraft, "colors" | "look">,
+  photoUrls: Record<string /* ZernoFile.id */, string>
 ): Record<string, string> {
+  return {
+    ...colorVariables(colors),
+    ...lookVariables(look, colors, photoUrls),
+  }
+}
+
+function lookVariables(
+  look: NonNullable<ZernoThemeDraft["look"]>,
+  { background }: ZernoThemeColors,
+  photoUrls: Record<string /* ZernoFile.id */, string>
+): Record<string, string> {
+  const { font, codeFont, corners, spacing, textSize } = {
+    ...READY_LOOK,
+    ...look,
+  }
+  const { fontFile, fill, isFlat } = look
+  const variables: Record<string, string> = {
+    "--app-font": cssFont(fontFile ? fontName(fontFile.id) : font),
+    "--code-font": cssFont(codeFont),
+    "--radius": `${corners / 16}rem`,
+    "--chat-spacing": `${spacing / 100}`,
+    "--chat-text": `${textSize / 100}`,
+  }
+  if (isFlat) {
+    variables["--bubble"] = "transparent"
+    variables["--bubble-own"] = "transparent"
+    variables["--bubble-x"] = "0px"
+    // Round corners would cut the first letters
+    variables["--bubble-radius"] = "0px"
+  }
+  if (fill?.kind === "gradient") {
+    const { angle, color } = fill
+    variables["--chat-fill"] =
+      `linear-gradient(${angle}deg, ${background}, ${color})`
+  }
+  if (fill?.kind === "photo" && photoUrls[fill.photo.id]) {
+    const veil = `color-mix(in srgb, ${background} ${fill.fade}%, transparent)`
+    const url = photoUrls[fill.photo.id]
+    variables["--chat-fill"] =
+      `linear-gradient(${veil} 0 100%), url("${url}") center / cover`
+  }
+  return variables
+}
+
+/** The names that mean something to CSS go as they are, the rest in quotes */
+function cssFont(name: string): string {
+  if (name === "system-ui" || name === "ui-monospace") return name
+  return `"${name.replace(/["\\\n]/g, "")}"`
+}
+
+function colorVariables(colors: ZernoThemeColors): Record<string, string> {
   const all = allColors(colors)
   const { background, text, buttons } = all
   const raised = mix(background, text, 0.04)
@@ -121,13 +242,21 @@ export function themeVariables(
 }
 
 /** Where the text is hard to read, if anywhere */
-export function hardToRead(colors: ZernoThemeColors): string | undefined {
+export function hardToRead({
+  colors,
+  look,
+}: Pick<ZernoThemeDraft, "colors" | "look">): string | undefined {
   const { text, background, sidebar, messages, ownMessages } = allColors(colors)
-  const places = {
+  const places: Record<string, string> = {
     "the background": background,
     "the channel list": sidebar,
-    "my messages": ownMessages,
-    "messages of others": messages,
+  }
+  if (!look?.isFlat) {
+    places["my messages"] = ownMessages
+    places["messages of others"] = messages
+  }
+  if (look?.fill?.kind === "gradient") {
+    places["the chat background"] = look.fill.color
   }
   for (const [place, color] of Object.entries(places)) {
     if (contrast(text, color) < MIN_CONTRAST) return place
