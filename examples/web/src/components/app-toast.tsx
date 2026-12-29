@@ -98,10 +98,11 @@ export interface UploadToast {
   title: string
   /** From 0 to 1 */
   part: number
+  onCancel?: () => void
 }
 
 /** Stays until dismissed, its line fills from left to right */
-export function showUploadToast({ id, title, part }: UploadToast) {
+export function showUploadToast({ id, title, part, onCancel }: UploadToast) {
   const percent = Math.floor(part * 100)
   toast.loading(title, {
     id,
@@ -114,5 +115,17 @@ export function showUploadToast({ id, title, part }: UploadToast) {
       />
     ),
     style: { "--toast-part": `${percent}%` } as React.CSSProperties,
+    action: onCancel && (
+      <Button
+        variant="ghost"
+        size="icon"
+        className="-my-2 -mr-2 ml-auto shrink-0"
+        aria-label="Cancel sending"
+        title="Cancel"
+        onClick={onCancel}
+      >
+        <XIcon />
+      </Button>
+    ),
   })
 }

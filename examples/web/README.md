@@ -62,6 +62,7 @@ flowchart LR
   StickerService --> FileService & ChannelService & ContentService
   MessageService & ProfileService & ChannelService --> ContentService
   NoteService & EventService & FileService & DatabaseService --> ContentService
+  LargeFileService --> FileService & ContentService
   FileService & NoteService & DatabaseService --> StorageService
 ```
 
@@ -100,6 +101,7 @@ flowchart LR
 | `PushService` | Tells the devices of others about your messages, also when the app is closed |
 | `PushAddressService` | Where this device is told, and which channels know it |
 | `FileService` | Photos and files, sent in chunks |
+| `LargeFileService` | Files over 10 MB: loading, playing, asking others for what the server lost |
 | `StickerService` | Stickers: those you keep, and one copy of each in a channel |
 | `NoteService` | Notes, their history, what is new in them |
 | `BoardService`, `EventService` | Two kinds of notes: a board and an event |
@@ -156,7 +158,7 @@ flowchart LR
   Profile["<b>ZernoProfile</b>"]
   Messages["<b>ZernoMessageList</b><br/>up to 300 messages,<br/>reactions and votes of its author"]
   Older["<b>ZernoMessageList</b><br/>the page before"]
-  Files["<b>ZernoFileList</b><br/>bytes of files"]
+  Files["<b>ZernoFileList</b><br/>bytes of files,<br/>hashes of large ones"]
   Stickers["<b>ZernoStickerList</b><br/>stickers with their bytes"]
   Index -- "profile" --> Profile
   Index -- "messages" --> Messages
@@ -191,6 +193,7 @@ flowchart LR
 
 - **Nobody writes into someone else's messages.** Each device has its own `ZernoMessageList` in a channel, and the chat puts them all together, sorted by `clock`. Your reaction to a message is in your list, not in that of its author.
 - **A sticker is stored once.** Messages with the same sticker point to one place, also in the list of someone else, so deleting a message leaves its bytes.
+- **A large file is not in a document.** It would stay there forever. It is cut into pieces, encrypted with a key of its own and put into a store (`file-store.js`), which deletes it later. The message has the key and the list has the hashes of the pieces. Devices keep the pieces as they are, so whoever has them can bring the file back: `wanted` in `ZernoIndex` asks for it.
 - **Pages keep it fast.** Automerge keeps the history of a document forever, so a list that is full gets a new page, linked by `previous`.
 - **Indexes have no link to them.** A list of links in the channel would have to be writable by everyone. Keyhive knows which documents are in the `directory` and which device made each of them.
 - **Some keys are not links.** `drafts`, `lastRead`, `notesRead` and `order` in the workspace have the URL of a channel as a key, only to say which channel they are about.
@@ -216,6 +219,10 @@ flowchart LR
 A member gets the lower of two powers, their own in the group and that of the group over the document. So someone with `read` cannot edit notes, and nobody but an admin can rename the channel.
 
 The device that made a document always keeps its own power over it: that is how you write messages into a list that others only read.
+
+## Large files
+
+The pieces are in `lib/sealed-files`: a worker encrypts, stores, sends and loads them, 1 MB at a time, so memory does not grow with the file. A video plays before all of it is here: the player reads `/stream/<id>`, `sw.js` asks the page for the pieces, and the key never leaves the page. `pnpm dev` has a store built in, [the main README](../../README.md#relay) shows how to run one. Without it files up to 10 MB work the same.
 
 ## Notifications while the app is closed
 

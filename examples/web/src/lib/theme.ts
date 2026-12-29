@@ -33,7 +33,7 @@ function fontName(id: string): string {
 }
 
 /** Lets the page use a font from a file, fails if it is not a font */
-export function addFont(id: string, chunks: Uint8Array[]): Promise<unknown> {
+export function addFont(id: string, chunks: (Uint8Array | Blob)[]): Promise<unknown> {
   let added = fonts.get(id)
   if (!added) {
     added = loadFont(id, chunks)
@@ -42,7 +42,7 @@ export function addFont(id: string, chunks: Uint8Array[]): Promise<unknown> {
   return added
 }
 
-async function loadFont(id: string, chunks: Uint8Array[]) {
+async function loadFont(id: string, chunks: (Uint8Array | Blob)[]) {
   const bytes = await new Blob(chunks as BlobPart[]).arrayBuffer()
   document.fonts.add(await new FontFace(fontName(id), bytes).load())
 }

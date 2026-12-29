@@ -5,6 +5,7 @@ import {
   CopyIcon,
   DownloadIcon,
   ForwardIcon,
+  InfoIcon,
   LinkIcon,
   PencilIcon,
   ReplyIcon,
@@ -23,6 +24,7 @@ import { canEditMessage } from "@/lib/can-edit-message"
 import {
   isSticker,
   isVideo,
+  isVoice,
   type ZernoMessage,
   type ZernoStickerFile,
 } from "@/service"
@@ -85,6 +87,17 @@ export function useMessageActions(
       label: "Download",
       icon: DownloadIcon,
       onSelect: () => videos.forEach(download),
+      isInMenuOnly: true,
+    })
+  }
+  const detailed = message.files?.filter(
+    (file) => !isSticker(file) && !isVoice(file)
+  )
+  if (detailed?.length) {
+    actions.push({
+      label: "File details",
+      icon: InfoIcon,
+      onSelect: () => chat.showDetails(detailed),
       isInMenuOnly: true,
     })
   }

@@ -61,6 +61,8 @@ Best take the version that `wss://subduction.mykold.xyz` runs, [`v0.23.0-nightly
 
 Optional: `zerno-web` can notify while it is closed if [`push-proxy.js`](./examples/web/push-proxy.js) runs next to the relay. Start it with `node push-proxy.js 8945` and lead `/push` of the relay's address to it. It keeps nothing and cannot read the notifications. Without it everything else works the same.
 
+Optional: files over 10 MB need [`file-store.js`](./examples/web/file-store.js) next to the relay. Start it with `node file-store.js --dir ./files --space 500MB` and lead `/files` of the relay's address to port 8946. It gets only encrypted pieces, never takes more space than you give it, and deletes files by itself: the more of the space a file takes, the sooner. Anyone who knows the address can put files there. Behind a proxy add `--address-header` with the header that has the address of the visitor, or everyone shares one part of the space.
+
 ## Examples
 
 - [`zerno-repl`](./examples/repl/) is the smallest setup: one shared document in a terminal

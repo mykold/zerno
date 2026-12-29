@@ -1,11 +1,13 @@
 import { execSync } from "child_process"
 import { createHash } from "crypto"
 import { readdirSync, readFileSync } from "fs"
+import { tmpdir } from "os"
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
 
+import { FileStore, fileStoreHandler } from "./file-store.js"
 import { pushProxy } from "./push-proxy.js"
 
 const SW_PATH = path.resolve(import.meta.dirname, "sw.js")
@@ -63,6 +65,26 @@ function push(): Plugin {
   }
 }
 
+/** Large files, also without a server of ours */
+function files(): Plugin {
+  const open = async () => {
+    const dir = path.join(tmpdir(), "zerno-files")
+    const space = 2 * 1024 ** 3
+    const store = new FileStore({ dir, space, days: 1, share: 1 })
+    await store.open()
+    return fileStoreHandler(store)
+  }
+  return {
+    name: "zerno-files",
+    async configureServer({ middlewares }) {
+      middlewares.use("/files", await open())
+    },
+    async configurePreviewServer({ middlewares }) {
+      middlewares.use("/files", await open())
+    },
+  }
+}
+
 function fill(source: string, placeholder: string, value: string) {
   if (!source.includes(placeholder)) {
     throw new Error(`sw.js has no "${placeholder}"`)
@@ -101,7 +123,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), serviceWorker(), push()],
+    plugins: [react(), tailwindcss(), serviceWorker(), push(), files()],
     define: {
       "import.meta.env.ENVIRONMENT": JSON.stringify(mode),
       "import.meta.env.BUILD_VERSION": JSON.stringify(buildVersion()),

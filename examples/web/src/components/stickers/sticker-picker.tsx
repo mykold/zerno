@@ -28,6 +28,7 @@ import {
   useToggleMySticker,
   type UnsentSticker,
 } from "@/hooks/stickers"
+import { chooseMetadata } from "@/lib/metadata"
 import { prepareFile } from "@/lib/prepare-file"
 import type { ZernoChannel, ZernoStickerFile, ZernoUnsentFile } from "@/service"
 import { UnsentPicture } from "./sticker"
@@ -307,7 +308,10 @@ function AddButton() {
           file={file}
           kind="sticker"
           onDone={(sticker) =>
-            service.stickers.keep({ workspace, file: sticker })
+            service.stickers.keep({
+              workspace,
+              file: chooseMetadata(sticker, false),
+            })
           }
           onClose={() => setFile(undefined)}
         />

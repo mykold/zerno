@@ -1,4 +1,6 @@
 import type { ZernoPhoto, ZernoUnsentFile } from "@/service"
+import { addExif, eraseExif, isPhotoFile, readExif } from "./exif"
+import type { FileMetadata, UnsentFile } from "./metadata"
 import type { DrawnPicture, Prepared, PrepareRequest } from "./prepare-file"
 
 const MAX_SIDE = 2048
@@ -27,25 +29,28 @@ async function bytesOf(blob: Blob) {
 }
 
 /**
- * Shrinks a photo and drops its metadata, such as where it was taken. Other
- * files, and photos this browser cannot decode, go as they are.
+ * Shrinks a photo and removes its metadata, such as where it was taken. One
+ * that this browser cannot decode keeps its size. Other files go as they are.
  */
-async function prepareFile(file: File): Promise<ZernoUnsentFile> {
+async function prepareFile(file: File): Promise<UnsentFile> {
   const original = {
     id: crypto.randomUUID(),
     name: file.name,
     type: file.type || "application/octet-stream",
     bytes: await bytesOf(file),
   }
-  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
-    return original
-  }
+  if (!isPhotoFile(file)) return original
 
+  const metadata = readExif(original.bytes)
   let bitmap: ImageBitmap
   try {
     bitmap = await createImageBitmap(file)
   } catch {
-    return original
+    const { bytes } = original
+    const clean = bytes.slice()
+    eraseExif(clean)
+    if (!metadata) return { ...original, bytes: clean }
+    return { ...original, bytes: clean, metadata: { ...metadata, bytes } }
   }
 
   // Drawing it would keep only the first frame
@@ -54,7 +59,10 @@ async function prepareFile(file: File): Promise<ZernoUnsentFile> {
     bitmap.close()
     return { ...original, photo }
   }
-  return await shrinkPhoto({ bitmap, name: file.name, type: file.type })
+  return await shrinkPhoto(
+    { bitmap, name: file.name, type: file.type },
+    metadata
+  )
 }
 
 async function photoOf(bitmap: ImageBitmap): Promise<ZernoPhoto> {
@@ -66,7 +74,10 @@ async function photoOf(bitmap: ImageBitmap): Promise<ZernoPhoto> {
   }
 }
 
-async function shrinkPhoto(picture: DrawnPicture): Promise<ZernoUnsentFile> {
+async function shrinkPhoto(
+  picture: DrawnPicture,
+  metadata: (FileMetadata & { exif?: Uint8Array }) | undefined
+): Promise<UnsentFile> {
   const { bitmap, name, type } = picture
   try {
     const photo = await photoOf(bitmap)
@@ -79,13 +90,21 @@ async function shrinkPhoto(picture: DrawnPicture): Promise<ZernoUnsentFile> {
         quality: 0.85,
       })
     }
-    return {
+    const { width, height } = drawn
+    const bytes = await bytesOf(blob)
+    const file: UnsentFile = {
       id: crypto.randomUUID(),
       name: name.replace(/\.\w+$/, "") + "." + blob.type.slice(6),
       type: blob.type,
-      bytes: await bytesOf(blob),
-      photo: { ...photo, width: drawn.width, height: drawn.height },
+      bytes,
+      photo: { ...photo, width, height },
     }
+    if (metadata?.exif) {
+      const drawnPhoto = { bytes, type: blob.type, width, height }
+      const withExif = addExif(drawnPhoto, metadata.exif)
+      if (withExif) file.metadata = { ...metadata, bytes: withExif }
+    }
+    return file
   } finally {
     bitmap.close()
   }
@@ -117,7 +136,7 @@ async function prepareSticker({
 function prepare({ original, isSticker }: PrepareRequest) {
   if (original instanceof File) return prepareFile(original)
   if (isSticker) return prepareSticker(original)
-  return shrinkPhoto(original)
+  return shrinkPhoto(original, original.metadata)
 }
 
 self.onmessage = async ({ data }: MessageEvent<PrepareRequest>) => {

@@ -30,7 +30,12 @@ import {
 import { useNames } from "@/hooks/accounts"
 import { useIsTouch, useTypeAnywhere } from "@/hooks/browser"
 import { useSavedUrl } from "@/hooks/channels"
-import { useDroppedFiles, useUnsentFiles } from "@/hooks/files"
+import {
+  useDroppedFiles,
+  useIsMetadataKept,
+  useUnsentFiles,
+} from "@/hooks/files"
+import { useAskAboutStores } from "@/hooks/file-stores"
 import { useMessageEditing } from "@/hooks/message-editing"
 import { useSend } from "@/hooks/messages"
 import { useNotesView, useOpenMessage } from "@/hooks/navigation"
@@ -41,6 +46,7 @@ import { useAddVoiceTexts } from "@/hooks/voice-text"
 import { channelLink } from "@/lib/channel-link"
 import { createEvent } from "@/lib/create-event"
 import { fileUrl } from "@/lib/file-url"
+import { chooseMetadata } from "@/lib/metadata"
 import { saveFiles } from "@/lib/save-files"
 import { canRecord } from "@/lib/voice-recorder"
 import {
@@ -104,7 +110,9 @@ export function Composer({ channel }: ComposerProps) {
     composerRef
   )
 
-  const unsent = useUnsentFiles(channel.url)
+  const unsent = useUnsentFiles(channel)
+  useAskAboutStores(channel.url)
+  const isMetadataKept = useIsMetadataKept()
   const [sticker, setSticker] = useUnsentSticker(channel.url)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const addFiles = (files: File[]) => {
@@ -116,7 +124,7 @@ export function Composer({ channel }: ComposerProps) {
   const [isNewEventOpen, setIsNewEventOpen] = useState(false)
 
   const isEmpty = !content.trim() && !sticker && unsent.files.length === 0
-  const canSend = !isEmpty && unsent.preparingCount === 0
+  const canSend = !isEmpty && unsent.preparing.length === 0
 
   // Left in the middle of it, the recording waits here like a picked file
   const recorder = useVoiceRecorder((voice) => unsent.restore([voice]))
@@ -134,25 +142,27 @@ export function Composer({ channel }: ComposerProps) {
     // already be typed by the time it is sent
     const message = mentionPicker.toMessage(content.trim())
     const draft = { workspace, channelUrl: channel.url }
-    const files = unsent.files
+    const { files } = unsent
+    const chosen = files.map((file) => chooseMetadata(file, isMetadataKept))
     service.drafts.clear(draft)
     setContent("")
     unsent.clear()
     setSticker(undefined)
     try {
-      const saved = await saveFiles(service, channel, account, files)
+      const saved = await saveFiles(service, channel, account, chosen)
       if (sticker) saved.unshift(await sticker.load())
       const listUrl = await send({
         content: message,
         replyTo: replyToId,
         files: saved,
       })
-      addVoiceTexts(listUrl, files)
+      addVoiceTexts(listUrl, chosen)
     } catch (e) {
       setContent(content)
       unsent.restore(files)
       setSticker(sticker)
       service.drafts.reply({ ...draft, replyTo: replyToId })
+      if ((e as Error).name === "AbortError") return
       toast.error("Could not send message", {
         description: (e as Error).message,
       })
@@ -329,9 +339,10 @@ export function Composer({ channel }: ComposerProps) {
           <UnsentFiles
             sticker={sticker}
             files={unsent.files}
-            preparingCount={unsent.preparingCount}
+            preparing={unsent.preparing}
             checkedId={checkedId}
             onChange={unsent.change}
+            onMetadata={unsent.chooseMetadata}
             onSticker={makeSticker}
             onRemove={unsent.remove}
             onRemoveSticker={() => {
@@ -394,7 +405,7 @@ export function Composer({ channel }: ComposerProps) {
               )}
               onClose={() => composerRef.current?.focus()}
             />
-            {canRecord && isEmpty && unsent.preparingCount === 0 ? (
+            {canRecord && isEmpty && unsent.preparing.length === 0 ? (
               <RecordButton
                 disabled={recorder.isStarting}
                 onClick={recorder.start}

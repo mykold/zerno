@@ -1,4 +1,5 @@
 import { desktop } from "./lib/desktop.ts"
+import { deleteLargeFiles } from "./lib/sealed-files/folders.ts"
 import { deleteBrowserFiles } from "./lib/speech/model-files.ts"
 
 const DELETE_KEY = "zerno-web.delete"
@@ -24,6 +25,7 @@ export async function deletePendingStorage(database: string) {
     }
   }
   await deleteBrowserFiles()
+  await deleteLargeFiles()
   localStorage.removeItem(DELETE_KEY)
 }
 

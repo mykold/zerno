@@ -21,6 +21,14 @@ export type DateOrder = (typeof DATE_ORDERS)[number]
 export const CLOCKS = [24, 12] as const
 export type Clock = (typeof CLOCKS)[number]
 
+/** Large files of others, to who asks for one that the server does not have */
+export const GIVE_FILES = ["always", "ask", "never"] as const
+export type GiveFiles = (typeof GIVE_FILES)[number]
+
+/** How much large files can take on this device, in GB, 0 for no limit */
+export const LARGE_FILES_LIMITS = [1, 5, 20, 100, 0] as const
+export type LargeFilesLimit = (typeof LARGE_FILES_LIMITS)[number]
+
 export const VOICE_SPEEDS = [1, 1.5, 2] as const
 export type VoiceSpeed = (typeof VOICE_SPEEDS)[number]
 
@@ -53,6 +61,16 @@ export interface Settings {
   clock: Clock
   /** Larger files wait for a tap */
   loadLimit: LoadLimit
+  giveFiles: GiveFiles
+  /** Loads all large files by itself, for others and for later */
+  keepsFiles: boolean
+  largeFilesLimit: LargeFilesLimit
+  /** Removes what was not opened for long and can be loaded again */
+  savesSpace: boolean
+  /** Your devices see the network address of each other */
+  sendsDirectly: boolean
+  /** What you answered about the stores of channels */
+  fileStores: Record<string /* URL */, boolean>
   voiceSpeed: VoiceSpeed
   /** Your voice messages get their text after they are sent */
   voiceText: boolean
@@ -86,6 +104,12 @@ export const defaultSettings: Settings = {
   clock: 24,
   // A phone is often on mobile data
   loadLimit: detectDevice().kind === "phone" ? 1 : 10,
+  giveFiles: detectDevice().kind === "phone" ? "ask" : "always",
+  keepsFiles: false,
+  largeFilesLimit: 0,
+  savesSpace: true,
+  sendsDirectly: false,
+  fileStores: {},
   voiceSpeed: 1,
   voiceText: true,
   spokenLanguage: "",
@@ -136,6 +160,12 @@ const LIVE_SETTINGS: (keyof Settings)[] = [
   "dateOrder",
   "clock",
   "loadLimit",
+  "giveFiles",
+  "keepsFiles",
+  "largeFilesLimit",
+  "savesSpace",
+  "sendsDirectly",
+  "fileStores",
   "voiceSpeed",
   "voiceText",
   "spokenLanguage",
